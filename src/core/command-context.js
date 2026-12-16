@@ -16,6 +16,9 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     }] : undefined;
     if (options.image) return sock.sendMessage(serialized.chatId, {
       image: options.image, caption,
+      title: app.config.botName || 'OCARLIZ BOT',
+      footer: 'by Arifi Razzaq',
+      hasMediaAttachment: true,
       ...(urlButtons ? { interactiveButtons: urlButtons } : {}),
       ...options.messageOptions
     }, { quoted: message });
