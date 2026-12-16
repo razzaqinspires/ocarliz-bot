@@ -7,15 +7,16 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     const text = typeof content === 'string' ? content : content.text;
     const caption = safeText(text || '', 3800);
     const urlButtons = options.urlButton?.url ? [{
-      index: 0,
-      urlButton: {
-        displayText: String(options.urlButton.text || 'Buka halaman').slice(0, 20),
-        url: options.urlButton.url
-      }
+      name: 'cta_url',
+      buttonParamsJson: JSON.stringify({
+        display_text: String(options.urlButton.text || 'Buka halaman').slice(0, 20),
+        url: options.urlButton.url,
+        merchant_url: options.urlButton.url
+      })
     }] : undefined;
     if (options.image) return sock.sendMessage(serialized.chatId, {
       image: options.image, caption,
-      ...(urlButtons ? { templateButtons: urlButtons } : {}),
+      ...(urlButtons ? { interactiveButtons: urlButtons } : {}),
       ...options.messageOptions
     }, { quoted: message });
     if (options.buttons?.length) {
