@@ -168,8 +168,8 @@ export class MessageHandler {
       return { plugin, percent: Math.max(0, Math.round((1 - distance / max) * 100)), distance };
     }).filter(item => item.distance <= Math.max(2, Math.floor(typedCommand.length * 0.45))).sort((a,b) => a.distance - b.distance).slice(0, 3);
     if (!choices.length) return;
-    const buttons = choices.map(item => ({ id: `cmd:${item.plugin.name}`, text: `.${item.plugin.name} (${item.percent}%)` }));
     const displayPrefix = serialized.prefixUsed || this.app.config.prefixes?.[0] || this.app.config.prefix || '.';
+    const buttons = choices.map(item => ({ id: `cmd:${item.plugin.name}`, text: `${displayPrefix}${item.plugin.name} (${item.percent}%)` }));
     const text = `Command ${displayPrefix}${typedCommand} tidak ditemukan.\nMungkin maksud Anda:\n${choices.map(item => `• ${displayPrefix}${item.plugin.name} — kemiripan ${item.percent}%`).join('\n')}\nPilih tombol untuk menjalankan perintah.`;
     await sock.sendMessage(serialized.chatId, { text: `${text}\n\n🌐 ${this.app.config.publicBaseUrl}/commands/antistypo`, footer: this.app.config.botName, buttons: buttons.map(button => ({ buttonId: button.id, buttonText: { displayText: button.text }, type: 1 })) }, { quoted: message });
   }
