@@ -22,7 +22,7 @@ export class SocketManager {
 
   async #askPairingNumber(sessionId) {
     // Non-interactive deployments (Railway/CircleCI/Vercel) must provide PAIRING_NUMBER via ENV.
-    const configured = String(this.app.config.pairingNumber || '').replace(/\\D/g, '');
+    const configured = String(this.app.config.pairingNumber || '').replace(/\D/g, '');
     if (configured) return configured;
     if (this.app.config.deployment?.isVercel || !input.isTTY || !output.isTTY) {
       this.app.logger.error({ sessionId }, 'PAIRING_NUMBER is required when running without an interactive terminal');
@@ -33,9 +33,9 @@ export class SocketManager {
     try {
       while (true) {
         const answer = (await rl.question(`[${sessionId}] Masukkan nomor WhatsApp untuk pairing (format internasional, contoh 6281234567890): `)).trim();
-        const number = answer.replace(/\\D/g, '');
-        if (/^\\d{8,15}$/.test(number)) return number;
-        output.write('Nomor tidak valid. Masukkan 8–15 digit termasuk kode negara (contoh 62...).\\n');
+        const number = answer.replace(/\D/g, '');
+        if (/^\d{8,15}$/.test(number)) return number;
+        output.write('Nomor tidak valid. Masukkan 8–15 digit termasuk kode negara (contoh 62...).\n');
       }
     } finally {
       rl.close();
