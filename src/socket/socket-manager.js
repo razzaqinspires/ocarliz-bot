@@ -2,7 +2,8 @@ import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeys
 import pino from 'pino';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { stdout as output } from 'node:process';
+import { stdin as input, stdout as output } from 'node:process';
+import { createInterface } from 'node:readline/promises';
 import { ProtectedEventBus } from '../core/event-bus.js';
 import { MessageHandler } from '../events/message-handler.js';
 import { GroupEventHandler } from '../events/group-handler.js';
@@ -20,19 +21,29 @@ export class SocketManager {
   }
 
   async #askPairingNumber(sessionId) {
-    // Vercel/serverless deployments are non-interactive: read only from env config.
-    if (this.app.config.deployment?.isVercel) {
-      const number = this.app.config.pairingNumber;
-      if (!number) this.app.logger.error({ sessionId }, 'Vercel deployment requires PAIRING_NUMBER environment variable');
-      return number;
+    // Non-interactive deployments (Railway/CircleCI/Vercel) must provide PAIRING_NUMBER via ENV.
+    const configured = String(this.app.config.pairingNumber || '').replace(/\\D/g, '');
+    if (configured) return configured;
+    if (this.app.config.deployment?.isVercel || !input.isTTY || !output.isTTY) {
+      this.app.logger.error({ sessionId }, 'PAIRING_NUMBER is required when running without an interactive terminal');
+      return '';
     }
-    if (this.app.config.pairingNumber) return this.app.config.pairingNumber;
-    this.app.logger.warn({ sessionId }, 'PAIRING_NUMBER is not configured; terminal pairing prompt is disabled. Set PAIRING_NUMBER in environment.');
-    return '';
+
+    const rl = createInterface({ input, output });
+    try {
+      while (true) {
+        const answer = (await rl.question(`[${sessionId}] Masukkan nomor WhatsApp untuk pairing (format internasional, contoh 6281234567890): `)).trim();
+        const number = answer.replace(/\\D/g, '');
+        if (/^\\d{8,15}$/.test(number)) return number;
+        output.write('Nomor tidak valid. Masukkan 8–15 digit termasuk kode negara (contoh 62...).\\n');
+      }
+    } finally {
+      rl.close();
+    }
   }
 
   async startAll() {
-    // Sessions initialize sequentially; pairing number is supplied through environment configuration.
+    // Sequential startup lets each unregistered session request its number in a local terminal.
     for (const sessionId of this.app.config.sessionIds) await this.startSession(sessionId);
     return this;
   }
@@ -74,7 +85,7 @@ export class SocketManager {
       const number = await this.#askPairingNumber(sessionId).catch(error => { this.app.logger.error({ sessionId, err: error }, 'Pairing number input invalid'); return ''; });
       if (number) {
         try {
-          // Pairing code is requested using the configured environment number.
+          // Use ENV in deployment or the number entered in the local terminal.
           const code = await sock.requestPairingCode(number);
           const formatted = code.match(/.{1,4}/g)?.join('-') || code;
           this.app.logger.info({ sessionId }, 'Pairing code generated; enter it in WhatsApp Linked Devices');
