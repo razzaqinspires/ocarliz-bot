@@ -203,7 +203,7 @@ export class MessageHandler {
     const command = text.slice(1).trim().toLowerCase();
     const plugin = this.app.registry.get('console');
     if (!plugin) return sock.sendMessage(serialized.chatId, { text: 'Modul diagnostik owner tidak tersedia.' }, { quoted: message });
-    const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: command.split(/\\s+/).filter(Boolean), query: command }, plugin, user, group, isOwner: true, isAdmin: true });
+    const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: command.split(/\s+/).filter(Boolean), query: command }, plugin, user, group, isOwner: true, isAdmin: true });
     try { await plugin.execute(context); } catch (error) { await context.reply(`Diagnostik gagal: ${error.message}`); }
   }
 
@@ -265,10 +265,10 @@ export class MessageHandler {
       if (!output) output = inspect(result, { depth: 4, colors: false });
       output = String(output);
       const elapsed = Date.now() - startedAt;
-      const chunks = output.match(/[\\s\\S]{1,3500}/g) || ['Eval selesai.'];
+      const chunks = output.match(/[\s\S]{1,3500}/g) || ['Eval selesai.'];
       for (let index = 0; index < chunks.length; index++) {
         await sock.sendMessage(serialized.chatId, {
-          text: `${index === 0 ? `< EVAL OK · ${elapsed}ms >\\n` : ''}${chunks[index]}${index === chunks.length - 1 ? '\\n\\n< /EVAL >' : ''}`
+          text: `${index === 0 ? `< EVAL OK · ${elapsed}ms >\n` : ''}${chunks[index]}${index === chunks.length - 1 ? '\n\n< /EVAL >' : ''}`
         }, { quoted: index === 0 ? message : undefined });
       }
       this.app.logger.warn({ sender: serialized.senderId, durationMs: elapsed, sourceLength: source.length }, 'Owner JavaScript eval executed');
@@ -276,7 +276,7 @@ export class MessageHandler {
       const elapsed = Date.now() - startedAt;
       this.app.logger.error({ sender: serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
       const details = `${error?.name || 'Error'}: ${error?.message || String(error)}`;
-      await sock.sendMessage(serialized.chatId, { text: `< EVAL ERROR · ${elapsed}ms >\\n${details}\\n\\n${String(error?.stack || '').split('\\n').slice(0, 5).join('\\n')}` }, { quoted: message });
+      await sock.sendMessage(serialized.chatId, { text: `< EVAL ERROR · ${elapsed}ms >\n${details}\n\n${String(error?.stack || '').split('\n').slice(0, 5).join('\n')}` }, { quoted: message });
     }
   }
 }
