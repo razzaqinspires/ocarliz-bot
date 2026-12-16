@@ -14,18 +14,55 @@ export class CanvasService {
     ctx.fillStyle = 'rgba(3, 9, 26, 0.44)'; ctx.fillRect(0, 0, width, height);
     return { canvas, ctx };
   }
-  async menu({ name, level, progress, weather, menuText, time }) {
-    const { canvas, ctx } = await this.#base(1280, 720);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 42px Arial'; ctx.fillText('OCARLIZ BOT', 64, 84);
-    ctx.fillStyle = '#95dcff'; ctx.font = '24px Arial'; ctx.fillText(`Halo, ${String(name).slice(0, 32)}  •  Level ${level}`, 66, 128);
-    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(66, 150, 520, 18);
-    ctx.fillStyle = '#28c5ff'; ctx.fillRect(66, 150, 520 * Math.max(0, Math.min(100, progress)) / 100, 18);
-    ctx.fillStyle = '#dcefff'; ctx.font = '19px Arial'; ctx.fillText(`Progress ${progress}%  |  ${weather || 'Cuaca belum tersedia'}`, 66, 204);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 23px Arial'; ctx.fillText('COMMAND DIRECTORY', 66, 270);
-    ctx.font = '20px Arial';
-    const lines = String(menuText).split('\n').slice(0, 12);
-    lines.forEach((line, index) => ctx.fillText(line.slice(0, 60), 66, 314 + index * 31));
-    ctx.fillStyle = '#a6c5df'; ctx.font = '17px Arial'; ctx.fillText(`${time}  •  WhatsApp automation platform`, 66, 670);
+  async menu({ name, owner = 'Arifi Razzaq', level, progress, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE' }) {
+    const cardWidth = 620, cardGap = 28, left = 64, right = 712;
+    const rows = Math.ceil(menuGroups.length / 2);
+    const heights = menuGroups.map(group => 104 + Math.ceil(group.commands.length / 2) * 34);
+    let contentHeight = 0;
+    for (let row = 0; row < rows; row++) contentHeight += Math.max(heights[row * 2] || 0, heights[row * 2 + 1] || 0) + 22;
+    const height = Math.max(980, 440 + contentHeight + 120);
+    const { canvas, ctx } = await this.#base(1360, height);
+    const rounded = (x, y, w, h, r, fill, stroke) => {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+    };
+
+    rounded(48, 42, 1264, 250, 30, 'rgba(5, 16, 38, .84)', 'rgba(117, 202, 255, .35)');
+    ctx.fillStyle = '#70d7ff'; ctx.font = 'bold 25px Arial';
+    ctx.fillText('⚡ WHATSAPP AUTOMATION PLATFORM', 86, 94);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 58px Arial'; ctx.fillText('OCARLIZ BOT', 82, 164);
+    ctx.fillStyle = '#b8d8ef'; ctx.font = '26px Arial';
+    ctx.fillText(`by ${String(owner).slice(0, 38)}  •  Halo, ${String(name).slice(0, 28)}`, 86, 211);
+    ctx.fillStyle = '#77dfff'; ctx.font = 'bold 21px Arial'; ctx.fillText(`LEVEL ${level}  •  ${progress}% XP`, 86, 258);
+    rounded(770, 95, 470, 18, 9, 'rgba(255,255,255,.16)');
+    rounded(770, 95, 470 * Math.max(0, Math.min(100, progress)) / 100, 9, 9, '#35c8ff');
+    ctx.fillStyle = '#d9f1ff'; ctx.font = '21px Arial'; ctx.fillText(`STATUS  •  ${status}`, 770, 151);
+    ctx.fillText(`COMMANDS  •  ${total}     CATEGORIES  •  ${categoryCount}`, 770, 193);
+    ctx.fillText(String(weather || 'Cuaca tidak tersedia').slice(0, 42), 770, 235);
+
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Arial'; ctx.fillText('COMMAND DIRECTORY', 66, 360);
+    ctx.fillStyle = '#9fc7e2'; ctx.font = '19px Arial'; ctx.fillText('Daftar perintah berdasarkan kategori', 68, 395);
+    let y = 430;
+    for (let row = 0; row < rows; row++) {
+      const groups = [menuGroups[row * 2], menuGroups[row * 2 + 1]];
+      const rowHeight = Math.max(heights[row * 2] || 0, heights[row * 2 + 1] || 0);
+      groups.forEach((group, column) => {
+        if (!group) return;
+        const x = column === 0 ? left : right;
+        rounded(x, y, cardWidth, rowHeight, 22, 'rgba(4, 15, 34, .84)', 'rgba(119, 201, 255, .28)');
+        ctx.fillStyle = '#76ddff'; ctx.font = 'bold 25px Arial';
+        ctx.fillText(`${group.icon}  ${group.label}`, x + 28, y + 48);
+        ctx.fillStyle = 'rgba(133, 211, 255, .28)'; ctx.fillRect(x + 28, y + 66, cardWidth - 56, 2);
+        group.commands.forEach((command, index) => {
+          const tx = x + 34 + (index % 2) * 275, ty = y + 108 + Math.floor(index / 2) * 34;
+          ctx.fillStyle = '#64d3ff'; ctx.font = 'bold 22px Arial'; ctx.fillText('›', tx, ty);
+          ctx.fillStyle = '#edf7ff'; ctx.font = '22px Arial'; ctx.fillText(command.slice(0, 23), tx + 22, ty);
+        });
+      });
+      y += rowHeight + 22;
+    }
+    ctx.fillStyle = '#a9cde5'; ctx.font = '19px Arial';
+    ctx.fillText(`${time}  •  OCARLIZ BOT  •  ${total} COMMANDS`, 66, height - 56);
     return canvas.toBuffer('image/png');
   }
   async profile({ name, level, progress, closeness, mood, energy, coins, points }) {
