@@ -35,24 +35,13 @@ export default {
     const time = getLocalClock(ctx.app.config.timezone).formatted;
     const image = await ctx.app.canvas.menu({ name: ctx.senderName, owner: ctx.app.config.ownerName, level: level.level, progress: level.progress, weather, menuGroups, total, categoryCount, time, status: 'ONLINE' });
     const body = [
-      '╭━━━━━━━━━━━━━━━━━━━╮',
-      `┃ ⚡ *${String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase()}* ⚡ ┃`,
-      '┃ _by Arifi Razzaq_ ┃',
-      '╰━━━━━━━━━━━━━━━━━━━╯', '',
-      '┌─ 📊 *INFORMASI*',
-      `│ Perintah : *${total}*`,
-      `│ Kategori : *${categoryCount}*`,
-      '│ Status : *🟢 Online*',
-      '└──────────────', '',
-      '╭───────────────────╮',
-      '│ 📁 *DAFTAR MENU* │',
-      '╰───────────────────╯', '',
-      menuText, '',
-      '━━━━━━━━━━━━━━━━━━━',
-      `💡 Ketik _${prefix}help [perintah]_`,
-      'untuk detail perintah',
-      '━━━━━━━━━━━━━━━━━━━'
-    ].join('\n');
+      `⚡ *${String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase()}* · _by Arifi Razzaq_`,
+      `📊 ${total} perintah · ${categoryCount} kategori · 🟢 Online`,
+      '',
+      menuText,
+      '',
+      `💡 _${prefix}help [perintah]_ untuk detail`
+    ].join('\\n');
     await ctx.reply(body, { image, urlButton: { text: 'Buka Dashboard', url: `${ctx.app.config.publicBaseUrl}/commands/menu` } });
   }
 };
