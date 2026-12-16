@@ -185,11 +185,18 @@ export class MessageHandler {
     const text = serialized.text.trim();
     const url = this.app.config.publicBaseUrl;
     if (text.startsWith('=>')) {
-      const expression = text.slice(2).trim();
-      const output = /^eval\b/i.test(expression)
-        ? 'Remote JavaScript eval dinonaktifkan untuk melindungi file sesi, database, dan server. Gunakan API diagnostik owner yang tersedia.'
-        : `Operator owner dikenali. Perintah aman: => help | => health\n${expression ? `Input: ${expression}` : ''}`;
-      return sock.sendMessage(serialized.chatId, { text: `${output}\n\n🌐 ${url}` }, { quoted: message });
+      const args = text.slice(2).trim().toLowerCase().split(/\\s+/).filter(Boolean);
+      const action = args[0] || 'help';
+      const allowed = new Set(['help', 'health', 'memory', 'uptime', 'workers', 'db']);
+      if (!allowed.has(action)) {
+        return sock.sendMessage(serialized.chatId, {
+          text: `Operator JavaScript arbitrer dinonaktifkan. Gunakan diagnostik aman: ${[...allowed].map(item => `=> ${item}`).join(' | ')}.`
+        }, { quoted: message });
+      }
+      const plugin = this.app.registry.get('console');
+      if (!plugin) return sock.sendMessage(serialized.chatId, { text: 'Modul diagnostik owner tidak tersedia.' }, { quoted: message });
+      const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: [action], query: action }, plugin, user, group, isOwner: true, isAdmin: true });
+      return plugin.execute(context);
     }
     const command = text.slice(1).trim().toLowerCase();
     const plugin = this.app.registry.get('console');
