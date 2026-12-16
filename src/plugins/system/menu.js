@@ -41,7 +41,7 @@ export default {
       menuText,
       '',
       `💡 _${prefix}help [perintah]_ untuk detail`
-    ].join('\\n');
+    ].join('\n');
     await ctx.reply(body, { image, urlButton: { text: 'Buka Dashboard', url: `${ctx.app.config.publicBaseUrl}/commands/menu` } });
   }
 };
