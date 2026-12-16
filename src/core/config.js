@@ -46,7 +46,7 @@ const isVercel =
     String(raw.VERCEL ?? process.env.VERCEL ?? '').toLowerCase()
   ) ||
   String(raw.DEPLOYMENT_TARGET ?? '').toLowerCase() === 'vercel';
-const configuredPairingNumber = (raw.PAIRING_NUMBER || (isVercel ? '6282177461231' : '')).replace(/\D/g, '');
+const configuredPairingNumber = String(raw.PAIRING_NUMBER || '').replace(/\D/g, '');
 if (configuredPairingNumber && !/^\d{8,15}$/.test(configuredPairingNumber)) throw new Error('PAIRING_NUMBER must contain 8–15 digits in international format.');
 const bool = value => String(value).toLowerCase() === 'true';
 const resolve = value => path.resolve(value);
