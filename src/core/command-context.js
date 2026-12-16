@@ -62,7 +62,6 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     }
     return sock.sendMessage(serialized.chatId, {
       text: caption,
-      ...(urlButtons ? { interactiveButtons: urlButtons } : {}),
       ...(options.messageOptions || {})
     }, { quoted: message });
   };
