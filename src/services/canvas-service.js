@@ -16,9 +16,9 @@ export class CanvasService {
   }
   async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE' }) {
     const width = 1600, height = 900;
+    const { canvas, ctx } = await this.#base(width, height);
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    const { canvas, ctx } = await this.#base(width, height);
     const rounded = (x, y, w, h, r, fill, stroke) => {
       ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
