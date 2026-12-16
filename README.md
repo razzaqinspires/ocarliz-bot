@@ -2,7 +2,7 @@
 
 **Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
 
-> This is a source package, not a connected WhatsApp account. Pairing must be completed manually in your own terminal. The first live login and real WhatsApp delivery have not been tested from this build environment.
+ > This is a source package, not a connected WhatsApp account. Pairing requires a private `PAIRING_NUMBER` environment variable when the session is not registered. The first live login and real WhatsApp delivery must be validated on the target device.
 
 ## 1. Runtime and install
 
@@ -16,7 +16,7 @@ cp .env.example .env
 npm start
 ```
 
-When a session is not registered, the terminal asks for its WhatsApp number. Type the number manually in international digits without `+`, for example `628xxxxxxxxxx`. The pairing code appears in the terminal. In WhatsApp, open **Linked Devices → Link with phone number → Enter code**.
+When a session is not registered, set `PAIRING_NUMBER` privately in the runtime environment using international digits without `+`. The application does not prompt for a number in the terminal. On Termux, set it in your private local runtime environment; on Railway, set it in the service's private Variables settings. Do not commit a real number to Git.
 
 The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
 
@@ -203,8 +203,8 @@ The included automated tests cover database checkpoint/WAL recovery and worker-t
 
 For a Vercel deployment, configure these Project Settings → Environment Variables:
 
-- `PAIRING_NUMBER=6282177461231`
+- `PAIRING_NUMBER=<your-private-number>`
 - `VERCEL=true`
 - `DEPLOYMENT_TARGET=vercel`
 
-The application does not request a number through `readline` or a terminal prompt. It reads the pairing number from the environment. The WhatsApp pairing code is emitted to deployment logs; complete linking through WhatsApp → Linked Devices → Link with phone number. Persisted Baileys auth state is required for reconnects. Note that Vercel Functions are ephemeral and are not a suitable always-on runtime for a persistent Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.
+The application does not request a number through `readline` or a terminal prompt. It reads the pairing number from the private deployment environment. No pairing number is hard-coded in the repository. The WhatsApp pairing code is emitted to deployment logs; complete linking through WhatsApp → Linked Devices → Link with phone number. Persisted Baileys auth state is required for reconnects. Note that Vercel Functions are ephemeral and are not a suitable always-on runtime for a persistent Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.
