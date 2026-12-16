@@ -1,0 +1,210 @@
+# OCARLIZ BOT
+
+**Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
+
+> This is a source package, not a connected WhatsApp account. Pairing must be completed manually in your own terminal. The first live login and real WhatsApp delivery have not been tested from this build environment.
+
+## 1. Runtime and install
+
+Required: Node.js 22 or later, npm, and a persistent Linux/VPS/Termux environment. A serverless function is not suitable for the always-on Baileys socket.
+
+```bash
+unzip ocarliz-bot.zip
+cd ocarliz-bot
+npm install
+cp .env.example .env
+npm start
+```
+
+When a session is not registered, the terminal asks for its WhatsApp number. Type the number manually in international digits without `+`, for example `628xxxxxxxxxx`. The pairing code appears in the terminal. In WhatsApp, open **Linked Devices → Link with phone number → Enter code**.
+
+The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
+
+### Multiple sessions
+
+Set a comma-separated list in `.env`:
+
+```env
+SESSION_IDS=primary,secondary
+```
+
+Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
+
+## 2. AI without an API key
+
+The package does **not** embed the ChatGPT mobile/web application or use an unofficial ChatGPT endpoint. A ChatGPT subscription is not a free, embeddable API credential.
+
+The default adapter is local **Ollama**, which requires no API key:
+
+```bash
+# Install Ollama separately using its official instructions.
+ollama pull llama3.2:3b
+ollama serve
+```
+
+Then set:
+
+```env
+AI_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=llama3.2:3b
+```
+
+Choose a smaller model if the host has limited RAM. If Ollama is not running, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
+
+## 3. Free data sources and device telemetry
+
+- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `.env`.
+- **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
+- **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
+- **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
+- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`.
+
+Speed tests are not run automatically on every dashboard request.
+
+## 4. Command basics
+
+Default prefix: `.`
+
+```text
+.menu
+.ping
+.dashboard
+.dashboard speedtest
+.weather
+.leaderboard users
+.leaderboard commands
+.status
+.profile
+.energy
+.help ping
+.ping -- help
+.contact optin
+.contact optout
+.findfriend
+.tictactoe ai
+.tictactoe @mention 10
+.ttt accept
+.ttt decline
+.ttt 5
+.ttt resign
+.ttt leaderboard
+.claim
+```
+
+Group setup and moderation commands:
+
+```text
+.mute on|off                 # owner only; new groups are muted by default
+.welcome on|off              # group admin or owner
+.antilink on|off             # owner only
+.antispam on|off             # owner only
+.badword on|off               # owner only
+.groupname <new name>        # group admin or owner
+.groupdesc <new description> # group admin or owner
+.setgrouppic                 # reply to an image; group admin or owner
+.tagall [message]            # group admin or owner
+```
+
+Owner-only hidden controls:
+
+```text
+.autoreaction on|off
+.antistypo on|off
+.groupfeatures
+$ help
+$ health
+$ memory
+$ uptime
+$ workers
+$ db
+=> help
+=> eval  # intentionally refused; arbitrary code execution is not available over WhatsApp
+```
+
+`$` is a diagnostics allowlist, not a general operating-system shell. `=> eval` is intentionally disabled. Do not connect arbitrary shell or JavaScript execution to remote chat input, even for a single owner account.
+
+## 5. Cooldown, energy and XP policy
+
+A worker thread classifies new command plugins once. The chosen cooldown and its reason are stored in `data/cooldown-policies.json`'s database namespace (`cooldown-policies.json`). Existing policies survive process restarts; a newly loaded plugin gets one new worker decision. The lightweight `ping` policy is 3 seconds. Network, rendering and group-mutation commands receive a longer policy based on declared plugin capabilities.
+
+A per-user/per-command in-memory timer suppresses repeat cooldown notices: one notification is sent for a cooldown window, and subsequent attempts in that same window are silently ignored.
+
+A separate worker job estimates dynamic energy cost, XP award, AI closeness, mood and occasional point drop. Light commands can cost zero energy; AI and heavier operations usually cost more. Energy regenerates at up to 4.5% per hour, capped at 100%. AI interaction is the main source of closeness and XP. Level progression uses an increasing XP threshold. Rank is derived from level, not closeness.
+
+The worker policy engine is a deterministic/heuristic decision agent running in worker threads. It is not a second LLM. Its job is to keep policy decisions off the main WhatsApp event loop and return bounded values.
+
+## 6. Persistence and recovery
+
+Each domain has a separate JSON database namespace:
+
+- `users.json`
+- `command-stats.json`
+- `cooldown-policies.json`
+- `group-metadata.json`
+- `contacts.json`
+- `moderation.json`
+- `economy.json`
+- `games.json`
+- `owner-config.json`
+- `checkpoints.json`
+- `ai-history.json`
+- `jid-mappings.json`
+
+The library writes a checksummed append-only journal (`.jsonl`), syncs the journal before updating memory, checkpoints with a temporary file + atomic rename, replays valid WAL entries on startup, and skips a damaged journal record without discarding later valid records.
+
+The archive threshold defaults to **1 GiB per active namespace**. If the `rar` executable is installed, the archiver attempts RAR level 5. If it is not installed, the database is archived with Brotli quality 11 as `.json.br`. Brotli fallback is deliberate: creating a genuine RAR archive requires an external RAR-compatible binary. Archives are retained under `data/archives/<namespace>/` and loaded during recovery.
+
+For reliable persistence, use a filesystem with atomic rename semantics and enough free disk space for a temporary snapshot plus the archive. Keep `data/` and `sessions/` backed up securely.
+
+## 7. LID / PN handling
+
+Baileys 7.x uses LID JIDs as valid primary identities. This project keeps the primary `remoteJid` / `participant` for addressing, and reads `remoteJidAlt`, `participantAlt`, or `participantPn` as alternate metadata when WhatsApp supplies them. Observed LID–PN pairs are recorded in `jid-mappings.json`.
+
+It is **not possible to turn off WhatsApp's LID system** or reliably convert every `@lid` into a phone-number JID. A PN mapping is not guaranteed for every historical or inbound identity. The bot never invents a phone number from a LID.
+
+## 8. Contact privacy
+
+The contact directory is opt-in. A user must send `.contact optin` in a private chat, and the phone-number JID must be present in the message metadata. `.contact optout` removes that record. `.findfriend` only selects users who opted in. The bot does not bulk-harvest all group members' phone numbers or bypass LID privacy.
+
+## 9. Group metadata and moderation
+
+Group metadata is fetched only when no local record exists. Participant add/remove/modify events update the local participant list; group update events update the locally cached subject and description. Baileys receives this cache via `cachedGroupMetadata` to avoid repeated metadata fetches.
+
+New groups start muted. The owner must use `.mute off` to enable normal bot use in that group. Welcome/left image cards use the profile picture URL when available and fall back cleanly if the user hides it. Anti-link only targets WhatsApp group invite links. Anti-link and anti-badword each track five warnings per participant; on the fifth, the bot attempts removal and needs group-admin permissions. The default bad-word set can be changed in `src/services/moderation-service.js` or by adding a group-specific `badWords` array in its metadata record.
+
+Private anti-spam observes all text traffic. A burst is five messages in five seconds; five warning incidents trigger a 24-hour bot-response ban. While banned, only `.status` is allowed. Group anti-spam checks commands only.
+
+## 10. Website
+
+Set `PUBLIC_BASE_URL` to the public HTTPS URL after deployment. Every command response points to its corresponding `/commands/<name>` page. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
+
+The web Tic-Tac-Toe runs locally in the browser against an AI opponent. Coin wagers and confirmed user-vs-user matches are handled in the WhatsApp game session. The public website does not pretend that an anonymous browser player is a verified WhatsApp account.
+
+## 11. Development checks
+
+```bash
+npm run check
+npm test
+```
+
+The included automated tests cover database checkpoint/WAL recovery and worker-thread policy decisions. They do not simulate WhatsApp's servers, real pairing, button rendering across all clients, group admin permissions, or external weather/speed-test availability. Validate those in a test WhatsApp group before production use.
+
+## 12. Important deployment notes
+
+1. Run the bot on an always-on process host (VPS, container, or local device); keep Node alive.
+2. Put the web dashboard behind HTTPS reverse proxy and configure `PUBLIC_BASE_URL`.
+3. Keep `.env`, `sessions/`, `data/`, and backups private.
+4. Give the bot admin rights only in groups where welcome cards, message deletion, or participant removal are intended.
+5. Use a WhatsApp test account and a test group before enabling moderation globally.
+
+
+## Vercel deployment and WhatsApp pairing
+
+For a Vercel deployment, configure these Project Settings → Environment Variables:
+
+- `PAIRING_NUMBER=6282177461231`
+- `VERCEL=true`
+- `DEPLOYMENT_TARGET=vercel`
+
+The application does not request a number through `readline` or a terminal prompt. It reads the pairing number from the environment. The WhatsApp pairing code is emitted to deployment logs; complete linking through WhatsApp → Linked Devices → Link with phone number. Persisted Baileys auth state is required for reconnects. Note that Vercel Functions are ephemeral and are not a suitable always-on runtime for a persistent Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.

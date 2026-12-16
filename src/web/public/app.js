@@ -1,0 +1,56 @@
+const $ = selector => document.querySelector(selector);
+const fmtBytes = value => { if (!Number.isFinite(value)) return '—'; const units=['B','KB','MB','GB','TB']; let i=0; while(value>=1024&&i<units.length-1){value/=1024;i++;} return `${value.toFixed(i?1:0)} ${units[i]}`; };
+const fmtTime = value => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
+let commands = [];
+
+async function getJson(url) { const response = await fetch(url); if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); }
+function metric(label,value,hint){return `<article class="metric"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></article>`;}
+function row(label,value){const el=document.createElement('div');el.className='data-row';const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=value;el.append(a,b);return el;}
+async function loadDashboard(){
+  try{
+    const data=await getJson('/api/dashboard'); const s=data.system;
+    $('#connection').textContent='SYSTEM ONLINE'; $('#connection').style.color='#69e3bd';
+    $('#metrics').innerHTML=[metric('CPU LOAD',`${s.cpu.usagePercent}%`,`${s.cpu.cores} cores`),metric('SYSTEM RAM',`${s.ram.usagePercent}%`,`${fmtBytes(s.ram.used)} / ${fmtBytes(s.ram.total)}`),metric('BOT RUNTIME',s.bot.uptime,`PID ${s.bot.pid}`),metric('ACTIVE WORKERS',`${s.workers.busy}/${s.workers.threads}`,`${s.workers.queued} queued`)].join('');
+    const runtime=$('#runtime');runtime.replaceChildren();[['Platform',s.bot.platform],['Node.js',s.bot.node],['Architecture',s.bot.arch],['Started',fmtTime(s.bot.startedAt)],['Timezone',s.clock.timezone],['Local time',s.clock.formatted],['Process RSS',fmtBytes(s.ram.processRss)],['Heap',`${fmtBytes(s.ram.heapUsed)} / ${fmtBytes(s.ram.heapTotal)}`],['Database namespaces',s.db.length]].forEach(x=>runtime.append(row(...x)));
+    const w=data.weather;$('#weather').innerHTML=`<div class="weather-temp">${w.temperature??'—'}°<span style="font-size:15px;color:#91b0c8">C</span></div><p>${w.location||'Configured location'} · Feels like ${w.feelsLike??'—'}°C</p><div class="data-list"></div>`;
+    const weatherList=$('#weather .data-list');[['Humidity',`${w.humidity??'—'}%`],['Precipitation',`${w.precipitation??'—'} mm`],['Wind',`${w.windSpeed??'—'} km/h`],['Data time',w.time||'—']].forEach(x=>weatherList.append(row(...x)));
+    const workers=$('#workers');workers.replaceChildren();[['Threads',s.workers.threads],['Busy',s.workers.busy],['Queue',s.workers.queued],['Groups cached',data.cache.entries],['Group cache hit rate',`${data.cache.hitRate}%`]].forEach(x=>workers.append(row(...x)));
+    const ai=$('#ai');ai.replaceChildren();[['Provider',data.ai.provider],['Available',data.ai.available?'Yes':'No'],['Model',data.ai.model||'—'],['Local models',(data.ai.models||[]).join(', ')||'—']].forEach(x=>ai.append(row(...x)));
+  }catch(error){$('#connection').textContent='API OFFLINE';$('#metrics').innerHTML=`<div class="metric">Dashboard API unavailable: ${error.message}</div>`;}
+}
+function renderCommands(filter=''){
+  const root=$('#command-groups');root.replaceChildren();
+  const visible=commands.filter(c=>`${c.name} ${c.category} ${c.description}`.toLowerCase().includes(filter.toLowerCase()));
+  const categories=[...new Set(visible.map(c=>c.category))].sort();
+  for(const category of categories){
+    const section=document.createElement('section');section.className='command-category';const heading=document.createElement('h3');heading.textContent=category;section.append(heading);
+    const grid=document.createElement('div');grid.className='command-grid';
+    for(const command of visible.filter(c=>c.category===category)){
+      const card=document.createElement('article');card.className='command-card';const name=document.createElement('h4');name.textContent=`.${command.name}`;const desc=document.createElement('p');desc.textContent=command.description;const foot=document.createElement('div');foot.className='card-foot';const usage=document.createElement('span');usage.className='usage';usage.textContent=command.usage||'No query';const button=document.createElement('button');button.className='btn small-btn';button.textContent='Details';button.addEventListener('click',()=>showCommand(command.name));foot.append(usage,button);card.append(name,desc,foot);grid.append(card);
+    }
+    section.append(grid);root.append(section);
+  }
+  if(!visible.length){const p=document.createElement('p');p.className='muted';p.textContent='No commands found.';root.append(p);}
+}
+async function showCommand(name){
+  try{const c=await getJson(`/api/commands/${encodeURIComponent(name)}`);$('#dialog-name').textContent=`.${c.name}`;$('#dialog-category').textContent=c.category;$('#dialog-description').textContent=c.description;$('#dialog-usage').textContent=`Usage: .${c.name} ${c.usage||''}\nCooldown: ${c.cooldown??'auto'} seconds`;
+    const actions=$('#dialog-actions');actions.replaceChildren();const link=document.createElement('a');link.className='btn btn-primary';link.href=c.url;link.textContent='Open command page';const help=document.createElement('span');help.className='small-note';help.textContent=`In WhatsApp: .${c.name} -- help`;actions.append(link,help);$('#command-dialog').showModal();
+  }catch(error){console.error(error);}
+}
+async function loadCommands(){try{const data=await getJson('/api/commands');commands=data.commands;renderCommands();}catch(error){$('#command-groups').textContent=`Cannot load commands: ${error.message}`;}}
+let suggestTimer;async function loadTypoSuggestions(value){clearTimeout(suggestTimer);const root=$('#typo-suggestions');root.replaceChildren();if(value.trim().length<2)return;suggestTimer=setTimeout(async()=>{try{const data=await getJson(`/api/suggest?q=${encodeURIComponent(value.trim().replace(/^\./,''))}`);const exact=commands.some(c=>c.name===value.trim().replace(/^\./,'').toLowerCase());if(exact)return;for(const item of data.suggestions){const button=document.createElement('button');button.className='suggestion';button.textContent=`Mungkin maksud Anda .${item.name} — kemiripan ${item.percent}%`;button.addEventListener('click',()=>showCommand(item.name));root.append(button);}}catch(error){console.debug(error);}},180);}
+async function loadLeaderboards(){try{const data=await getJson('/api/leaderboard');const list=(items,render)=>items.length?items.map(render).join(''):'<p class="muted">No records yet.</p>';$('#top-users').innerHTML=list(data.users,u=>`<div class="leader-row"><b>${u.rank}. ${escapeHtml(u.name||u.id)}</b><span>Lv.${u.level} · ${u.xp} XP · ${u.coins} coin</span></div>`);$('#top-commands').innerHTML=list(data.commands,(c,i)=>`<div class="leader-row"><b>.${escapeHtml(c.name)}</b><span>${c.hits} hits</span></div>`);}catch(error){console.error(error);}}
+async function loadGameLeaderboard(){try{const data=await getJson('/api/game-leaderboard');$('#game-leaderboard').innerHTML=data.users.map((u,i)=>`<div class="leader-row"><b>${i+1}. ${escapeHtml(u.name||'Player')}</b><span>${u.wins} wins / ${u.played} played</span></div>`).join('')||'<p class="muted">No games yet.</p>';}catch(error){$('#game-leaderboard').textContent='Leaderboard unavailable.';}}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+let board=Array(9).fill(null),turn='X',finished=false,wins=0;
+const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function winner(){for(const [a,b,c] of lines)if(board[a]&&board[a]===board[b]&&board[a]===board[c])return board[a];return board.every(Boolean)?'draw':null;}
+function minimax(b,max){const w=lines.map(([a,c,d])=>b[a]&&b[a]===b[c]&&b[a]===b[d]?b[a]:null).find(Boolean);if(w==='O')return {score:10};if(w==='X')return {score:-10};if(b.every(Boolean))return {score:0};const moves=[];for(let i=0;i<9;i++)if(!b[i]){b[i]=max?'O':'X';const result=minimax(b,!max);b[i]=null;moves.push({index:i,score:result.score});}return max?moves.reduce((a,x)=>x.score>a.score?x:a,{score:-Infinity}):moves.reduce((a,x)=>x.score<a.score?x:a,{score:Infinity});}
+function renderBoard(){const root=$('#board');root.replaceChildren();board.forEach((mark,i)=>{const button=document.createElement('button');button.className='square';button.textContent=mark||'';button.disabled=Boolean(mark)||finished;button.setAttribute('aria-label',`Square ${i+1} ${mark||'empty'}`);button.addEventListener('click',()=>play(i));root.append(button);});}
+function endGame(result){finished=true;$('#game-status').textContent=result==='draw'?'Draw game.':result==='X'?'You won.':'AI won.';renderBoard();}
+function play(index){if(finished||board[index])return;board[index]='X';let result=winner();if(result)return endGame(result);turn='O';renderBoard();$('#game-status').textContent='AI is thinking…';const move=minimax([...board],true).index;if(move!==undefined)board[move]='O';result=winner();if(result)return endGame(result);turn='X';$('#game-status').textContent='Your turn.';renderBoard();}
+function reset(){board=Array(9).fill(null);turn='X';finished=false;$('#game-status').textContent='Your turn. Select an empty square.';renderBoard();}
+$('#refresh').addEventListener('click',loadDashboard);$('#command-search').addEventListener('input',event=>{renderCommands(event.target.value);loadTypoSuggestions(event.target.value);});$('#close-dialog').addEventListener('click',()=>$('#command-dialog').close());$('#restart-game').addEventListener('click',reset);$('#give-up').addEventListener('click',()=>{if(!finished)endGame('O');});$('#view-game-leaderboard').addEventListener('click',loadGameLeaderboard);$('#year').textContent=new Date().getFullYear();
+renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);
+const match=location.pathname.match(/^\/commands\/([^/]+)/);if(match){setTimeout(()=>showCommand(decodeURIComponent(match[1])),350);}

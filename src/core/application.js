@@ -1,0 +1,95 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseManager } from '../database/database-manager.js';
+import { WorkerPool } from '../workers/worker-pool.js';
+import { PolicyManager } from '../workers/policy-manager.js';
+import { CommandRegistry } from './command-registry.js';
+import { HotReloader } from './hot-reloader.js';
+import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
+import { EnergyMiddleware } from '../middleware/energy-middleware.js';
+import { UserService } from '../services/user-service.js';
+import { AIService } from '../services/ai-service.js';
+import { WeatherService } from '../services/weather-service.js';
+import { SystemDiagnostics } from '../services/system-diagnostics.js';
+import { CanvasService } from '../services/canvas-service.js';
+import { GameService } from '../services/game-service.js';
+import { GroupService } from '../services/group-service.js';
+import { ModerationService } from '../services/moderation-service.js';
+import { LeaderboardService } from '../services/leaderboard-service.js';
+import { ItemDropScheduler } from '../services/item-drop-scheduler.js';
+import { WebServer } from '../web/web-server.js';
+import { SocketManager } from '../socket/socket-manager.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export class OcarlizApplication {
+  constructor({ config, logger }) {
+    this.config = config;
+    this.logger = logger;
+    this.startedAt = Date.now();
+    this.sockets = [];
+    this.databases = new DatabaseManager(config, logger);
+    this.workerPool = new WorkerPool({ size: config.workerCount, logger });
+    this.policyManager = null;
+    this.registry = null;
+    this.hotReloader = null;
+    this.web = null;
+    this.socketManager = null;
+  }
+
+  isOwner(senderId, senderPn = null) {
+    const candidates = [senderId, senderPn].filter(Boolean).map(value => String(value).split('@')[0].replace(/\D/g, ''));
+    return candidates.some(number => this.config.ownerNumbers.includes(number));
+  }
+
+  rankForLevel(level) {
+    if (level >= 100) return 'SINGULARITY';
+    if (level >= 75) return 'MYTHIC';
+    if (level >= 50) return 'DIAMOND';
+    if (level >= 30) return 'PLATINUM';
+    if (level >= 15) return 'GOLD';
+    if (level >= 5) return 'SILVER';
+    return 'BRONZE';
+  }
+
+  async start() {
+    await this.databases.openAll();
+    const ownerConfig = this.databases.get('owner-config');
+    if (!ownerConfig.has('global')) await ownerConfig.set('global', { autoReaction: this.config.autoReactionDefault, antiTypo: true, updatedAt: Date.now() });
+    await this.workerPool.start();
+    this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
+    this.users = new UserService(this.databases, this.policyManager, this.logger);
+    this.ai = new AIService(this.config, this.databases, this.logger);
+    this.weather = new WeatherService(this.config, this.logger);
+    this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config });
+    this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
+    this.canvas = new CanvasService();
+    this.games = new GameService(this.databases, this.logger);
+    this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
+    this.leaderboard = new LeaderboardService(this.databases);
+    this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
+    this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
+    this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: this.logger });
+    await this.registry.loadAll();
+    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: this.logger }).start();
+    this.web = new WebServer(this);
+    await this.web.start();
+    this.socketManager = new SocketManager(this);
+    await this.socketManager.startAll();
+    this.itemDrops = new ItemDropScheduler({ databases: this.databases, groups: this.groups, canvas: this.canvas, config: this.config, logger: this.logger });
+    this.itemDrops.start(() => [...this.socketManager.sockets.values()]);
+    this.logger.info({ bot: this.config.botName, owner: this.config.ownerName, sessions: this.config.sessionIds }, 'Ocarliz BOT fully initialized');
+    return this;
+  }
+
+  async close() {
+    this.logger.info('Ocarliz BOT shutting down…');
+    this.itemDrops?.close();
+    await this.socketManager?.close();
+    await this.hotReloader?.close();
+    await this.web?.close();
+    this.diagnostics?.close();
+    await this.workerPool.close();
+    await this.databases.closeAll();
+  }
+}

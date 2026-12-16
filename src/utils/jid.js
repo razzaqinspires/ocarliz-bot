@@ -1,0 +1,48 @@
+const PN_SUFFIX = '@s.whatsapp.net';
+const LID_SUFFIX = '@lid';
+
+export function normalizeJid(value) {
+  return typeof value === 'string' ? value.replace(/:\d+@/, '@') : '';
+}
+export function isGroupJid(value) { return typeof value === 'string' && value.endsWith('@g.us'); }
+export function isLidJid(value) { return typeof value === 'string' && value.endsWith(LID_SUFFIX); }
+export function isPnJid(value) { return typeof value === 'string' && value.endsWith(PN_SUFFIX); }
+export function jidNumber(value) {
+  if (!isPnJid(value)) return null;
+  return value.slice(0, -PN_SUFFIX.length).replace(/\D/g, '') || null;
+}
+
+// Baileys v7 uses the primary JID (often @lid) for addressing.
+// Alternates such as participantAlt/remoteJidAlt are metadata, not a guaranteed reverse lookup.
+export function resolveMessageIdentity(key = {}) {
+  if (isGroupJid(key.remoteJid)) {
+    const primary = normalizeJid(key.participant || key.participantPn || key.participantAlt || '');
+    const candidates = [key.participantPn, key.participantAlt, key.participant].filter(Boolean).map(normalizeJid);
+    const senderPn = candidates.find(isPnJid) || null;
+    const senderLid = candidates.find(isLidJid) || null;
+    return {
+      chatId: normalizeJid(key.remoteJid),
+      senderId: primary,
+      senderPn,
+      senderLid,
+      senderAlternate: candidates.find(value => value !== primary) || null,
+      usedLidFallback: isLidJid(primary)
+    };
+  }
+  const primary = normalizeJid(key.remoteJid || key.remoteJidPn || key.remoteJidAlt || '');
+  const candidates = [key.remoteJidPn, key.remoteJidAlt, key.remoteJid].filter(Boolean).map(normalizeJid);
+  const senderPn = candidates.find(isPnJid) || null;
+  const senderLid = candidates.find(isLidJid) || null;
+  return {
+    chatId: primary,
+    senderId: primary,
+    senderPn,
+    senderLid,
+    senderAlternate: candidates.find(value => value !== primary) || null,
+    usedLidFallback: isLidJid(primary)
+  };
+}
+export function safeMentionJid(value) {
+  const normalized = normalizeJid(value);
+  return normalized && (isPnJid(normalized) || isLidJid(normalized)) ? normalized : null;
+}

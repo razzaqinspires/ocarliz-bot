@@ -1,0 +1,36 @@
+import { JsonDatabase } from './json-database.js';
+
+export const DATABASE_NAMES = [
+  'users', 'command-stats', 'cooldown-policies', 'group-metadata', 'contacts',
+  'moderation', 'economy', 'games', 'owner-config', 'checkpoints', 'ai-history', 'jid-mappings'
+];
+
+export class DatabaseManager {
+  constructor(config, logger) {
+    this.config = config;
+    this.logger = logger;
+    this.databases = new Map();
+  }
+  async openAll() {
+    for (const name of DATABASE_NAMES) {
+      const db = new JsonDatabase({
+        name,
+        directory: this.config.dataDir,
+        archiveThresholdBytes: this.config.archiveThresholdBytes,
+        checkpointEvery: this.config.checkpointEvery,
+        logger: this.logger
+      });
+      await db.open();
+      this.databases.set(name, db);
+    }
+    this.logger.info({ databases: this.databases.size }, 'JSON database library ready');
+    return this;
+  }
+  get(name) {
+    const db = this.databases.get(name);
+    if (!db) throw new Error(`Database not registered: ${name}`);
+    return db;
+  }
+  async closeAll() { await Promise.all([...this.databases.values()].map(db => db.close())); }
+  stats() { return [...this.databases.values()].map(db => db.stats()); }
+}

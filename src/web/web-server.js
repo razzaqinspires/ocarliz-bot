@@ -1,0 +1,85 @@
+import express from 'express';
+import helmet from 'helmet';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(HERE, 'public');
+
+export class WebServer {
+  constructor(app) { this.app = app; this.server = null; this.requests = new Map(); }
+  #rateLimit(req, res, next) {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const entry = this.requests.get(ip) || { count: 0, start: now };
+    if (now - entry.start > 60_000) { entry.count = 0; entry.start = now; }
+    entry.count++;
+    this.requests.set(ip, entry);
+    if (entry.count > 120) return res.status(429).json({ error: 'Rate limit exceeded' });
+    next();
+  }
+  async start() {
+    const server = express();
+    server.disable('x-powered-by');
+    server.set('trust proxy', 1);
+    server.use(helmet({ contentSecurityPolicy: { directives: {
+      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
+      fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
+    } } }));
+    server.use(express.json({ limit: '32kb' }));
+    server.use((req, res, next) => this.#rateLimit(req, res, next));
+    server.use('/assets', express.static(path.resolve('assets'), { maxAge: '1d', fallthrough: false }));
+    server.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+
+    server.get('/api/health', (req, res) => res.json({ ok: true, name: this.app.config.botName, at: new Date().toISOString() }));
+    server.get('/api/commands', (req, res) => {
+      const commands = this.app.registry.list({ includeOwner: false }).map(plugin => ({ name: plugin.name, aliases: plugin.aliases, category: plugin.category, usage: plugin.usage, description: plugin.description, url: `${this.app.config.publicBaseUrl}/commands/${plugin.name}` }));
+      res.json({ commands });
+    });
+    server.get('/api/commands/:name', (req, res) => {
+      const plugin = this.app.registry.get(req.params.name);
+      if (!plugin || plugin.ownerOnly || plugin.hidden) return res.status(404).json({ error: 'Command not found' });
+      const policy = this.app.databases.get('cooldown-policies').get(plugin.name, null);
+      res.json({ name: plugin.name, category: plugin.category, usage: plugin.usage, description: plugin.description, cooldown: policy?.seconds ?? null, aliases: plugin.aliases, url: `${this.app.config.publicBaseUrl}/commands/${plugin.name}` });
+    });
+    server.get('/api/suggest', (req, res) => {
+      const query = String(req.query.q || '').toLowerCase().slice(0, 40);
+      if (query.length < 2) return res.json({ suggestions: [] });
+      const distance = (a, b) => {
+        const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+        for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+        for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) matrix[i][j] = Math.min(matrix[i-1][j] + 1, matrix[i][j-1] + 1, matrix[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+        return matrix[a.length][b.length];
+      };
+      const suggestions = this.app.registry.list({ includeOwner: false }).map(plugin => {
+        const d = distance(query, plugin.name); return { name: plugin.name, percent: Math.max(0, Math.round((1 - d / Math.max(query.length, plugin.name.length, 1)) * 100)), d };
+      }).filter(item => item.d <= Math.max(2, Math.floor(query.length * 0.45))).sort((a,b) => a.d - b.d).slice(0, 3);
+      res.json({ suggestions });
+    });
+    server.get('/api/dashboard', async (req, res) => {
+      try {
+        const [system, ai, weather] = await Promise.all([
+          this.app.diagnostics.snapshot({ speedtest: req.query.speedtest === 'true' }),
+          this.app.ai.health(),
+          this.app.weather.current().catch(error => ({ error: error.message, location: this.app.config.weather.location }))
+        ]);
+        res.json({ system, ai, weather, commands: this.app.registry.list({ includeOwner: false }).length, groups: this.app.databases.get('group-metadata').size, users: this.app.databases.get('users').size, cache: this.app.groups.stats() });
+      } catch (error) { res.status(503).json({ error: error.message }); }
+    });
+    server.get('/api/leaderboard', (req, res) => res.json({ users: this.app.leaderboard.topUsers(20), commands: this.app.leaderboard.topCommands(20) }));
+    server.get('/api/game-leaderboard', (req, res) => {
+      const users = this.app.databases.get('users').values().map(user => ({ name: user.name, wins: user.gameWins || 0, played: user.gamePlayed || 0 })).sort((a,b) => b.wins - a.wins).slice(0, 10);
+      res.json({ users });
+    });
+    server.get('/commands/:name', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+    server.get('/play', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+
+    this.server = await new Promise((resolve, reject) => {
+      const instance = server.listen(this.app.config.port, this.app.config.host, () => resolve(instance));
+      instance.once('error', reject);
+    });
+    this.app.logger.info({ host: this.app.config.host, port: this.app.config.port }, 'Ocarliz web dashboard listening');
+    return this.server;
+  }
+  async close() { if (!this.server) return; await new Promise(resolve => this.server.close(resolve)); this.server = null; }
+}

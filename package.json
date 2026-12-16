@@ -1,0 +1,30 @@
+{
+  "name": "ocarliz-bot",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Ocarliz BOT — modular WhatsApp automation platform powered by WhiskeySockets Baileys v7",
+  "type": "module",
+  "engines": { "node": ">=22.0.0" },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node scripts/check.mjs",
+    "test": "node --test",
+    "pair": "node src/index.js --pair"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "@whiskeysockets/baileys": "7.2.3",
+    "chokidar": "^4.0.3",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "pino": "^9.9.0",
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^4.1.5"
+  },
+  "optionalDependencies": {
+    "speedtest-net": "^2.2.0",
+    "systeminformation": "^5.27.7"
+  }
+}
