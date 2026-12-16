@@ -197,7 +197,7 @@ export class MessageHandler {
         const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: [action || 'help'], query: action || 'help' }, plugin, user, group, isOwner: true, isAdmin: true });
         return plugin.execute(context);
       }
-      return this._runOwnerEval(sock, message, serialized, source);
+      return this._runOwnerEval(sock, message, serialized, user, group, source);
     }
 
     const command = text.slice(1).trim().toLowerCase();
@@ -207,7 +207,7 @@ export class MessageHandler {
     try { await plugin.execute(context); } catch (error) { await context.reply(`Diagnostik gagal: ${error.message}`); }
   }
 
-  async _runOwnerEval(sock, message, serialized, source) {
+  async _runOwnerEval(sock, message, serialized, user, group, source) {
     if (source.length > 24000) {
       return sock.sendMessage(serialized.chatId, { text: 'Eval ditolak: batas kode 24.000 karakter.' }, { quoted: message });
     }
