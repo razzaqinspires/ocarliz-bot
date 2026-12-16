@@ -60,6 +60,8 @@ export class WorkerPool extends EventEmitter {
       const id = randomUUID();
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        const queuedIndex = this.queue.findIndex(item => item.id === id);
+        if (queuedIndex !== -1) this.queue.splice(queuedIndex, 1);
         const slot = this.workers.find(item => item?.currentId === id);
         if (slot) { slot.busy = false; slot.currentId = null; slot.worker.terminate().catch(() => {}); this.#replace(slot.index); }
         reject(new Error(`Worker task timed out: ${type}`));
@@ -79,7 +81,15 @@ export class WorkerPool extends EventEmitter {
       const task = this.queue.shift();
       slot.busy = true;
       slot.currentId = task.id;
-      slot.worker.postMessage(task);
+      try {
+        slot.worker.postMessage(task);
+      } catch (error) {
+        slot.busy = false;
+        slot.currentId = null;
+        const pending = this.pending.get(task.id);
+        this.pending.delete(task.id);
+        pending?.reject(error);
+      }
     }
   }
   async close() {
