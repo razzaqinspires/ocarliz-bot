@@ -25,3 +25,17 @@ body.command-detail-mode main{min-height:calc(100vh - 150px)}
 .command-spec-panel ol{padding-left:22px;color:#b8cce1;line-height:2}
 .command-detail-note{color:var(--muted);font-size:12px;line-height:1.7;margin-top:25px}
 @media(max-width:650px){.command-page{padding-top:35px}.command-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-detail-header h1{font-size:56px}}
+
+/* Personal status board and synchronized Tic-Tac-Toe Web Arena */
+.status-progress-track{height:14px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:20px 0}
+.status-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#2fc8f4,#8b76ff);box-shadow:0 0 18px rgba(47,200,244,.4);transition:width .3s ease}
+.game-session-page>h1{font-size:clamp(38px,7vw,68px);letter-spacing:-.06em;margin:30px 0 10px}
+.game-session-status{margin:25px 0;padding:16px 20px;border:1px solid rgba(66,205,255,.28);border-radius:14px;background:rgba(27,110,160,.12);color:#8fe4ff;font-weight:750;letter-spacing:.06em}
+.web-game-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px;margin:30px auto;padding:16px;border:1px solid rgba(74,190,255,.38);border-radius:24px;background:linear-gradient(145deg,rgba(5,18,43,.96),rgba(12,28,60,.92));box-shadow:0 24px 70px rgba(0,0,0,.3),inset 0 0 35px rgba(34,156,255,.08)}
+.web-game-cell{aspect-ratio:1;border:1px solid rgba(83,190,255,.25);border-radius:18px;background:linear-gradient(145deg,rgba(19,52,91,.9),rgba(9,22,48,.95));color:#91b5d7;font-size:clamp(34px,8vw,72px);font-weight:850;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
+.web-game-cell:enabled:hover{transform:translateY(-2px);border-color:#48d4ff;background:rgba(30,111,166,.4)}
+.web-game-cell:disabled{cursor:default;opacity:.94}
+.web-game-cell.mark-x{color:#5be0ff;text-shadow:0 0 24px rgba(66,211,255,.55)}
+.web-game-cell.mark-o{color:#bba1ff;text-shadow:0 0 24px rgba(165,133,255,.5)}
+.game-session-page .command-meta-grid{margin-top:20px}
+@media(max-width:650px){.web-game-board{gap:7px;padding:9px;border-radius:17px}.web-game-cell{border-radius:12px}.game-session-page .command-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
