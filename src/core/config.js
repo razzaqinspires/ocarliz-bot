@@ -38,6 +38,7 @@ const settingsSchema = z.object({
   cloudflaredPath: z.string(),
   ai: z.object({
     provider: z.enum(['ollama', 'disabled']),
+    tgptEnabled: z.boolean().default(true),
     baseUrl: z.string().url(),
     model: z.string().min(1),
     geminiModel: z.string().min(1),
@@ -100,6 +101,7 @@ export const config = freeze({
   cloudflaredPath: raw.cloudflaredPath.trim(),
   ai: freeze({
     provider: raw.ai.provider,
+    tgptEnabled: raw.ai.tgptEnabled,
     baseUrl: raw.ai.baseUrl.replace(/\/$/, ''),
     model: raw.ai.model,
     // API keys are credentials; they are intentionally read only from .env/host secrets.
