@@ -56,7 +56,7 @@ export default {
     const action = (ctx.args[0] || '').toLowerCase();
     const existing = ctx.app.games.get(ctx.chatId);
     if (!ctx.serialized.isGroup && action !== 'ai') {
-      return ctx.reply('TIC-TAC-TOE · MODE PRIVAT\\nDuel pemain hanya tersedia di grup WhatsApp agar kedua peserta berada dalam satu sesi.\\nUntuk bermain sendiri, gunakan: .tictactoe ai\\nUntuk duel, buka grup lalu gunakan: .tictactoe @mention.');
+      return ctx.reply('TIC-TAC-TOE · MODE PRIVAT\nDuel pemain hanya tersedia di grup WhatsApp agar kedua peserta berada dalam satu sesi.\nUntuk bermain sendiri, gunakan: .tictactoe ai\nUntuk duel, buka grup lalu gunakan: .tictactoe @mention.');
     }
     if (!ctx.serialized.isGroup && existing && existing.mode !== 'ai') {
       return ctx.reply('Sesi duel grup tidak dapat dijalankan dari chat pribadi. Buka grup tempat pertandingan dimulai atau mulai permainan komputer dengan .tictactoe ai.');
