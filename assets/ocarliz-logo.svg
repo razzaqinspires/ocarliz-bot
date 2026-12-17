@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ocarliz BOT — Orbit O</title>
+  <defs>
+    <linearGradient id="ring" x1="92" y1="70" x2="420" y2="438" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38D8F5"/>
+      <stop offset=".48" stop-color="#3978F6"/>
+      <stop offset="1" stop-color="#A66BFF"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="38" y1="312" x2="472" y2="174" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#39DDF2"/>
+      <stop offset=".52" stop-color="#5288FF"/>
+      <stop offset="1" stop-color="#B76CFF"/>
+    </linearGradient>
+    <radialGradient id="inner" cx="0" cy="0" r="1" gradientTransform="matrix(0 178 -178 0 256 256)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#142D59"/>
+      <stop offset="1" stop-color="#08152D"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="164" fill="url(#inner)" stroke="url(#ring)" stroke-width="34"/>
+  <ellipse cx="256" cy="256" rx="224" ry="72" transform="rotate(-24 256 256)" fill="none" stroke="url(#orbit)" stroke-width="17" stroke-linecap="round"/>
+  <path d="M78 330c65-53 132-89 204-111 54-17 105-24 151-19" fill="none" stroke="#D9F8FF" stroke-opacity=".9" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="423" cy="168" r="10" fill="#C99BFF"/>
+</svg>
