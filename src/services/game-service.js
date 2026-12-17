@@ -129,7 +129,7 @@ export class GameService {
       if (winnerId) {
         const users = this.databases.get('users');
         const user = users.get(winnerId);
-        if (user) { user.gameWins = (user.gameWins || 0) + 1; user.gamePlayed = (user.gamePlayed || 0) + 1; await users.set(winnerId, user); }
+        if (user) { user.gameWins = (user.gameWins || 0) + 1; await users.set(winnerId, user); }
         const wallet = economy.get(winnerId, { coins: 0, escrow: 0 });
         await economy.set(winnerId, { ...wallet, coins: (wallet.coins || 0) + (game.mode === 'ai' ? 20 : 30) });
       }
