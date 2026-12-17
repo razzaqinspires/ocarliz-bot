@@ -35,7 +35,7 @@ export class GameService {
   async create({ chatId, creatorId, opponentId = 'ai', bet = 0, mode = 'ai' }) {
     const db = this.databases.get('games');
     const current = db.get(chatId);
-    if (current && current.status === 'active') throw new Error('Masih ada pertandingan aktif di chat ini.');
+    if (current && ['active', 'pending'].includes(current.status)) throw new Error('Masih ada pertandingan aktif atau undangan yang menunggu di chat ini.');
     if (bet < 0 || bet > 100000) throw new Error('Taruhan harus di antara 0 sampai 100000 koin.');
     const game = { id: `${Date.now()}-${creatorId.slice(-5)}`, chatId, creatorId, opponentId, mode, bet, board: Array(9).fill(null), turn: 'X', status: 'active', createdAt: Date.now(), lastMoveAt: Date.now(), winner: null, revision: 0, webTokens: { [creatorId]: randomBytes(32).toString('hex') } };
     await db.set(chatId, game);
