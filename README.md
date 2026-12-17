@@ -205,13 +205,9 @@ The dashboard is independent of WhatsApp session availability. A WhatsApp startu
 
 ## Vercel deployment and WhatsApp pairing
 
-For a Vercel deployment, configure these Project Settings → Environment Variables:
+For a Vercel dashboard deployment, place only required API keys/passwords under Project Settings → Environment Variables (for example `GEMINI_API_KEY`). Vercel provides the `VERCEL` runtime marker automatically; do not copy it into `.env` or treat it as an application setting.
 
-- `PAIRING_NUMBER=<your-private-number>`
-- `VERCEL=true`
-- `DEPLOYMENT_TARGET=vercel`
-
-The application does not request a number through `readline` or a terminal prompt. It reads the pairing number from the private deployment environment. No pairing number is hard-coded in the repository. The WhatsApp pairing code is emitted to deployment logs; complete linking through WhatsApp → Linked Devices → Link with phone number. Persisted Baileys auth state is required for reconnects. Note that Vercel Functions are ephemeral and are not a suitable always-on runtime for a persistent Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.
+Do not put phone numbers or pairing values in public configuration. A non-interactive host must provide the private `config.local.js` file through its private file/mount mechanism. Pairing codes are credentials and must not be committed or exposed in public logs. Persisted Baileys auth state is required for reconnects. Vercel Functions are ephemeral and are not suitable for an always-on Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.
 
 ## Access modes
 
