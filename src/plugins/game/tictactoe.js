@@ -65,7 +65,12 @@ export default {
       if (existing.bet > 0) {
         const economy = ctx.app.databases.get('economy');
         const wallet = economy.get(ctx.senderId, { coins: 0 });
-        if ((wallet.coins || 0) < existing.bet) return ctx.reply('Koin Anda tidak cukup untuk menerima taruhan.');
+        if ((wallet.coins || 0) < existing.bet) {
+          const creatorWallet = economy.get(existing.creatorId, { coins: 0, escrow: 0 });
+          await economy.set(existing.creatorId, { ...creatorWallet, coins: (creatorWallet.coins || 0) + existing.bet, escrow: Math.max(0, (creatorWallet.escrow || 0) - existing.bet) });
+          await ctx.app.databases.get('games').delete(ctx.chatId);
+          return ctx.reply('Koin Anda tidak cukup. Undangan dibatalkan dan taruhan pemain X dikembalikan.');
+        }
         await economy.set(ctx.senderId, { ...wallet, coins: wallet.coins - existing.bet, escrow: (wallet.escrow || 0) + existing.bet });
       }
       existing.status = 'active';
