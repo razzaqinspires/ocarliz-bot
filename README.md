@@ -208,3 +208,15 @@ For a Vercel deployment, configure these Project Settings → Environment Variab
 - `DEPLOYMENT_TARGET=vercel`
 
 The application does not request a number through `readline` or a terminal prompt. It reads the pairing number from the private deployment environment. No pairing number is hard-coded in the repository. The WhatsApp pairing code is emitted to deployment logs; complete linking through WhatsApp → Linked Devices → Link with phone number. Persisted Baileys auth state is required for reconnects. Note that Vercel Functions are ephemeral and are not a suitable always-on runtime for a persistent Baileys WebSocket bot or durable local session files. Use a persistent Node host for production bot uptime; Vercel can host a dashboard/API when separated from the socket worker.
+
+## Access modes
+
+OCARLIZ starts in `self` mode by default. In this mode, only the configured owner and the bot account's own self-chat (ebot) can use commands. The owner can disable ebot independently so that only the owner remains authorized.
+
+- `.mode status` — show the current access mode.
+- `.mode self` — allow the owner and ebot (when enabled).
+- `.mode public` — allow the owner and other users, while disabling ebot.
+- `.mode ebot on` / `.mode ebot off` — control ebot access while in self mode.
+
+Mode changes are owner-only and persist in the `owner-config` database. Public mode does not bypass individual command permissions such as owner-only, admin-only, or group-only restrictions. Ebot is identified only from a `fromMe` private self-chat message whose JID matches the connected WhatsApp account; messages sent by the bot to groups or other contacts are not treated as ebot commands.
+
