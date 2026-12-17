@@ -24,7 +24,7 @@ export default {
       'Command hits: '+commandHits+' · Messages: '+(ctx.user.totalMessages||0),
       'AI closeness: '+(ctx.user.aiCloseness||0)+' · Relationship Lv.'+(ctx.user.aiRelationshipLevel||1),
       'AI mood: '+(ctx.user.aiMood||'calm')+' · Warnings: '+(ctx.user.warnings||0)+'/5'
-    ].join('\\n');
+    ].join('\n');
     await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY'});
   }
 };
