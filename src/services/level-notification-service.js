@@ -25,11 +25,11 @@ export class LevelNotificationService {
   async notify({ sock, userId, user, previousLevel, currentLevel }) {
     if (!sock || !user || !Number.isFinite(currentLevel) || currentLevel <= previousLevel) return false;
     const preference = this.getPreference(userId);
-    if (preference.permanent || preference.enabled === false) return false;
+    if (preference.permanent) return false;
     if (preference.mutedUntil && preference.mutedUntil > Date.now()) return false;
     if (preference.mutedUntil && preference.mutedUntil <= Date.now()) {
       await this.setPreference(userId, { enabled: true, mutedUntil: 0, permanent: false });
-    }
+    } else if (preference.enabled === false) return false;
 
     const targetChat = user.lastActivityChatId || userId;
     const image = await this.canvas.levelUpNotification({
@@ -51,7 +51,7 @@ export class LevelNotificationService {
       text: [
         '*LEVEL UP DETECTED*',
         (user.name || 'Player') + ' naik dari Level ' + previousLevel + ' ke Level ' + currentLevel + '.',
-        'Rank: ' + (user.rank || 'BRONZE'),
+        'Rank: ' + (currentLevel >= 100 ? 'SINGULARITY' : currentLevel >= 75 ? 'MYTHIC' : currentLevel >= 50 ? 'DIAMOND' : currentLevel >= 30 ? 'PLATINUM' : currentLevel >= 15 ? 'GOLD' : currentLevel >= 5 ? 'SILVER' : 'BRONZE'),
         'Total XP: ' + Number(user.xp || 0).toLocaleString('id-ID'),
         '',
         'Notifikasi ini dikirim ke percakapan terakhir Anda. Anda dapat mengatur jeda notifikasi kapan saja.'
