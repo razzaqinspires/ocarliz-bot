@@ -90,9 +90,9 @@ export class WebServer {
       if (!message) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
       const address = String(req.socket?.remoteAddress || 'guest').replace(/[^a-zA-Z0-9:._-]/g, '').slice(0, 80);
       try {
-        if (/^\\.(help|menu|commands)\\b/i.test(message)) {
+        if (/^\.(help|menu|commands)\b/i.test(message)) {
           const available = this.app.registry.list({ includeOwner: false }).map(plugin => '.' + plugin.name).slice(0, 80);
-          return res.json({ reply: 'Direktori command publik:\\n' + available.join(' · ') + '\\n\\nUntuk menjalankan command WhatsApp yang membutuhkan sesi, gunakan chat WhatsApp bot. Chat website saat ini menjalankan percakapan AI.' });
+          return res.json({ reply: 'Direktori command publik:\n' + available.join(' · ') + '\n\nUntuk menjalankan command WhatsApp yang membutuhkan sesi, gunakan chat WhatsApp bot. Chat website saat ini menjalankan percakapan AI.' });
         }
         const reply = await this.app.ai.chat('web:' + address, 'Web Visitor', message);
         res.json({ reply, provider: this.app.ai.providerState.active });
