@@ -176,7 +176,7 @@ export class WebServer {
         const game = await this.app.games.moveFromWeb(req.params.id, req.params.token, index);
         const image = await this.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE MATCH' });
         const turnName = game.status === 'finished' ? (game.winner === 'draw' ? 'DRAW' : 'WINNER: ' + game.winner) : 'NEXT TURN: ' + game.turn;
-        const caption = 'OCARLIZ BOT · TIC-TAC-TOE\\n' + game.board.map((mark, i) => (i + 1) + ': ' + (mark || '—')).join('  ') + '\\n' + turnName + ' · Revision ' + (game.revision || 0);
+        const caption = 'OCARLIZ BOT · TIC-TAC-TOE\n' + game.board.map((mark, i) => (i + 1) + ': ' + (mark || '—')).join('  ') + '\n' + turnName + ' · Revision ' + (game.revision || 0);
         for (const sock of this.app.sockets || []) {
           try {
             await sock.sendMessage(game.chatId, { image, caption });
