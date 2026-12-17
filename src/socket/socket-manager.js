@@ -13,6 +13,8 @@ export class SocketManager {
     this.app = app;
     this.sockets = new Map();
     this.reconnectTimers = new Map();
+    this.reconnectAttempts = new Map();
+    this.startingSessions = new Map();
     this.pairPrompts = new Map();
     this.messageHandler = new MessageHandler(app);
     this.groupHandler = new GroupEventHandler(app);
@@ -21,7 +23,7 @@ export class SocketManager {
   }
 
   async #askPairingNumber(sessionId) {
-    // Non-interactive deployments (Railway/CircleCI/Vercel) must provide PAIRING_NUMBER via ENV.
+    // Non-interactive deployments need pairingNumber in private config.local.js.
     const configured = String(this.app.config.pairingNumber || '').replace(/\D/g, '');
     if (configured) return configured;
     if (this.app.config.deployment?.isVercel || !input.isTTY || !output.isTTY) {
@@ -43,16 +45,51 @@ export class SocketManager {
   }
 
   async startAll() {
-    // Sequential startup lets each unregistered session request its number in a local terminal.
-    for (const sessionId of this.app.config.sessionIds) await this.startSession(sessionId);
+    // A WhatsApp session failure must not take down the independent web dashboard.
+    for (const sessionId of this.app.config.sessionIds) {
+      try {
+        await this.startSession(sessionId);
+      } catch (error) {
+        this.app.logger.error({ sessionId, err: error }, 'WhatsApp session startup failed; dashboard remains online and retry is scheduled');
+        this.#scheduleReconnect(sessionId, 'startup failure');
+      }
+    }
     return this;
   }
 
+  #scheduleReconnect(sessionId, reason = 'connection closed') {
+    if (this.stopping || this.reconnectTimers.has(sessionId)) return;
+    const attempt = (this.reconnectAttempts.get(sessionId) || 0) + 1;
+    this.reconnectAttempts.set(sessionId, attempt);
+    const delay = Math.min(60_000, 5_000 * (2 ** Math.min(attempt - 1, 4)));
+    this.app.logger.warn({ sessionId, attempt, delay, reason }, 'WhatsApp reconnect scheduled');
+    const timer = setTimeout(async () => {
+      this.reconnectTimers.delete(sessionId);
+      if (this.stopping) return;
+      try {
+        await this.startSession(sessionId);
+      } catch (error) {
+        this.app.logger.error({ sessionId, err: error }, 'WhatsApp reconnect attempt failed');
+        this.#scheduleReconnect(sessionId, 'reconnect failure');
+      }
+    }, delay);
+    timer.unref?.();
+    this.reconnectTimers.set(sessionId, timer);
+  }
+
   async startSession(sessionId) {
+    const current = this.startingSessions.get(sessionId);
+    if (current) return current;
+    const pending = this.#startSession(sessionId).finally(() => this.startingSessions.delete(sessionId));
+    this.startingSessions.set(sessionId, pending);
+    return pending;
+  }
+
+  async #startSession(sessionId) {
     const sessionDir = path.join(this.app.config.authDir, sessionId);
     await fs.mkdir(sessionDir, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-    const socketLogger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
+    const socketLogger = pino({ level: this.app.config.logging.baileysLevel });
     const sock = makeWASocket({
       auth: state,
       logger: socketLogger,
@@ -85,7 +122,7 @@ export class SocketManager {
       const number = await this.#askPairingNumber(sessionId).catch(error => { this.app.logger.error({ sessionId, err: error }, 'Pairing number input invalid'); return ''; });
       if (number) {
         try {
-          // Use ENV in deployment or the number entered in the local terminal.
+          // Use private config.local.js or the number entered in the local terminal.
           const code = await sock.requestPairingCode(number);
           const formatted = code.match(/.{1,4}/g)?.join('-') || code;
           this.app.logger.info({ sessionId }, 'Pairing code generated; enter it in WhatsApp Linked Devices');
@@ -128,6 +165,7 @@ export class SocketManager {
   async #connectionUpdate(sessionId, sock, update) {
     const { connection, lastDisconnect } = update;
     if (connection === 'open') {
+      this.reconnectAttempts.delete(sessionId);
       this.app.logger.info({ sessionId, user: sock.user?.id, name: sock.user?.name }, 'WhatsApp connected');
       this.app.sockets = [...this.sockets.values()];
       return;
@@ -137,23 +175,19 @@ export class SocketManager {
     this.app.logger.warn({ sessionId, statusCode, err: lastDisconnect?.error?.message }, 'WhatsApp socket closed');
     this.sockets.delete(sessionId);
     this.app.sockets = [...this.sockets.values()];
-    if (this.stopping || statusCode === DisconnectReason.loggedOut) {
+    if (this.stopping) return;
+    if (statusCode === DisconnectReason.loggedOut) {
       this.app.logger.warn({ sessionId }, 'Session logged out; manual re-pair is required');
       return;
     }
-    if (this.reconnectTimers.has(sessionId)) return;
-    const timer = setTimeout(() => {
-      this.reconnectTimers.delete(sessionId);
-      this.startSession(sessionId).catch(error => this.app.logger.error({ sessionId, err: error }, 'Reconnect failed'));
-    }, 5000);
-    timer.unref?.();
-    this.reconnectTimers.set(sessionId, timer);
+    this.#scheduleReconnect(sessionId, 'socket closed');
   }
 
   async close() {
     this.stopping = true;
     for (const timer of this.reconnectTimers.values()) clearTimeout(timer);
     this.reconnectTimers.clear();
+    this.reconnectAttempts.clear();
     for (const sock of this.sockets.values()) {
       try { sock.end(new Error('Ocarliz BOT shutdown')); } catch { /* socket may already be closed */ }
     }
