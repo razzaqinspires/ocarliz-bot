@@ -9,7 +9,7 @@ const PUBLIC_DIR = path.join(HERE, 'public');
 const ACCESS_COOKIE = 'ocarliz_dashboard_access';
 const ASSETS_DIR = path.resolve(HERE, '../../assets');
 
-function isLoopbackRequest(req) {
+export function isLoopbackRequest(req) {
   const address = String(req.socket?.remoteAddress || '').toLowerCase();
   const loopback = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
   // cloudflared proxies public traffic over loopback but preserves Cloudflare headers.
