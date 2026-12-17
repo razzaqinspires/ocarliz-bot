@@ -160,11 +160,15 @@ export class AIService {
       const answer = safeText(result.answer, 3500);
       const nextHistory = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, nextHistory);
-      const updatedMemory = await this.#refreshLongTermMemory(userId, userName, memory, nextHistory, turnCount);
-      if (updatedMemory !== memory) {
-        await memoryDb.set(userId, { summary: updatedMemory, updatedAt: Date.now(), turnCount, version: 1 });
-      } else {
-        await memoryDb.set(userId, { ...memoryRecord, turnCount, version: 1 });
+      try {
+        const updatedMemory = await this.#refreshLongTermMemory(userId, userName, memory, nextHistory, turnCount);
+        if (updatedMemory !== memory) {
+          await memoryDb.set(userId, { summary: updatedMemory, updatedAt: Date.now(), turnCount, version: 1 });
+        } else {
+          await memoryDb.set(userId, { ...memoryRecord, turnCount, version: 1 });
+        }
+      } catch (error) {
+        this.logger.warn({ err: error, userId }, 'Long-term memory persistence failed; response will still be returned');
       }
       return answer;
     });
