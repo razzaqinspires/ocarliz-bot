@@ -97,7 +97,7 @@ async function renderGamePage(gameId,token){
   async function play(index){
     if(loading||finished)return;loading=true;
     try{
-      const response=await fetch('/api/game/'+encodeURIComponent(gameId)+'/'+encodeURIComponent(token)+'/move',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({index})});
+      const response=await fetch('/api/game/'+encodeURIComponent(gameId)+'/'+encodeURIComponent(token)+'/move',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({index,expectedRevision:lastRevision})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Move rejected');
       notice.textContent='Move accepted · updating WhatsApp group…';await refresh();
     }catch(error){notice.textContent=error.message;await refresh();}
