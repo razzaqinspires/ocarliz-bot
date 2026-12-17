@@ -27,6 +27,6 @@ export default {
       `AI closeness: ${user.aiCloseness || 0} / relationship Lv.${user.aiRelationshipLevel || 1}`,
       `Mood AI: ${user.aiMood || 'calm'}`,
       `Drop grup berikutnya: ${groupDrop}`
-    ].join('\n'));
+    ].join('\n'), { ...(statusUrl ? { urlButton: { text: 'Buka status lengkap', url: statusUrl } } : {}) });
   }
 };
