@@ -194,7 +194,7 @@ export class AIService {
             active: this.providerState.active,
             model: this.config.ai.model,
             models: (data.models || []).map(item => item.name).slice(0, 8),
-            fallback: 'algochat-ai'
+            fallback: 'gemini'
           };
         }
       } catch {}
