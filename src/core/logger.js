@@ -1,13 +1,13 @@
 import pino from 'pino';
+import { config } from './config.js';
 
-const level = process.env.LOG_LEVEL || 'info';
 const redact = {
   paths: ['*.password', '*.token', '*.apiKey', 'authState.creds', 'pairingCode'],
   censor: '[REDACTED]'
 };
 
-// Pretty, readable ANSI output for interactive terminals; structured JSON in hosted logs.
-const usePretty = Boolean(process.stdout.isTTY) && process.env.LOG_PRETTY !== 'false';
+// Operational log preferences are maintained in config.js/config.local.js.
+const usePretty = Boolean(process.stdout.isTTY) && config.logging.pretty;
 const transport = usePretty
   ? pino.transport({
       target: 'pino-pretty',
@@ -24,7 +24,7 @@ const transport = usePretty
   : undefined;
 
 export const logger = pino({
-  level,
+  level: config.logging.level,
   redact,
   base: { app: 'ocarliz-bot' },
   timestamp: pino.stdTimeFunctions.isoTime
