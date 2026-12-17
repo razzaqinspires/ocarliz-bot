@@ -62,6 +62,10 @@ export class MessageHandler {
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
     if (!serialized.chatId || !serialized.senderId || !serialized.text) return;
     const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+    user.lastActivityChatId = serialized.chatId;
+    user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+    user.lastActivityAt = Date.now();
+    await this.app.databases.get('users').set(serialized.senderId, user);
     if (serialized.senderPn && serialized.senderLid) {
       await this.app.databases.get('jid-mappings').set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
     }
@@ -156,6 +160,7 @@ export class MessageHandler {
 
     let energyDecision = null;
     try {
+      const previousLevel = levelFromXp(user.xp || 0).level;
       const energy = await this.app.energy.apply(serialized.senderId, 'command', serialized.text, plugin);
       energyDecision = energy.decision;
       if (!energy.allowed) {
@@ -164,6 +169,10 @@ export class MessageHandler {
         return;
       }
       user = energy.user;
+      const currentLevel = levelFromXp(user.xp || 0).level;
+      if (currentLevel > previousLevel) {
+        await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user, previousLevel, currentLevel }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
+      }
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
       await plugin.execute(context);
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
@@ -179,10 +188,15 @@ export class MessageHandler {
     const energy = await this.app.energy.preview(serialized.senderId, 'ai', prompt, { capabilities: ['ai'] });
     if (!energy.allowed) return sock.sendMessage(serialized.chatId, { text: `Energi Anda belum cukup (${energy.available.toFixed(1)}%).` }, { quoted: message });
     try {
+      const previousLevel = levelFromXp(user.xp || 0).level;
       const answer = await this.app.ai.chat(serialized.senderId, serialized.pushName, prompt);
       const committed = await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
       const aiTurn = await this.app.policyManager.evaluateAiTurn(prompt);
       const updated = await this.app.users.addXp(serialized.senderId, aiTurn.xpBonus, 'ai-quality');
+      const currentLevel = levelFromXp(updated.xp || 0).level;
+      if (currentLevel > previousLevel) {
+        await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user: updated, previousLevel, currentLevel }).catch(notificationError => this.app.logger.warn({ err: notificationError, userId: serialized.senderId }, 'Level notification failed'));
+      }
       updated.aiMood = aiTurn.mood;
       await this.app.databases.get('users').set(serialized.senderId, updated);
       await sock.sendMessage(serialized.chatId, { text: `${answer}\n\n— Ocarliz AI  |  Lv.${levelFromXp(updated.xp || 0).level} | Energy ${committed.energy}%` }, { quoted: message });
