@@ -30,6 +30,7 @@ export default Object.freeze({
 
   ai: Object.freeze({
     provider: 'ollama',
+    tgptEnabled: true,
     baseUrl: 'http://127.0.0.1:11434',
     model: 'llama3.2:3b',
     geminiModel: 'gemini-2.5-flash',
