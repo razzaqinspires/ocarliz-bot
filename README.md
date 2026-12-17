@@ -224,6 +224,6 @@ Mode changes are owner-only and persist in the `owner-config` database. Public m
 
 ## AI provider, fallback, and conversation memory
 
-OCARLIZ uses the configured local Ollama model as its primary provider. If Ollama is unavailable or the configured provider is disabled, the AI service can attempt the optional `algochat-ai` adapter when that package is installed and audited in the deployment environment. The package is intentionally not included in the default dependency lockfile pending a security review; do not install unverified builds on a device that stores WhatsApp sessions.
+OCARLIZ uses the configured local Ollama model as its primary provider. If Ollama is unavailable or `AI_PROVIDER=disabled`, the service automatically uses the official Gemini Generative Language API when `GEMINI_API_KEY` is configured. This fallback uses Node.js HTTPS directly and adds no third-party npm dependency. The npm package `algochat-ai@1.0.0` is blocked from installation because public security advisories identify it as malicious.
 
 Conversation history is persisted per sender in the `ai-history` database. A separate `ai-memory` database stores a compact long-term context, refreshed periodically from recent user statements. Memory is scoped to the sender ID, survives restarts, and is not shared between users. It is intended to retain stable preferences, project context, and explicit corrections; it must not be used to store passwords, tokens, or account secrets.
