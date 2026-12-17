@@ -85,6 +85,22 @@ export class WebServer {
     server.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h', dotfiles: 'deny', index: 'index.html' }));
 
     server.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+    server.post('/api/web-chat', async (req, res) => {
+      const message = String(req.body?.message || '').trim().slice(0, 3000);
+      if (!message) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+      const address = String(req.socket?.remoteAddress || 'guest').replace(/[^a-zA-Z0-9:._-]/g, '').slice(0, 80);
+      try {
+        if (/^\\.(help|menu|commands)\\b/i.test(message)) {
+          const available = this.app.registry.list({ includeOwner: false }).map(plugin => '.' + plugin.name).slice(0, 80);
+          return res.json({ reply: 'Direktori command publik:\\n' + available.join(' · ') + '\\n\\nUntuk menjalankan command WhatsApp yang membutuhkan sesi, gunakan chat WhatsApp bot. Chat website saat ini menjalankan percakapan AI.' });
+        }
+        const reply = await this.app.ai.chat('web:' + address, 'Web Visitor', message);
+        res.json({ reply, provider: this.app.ai.providerState.active });
+      } catch (error) {
+        this.app.logger.warn({ err: error }, 'Web chat response failed');
+        res.status(503).json({ error: 'Layanan AI sedang tidak tersedia. Coba kembali setelah provider pulih.' });
+      }
+    });
     server.get('/api/health', (req, res) => res.json({
       ok: true,
       name: this.app.config.botName,
@@ -199,6 +215,7 @@ export class WebServer {
       const users = this.app.databases.get('users').values().map(user => ({ name: user.name, wins: user.gameWins || 0, played: user.gamePlayed || 0 })).sort((a,b) => b.wins - a.wins).slice(0, 10);
       res.json({ users });
     });
+    server.get('/antispam', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
     server.get('/commands/:name', (req, res) => {
       if (!/^[a-z0-9-]{1,48}$/i.test(String(req.params.name || ''))) return res.status(404).end();
       res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
