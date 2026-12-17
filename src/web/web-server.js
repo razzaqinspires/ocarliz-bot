@@ -92,7 +92,7 @@ export class WebServer {
       tunnel: this.app.cloudflareTunnel?.state || 'disabled'
     }));
     server.get('/api/commands', (req, res) => {
-      const commands = this.app.registry.list({ includeOwner: false }).map(plugin => ({ name: plugin.name, aliases: plugin.aliases, category: plugin.category, usage: plugin.usage, description: plugin.description, url: (this.app.publicBaseUrl || this.app.config.publicBaseUrl) + '/commands/' + plugin.name }));
+      const commands = this.app.registry.list({ includeOwner: false }).map(plugin => ({ name: plugin.name, aliases: plugin.aliases, category: plugin.category, usage: plugin.usage, description: plugin.description, url: '/commands/' + plugin.name }));
       res.json({ commands });
     });
     server.get('/api/commands/:name', (req, res) => {
