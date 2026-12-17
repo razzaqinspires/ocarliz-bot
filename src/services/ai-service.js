@@ -233,8 +233,14 @@ export class AIService {
     } catch (error) { providers.tgpt.error = safeText(error.message, 160); }
 
     if (providers.gemini.configured) {
-      providers.gemini.available = true;
-      providers.gemini.note = 'API key tersedia; ketersediaan endpoint diverifikasi saat permintaan.';
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(providers.gemini.model)}`, {
+          headers: { 'x-goog-api-key': this.config.ai.geminiApiKey },
+          signal: AbortSignal.timeout(3500)
+        });
+        providers.gemini.available = response.ok;
+        if (!response.ok) providers.gemini.error = 'HTTP ' + response.status;
+      } catch (error) { providers.gemini.error = safeText(error.message, 160); }
     } else providers.gemini.error = 'GEMINI_API_KEY belum dikonfigurasi.';
 
     const available = Object.values(providers).some(item => item.available);
