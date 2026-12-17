@@ -3,6 +3,8 @@
  * config.local.js is ignored by Git and must never be committed.
  */
 export default Object.freeze({
+  ownerName: 'Owner',
+
   // Required for owner-only bot commands. Use international digits without '+'.
   ownerNumbers: [],
 
