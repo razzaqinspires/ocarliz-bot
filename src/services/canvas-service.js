@@ -116,19 +116,50 @@ export class CanvasService {
     ctx.fillStyle = '#9ec5df'; ctx.font = '22px sans-serif'; ctx.fillText('Gunakan .claim untuk mengambil item ini.', 80, 600);
     return canvas.toBuffer('image/png');
   }
-  async ticTacToe({ board, turn, title = 'TIC-TAC-TOE' }) {
-    const { canvas, ctx } = await this.#base(900, 720);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 42px sans-serif'; ctx.fillText(title, 70, 85);
-    const size = 150, left = 195, top = 160;
-    ctx.strokeStyle = '#9bdcff'; ctx.lineWidth = 7;
-    for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(left + i * size, top); ctx.lineTo(left + i * size, top + 3 * size); ctx.stroke(); ctx.beginPath(); ctx.moveTo(left, top + i * size); ctx.lineTo(left + 3 * size, top + i * size); ctx.stroke(); }
-    for (let i = 0; i < 9; i++) {
-      const x = left + (i % 3) * size + size / 2;
-      const y = top + Math.floor(i / 3) * size + size / 2;
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 72px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(board[i] || String(i + 1), x, y);
+  async ticTacToe({ board = Array(9).fill(null), turn = 'X', title = 'TIC-TAC-TOE', mode = 'AI', creator = 'PLAYER X', opponent = 'OCARLIZ AI', status = 'active', revision = 0 }) {
+    const width=1280,height=720;
+    const {canvas,ctx}=await this.#base(width,height);
+    const rounded=(x,y,w,h,r,fill,stroke='rgba(85,190,255,.4)')=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}};
+    const glow=(x,y,r,color)=>{const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);};
+    glow(1050,120,300,'rgba(25,117,255,.26)');glow(180,600,260,'rgba(23,202,255,.16)');
+    ctx.fillStyle='rgba(2,9,26,.66)';ctx.fillRect(0,0,width,height);
+    ctx.strokeStyle='rgba(66,178,255,.08)';ctx.lineWidth=1;
+    for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
+    for(let y=0;y<height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+    rounded(34,28,1212,112,22,'rgba(4,16,39,.95)','rgba(67,185,255,.55)');
+    try{const logo=await loadImage(LOGO);ctx.drawImage(logo,58,45,76,76);}catch{}
+    ctx.fillStyle='#65d9ff';ctx.font='bold 16px sans-serif';ctx.fillText('OCARLIZ BOT  /  GAME ARENA',160,67);
+    ctx.fillStyle='#ffffff';ctx.font='bold 34px sans-serif';ctx.fillText(String(title).toUpperCase().slice(0,32),158,111);
+    ctx.fillStyle='#a8c7e5';ctx.font='15px sans-serif';ctx.fillText('SESSION '+String(revision).padStart(3,'0')+'  •  '+String(mode).toUpperCase()+' MODE',870,82);
+    rounded(870,94,330,22,11,'rgba(255,255,255,.12)',null);
+    ctx.fillStyle=status==='active'?'#42d7b1':status==='pending'?'#f3c66c':'#9baec4';
+    ctx.beginPath();ctx.arc(888,105,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#e8f6ff';ctx.font='bold 13px sans-serif';ctx.fillText(String(status).toUpperCase(),902,110);
+    // Player cards.
+    rounded(52,178,250,92,16,'rgba(5,21,48,.94)',turn==='X'&&status==='active'?'#43d3ff':'rgba(83,173,236,.25)');
+    rounded(978,178,250,92,16,'rgba(5,21,48,.94)',turn==='O'&&status==='active'?'#a78bfa':'rgba(83,173,236,.25)');
+    ctx.fillStyle='#53d5ff';ctx.font='bold 13px sans-serif';ctx.fillText('PLAYER X',74,207);
+    ctx.fillStyle='#f2f8ff';ctx.font='bold 21px sans-serif';ctx.fillText(String(creator).slice(0,18),74,242);
+    ctx.fillStyle='#b39aff';ctx.font='bold 13px sans-serif';ctx.fillText('PLAYER O',1000,207);
+    ctx.fillStyle='#f2f8ff';ctx.font='bold 21px sans-serif';ctx.fillText(String(opponent).slice(0,18),1000,242);
+    // Board frame and cells.
+    const left=390,top=178,size=150,gap=9;
+    rounded(left-16,top-16,size*3+gap*2+32,size*3+gap*2+32,24,'rgba(4,15,38,.97)','rgba(63,185,255,.5)');
+    for(let i=0;i<9;i++){
+      const x=left+(i%3)*(size+gap),y=top+Math.floor(i/3)*(size+gap),mark=board[i];
+      rounded(x,y,size,size,15,mark==='X'?'rgba(10,79,112,.78)':mark==='O'?'rgba(59,40,112,.82)':'rgba(13,32,62,.88)',mark==='X'?'rgba(64,211,255,.65)':mark==='O'?'rgba(177,139,255,.65)':'rgba(96,171,225,.23)');
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      if(mark){
+        ctx.font='bold 78px sans-serif';ctx.fillStyle=mark==='X'?'#63e0ff':'#c3a8ff';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=18;ctx.fillText(mark,x+size/2,y+size/2+2);ctx.shadowBlur=0;
+      }else{
+        ctx.font='17px sans-serif';ctx.fillStyle='#7399bd';ctx.fillText('POSITION '+(i+1),x+size/2,y+size/2);
+      }
     }
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#a8d8f5'; ctx.font = '24px sans-serif'; ctx.fillText(`Giliran: ${turn}`, 70, 675);
+    ctx.textAlign='left';ctx.textBaseline='alphabetic';
+    rounded(52,616,1176,66,15,'rgba(4,16,39,.94)','rgba(73,173,239,.3)');
+    const state=status==='finished'?(board.every(Boolean)&&!board.some(Boolean)?'MATCH FINISHED':'MATCH FINISHED'):status==='pending'?'WAITING FOR PLAYER CONFIRMATION':'TURN '+turn+'  •  '+(turn==='X'?creator:opponent);
+    ctx.fillStyle='#72dcff';ctx.font='bold 18px sans-serif';ctx.fillText(state.slice(0,64),76,656);
+    ctx.fillStyle='#9ab8d5';ctx.font='14px sans-serif';ctx.textAlign='right';ctx.fillText('TAP A POSITION IN WEB ARENA OR USE WHATSAPP LIST  •  '+new Date().toLocaleTimeString('id-ID',{hour12:false}),1202,656);
     return canvas.toBuffer('image/png');
   }
 }
