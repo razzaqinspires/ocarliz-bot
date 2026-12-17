@@ -26,17 +26,43 @@ function renderCommands(filter=''){
     const section=document.createElement('section');section.className='command-category';const heading=document.createElement('h3');heading.textContent=category;section.append(heading);
     const grid=document.createElement('div');grid.className='command-grid';
     for(const command of visible.filter(c=>c.category===category)){
-      const card=document.createElement('article');card.className='command-card';const name=document.createElement('h4');name.textContent=`.${command.name}`;const desc=document.createElement('p');desc.textContent=command.description;const foot=document.createElement('div');foot.className='card-foot';const usage=document.createElement('span');usage.className='usage';usage.textContent=command.usage||'No query';const button=document.createElement('button');button.className='btn small-btn';button.textContent='Details';button.addEventListener('click',()=>showCommand(command.name));foot.append(usage,button);card.append(name,desc,foot);grid.append(card);
+      const card=document.createElement('article');card.className='command-card';const name=document.createElement('h4');name.textContent=`.${command.name}`;const desc=document.createElement('p');desc.textContent=command.description;const foot=document.createElement('div');foot.className='card-foot';const usage=document.createElement('span');usage.className='usage';usage.textContent=command.usage||'No query';const button=document.createElement('a');button.className='btn small-btn';button.textContent='Open preview';button.href=`/commands/${encodeURIComponent(command.name)}`;foot.append(usage,button);card.append(name,desc,foot);grid.append(card);
     }
     section.append(grid);root.append(section);
   }
   if(!visible.length){const p=document.createElement('p');p.className='muted';p.textContent='No commands found.';root.append(p);}
 }
-async function showCommand(name){
-  try{const c=await getJson(`/api/commands/${encodeURIComponent(name)}`);$('#dialog-name').textContent=`.${c.name}`;$('#dialog-category').textContent=c.category;$('#dialog-description').textContent=c.description;$('#dialog-usage').textContent=`Usage: .${c.name} ${c.usage||''}\nCooldown: ${c.cooldown??'auto'} seconds`;
-    const actions=$('#dialog-actions');actions.replaceChildren();const link=document.createElement('a');link.className='btn btn-primary';link.href=c.url;link.textContent='Open command page';const help=document.createElement('span');help.className='small-note';help.textContent=`In WhatsApp: .${c.name} -- help`;actions.append(link,help);$('#command-dialog').showModal();
-  }catch(error){console.error(error);}
+async function showCommand(name){ location.href = `/commands/${encodeURIComponent(name)}`; }
+async function renderCommandPage(name){
+  document.body.classList.add('command-detail-mode');
+  const main=$('main');
+  main.replaceChildren();
+  const page=document.createElement('section');page.id='command-page';page.className='command-page section';
+  const loading=document.createElement('p');loading.className='muted';loading.textContent='Loading command specification…';page.append(loading);main.append(page);
+  try{
+    const c=await getJson(`/api/commands/${encodeURIComponent(name)}`);
+    document.title=`.${c.name} — Ocarliz BOT Command Center`;
+    const back=document.createElement('a');back.className='btn btn-ghost';back.href='/#commands';back.textContent='← Back to command directory';
+    const eyebrow=document.createElement('p');eyebrow.className='eyebrow';eyebrow.textContent='OCARLIZ BOT / COMMAND SPECIFICATION';
+    const heading=document.createElement('h1');heading.textContent='.'+c.name;
+    const description=document.createElement('p');description.className='command-lead';description.textContent=c.description;
+    const header=document.createElement('div');header.className='command-detail-header';header.append(back,eyebrow,heading,description);
+    const meta=document.createElement('div');meta.className='command-meta-grid';
+    const access=[c.ownerOnly?'Owner only':null,c.groupOnly?'Group chat only':null,c.adminOnly?'Group admin required':null].filter(Boolean);
+    const metaItems=[['Category',c.category],['Access',access.join(' · ')||'All users'],['Cooldown',c.cooldown==null?'Dynamic policy':c.cooldown+' seconds'],['Complexity',String(c.complexity||1)+'/5'],['Aliases',(c.aliases||[]).join(', ')||'None'],['Capabilities',(c.capabilities||[]).join(' · ')||'Basic'] ,['Energy',c.freeEnergy?'No energy cost':'Policy-based']];
+    for(const [label,value] of metaItems){const card=document.createElement('article');card.className='command-meta-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('b');v.textContent=value;card.append(l,v);meta.append(card);}
+    const usage=document.createElement('article');usage.className='command-spec-panel';const uh=document.createElement('h2');uh.textContent='Usage & syntax';const code=document.createElement('pre');code.className='command-code';const prefix='.';code.textContent=prefix+c.name+(c.usage?' '+c.usage:'');const copy=document.createElement('button');copy.className='btn btn-primary';copy.textContent='Copy command syntax';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent);copy.textContent='Copied';}catch{copy.textContent='Select syntax to copy';}});const hint=document.createElement('p');hint.className='muted';hint.textContent='Jalankan perintah ini di WhatsApp. Argumen dalam tanda <> wajib diisi; argumen dalam tanda [] bersifat opsional.';usage.append(uh,code,copy,hint);
+    const guide=document.createElement('article');guide.className='command-spec-panel';const gh=document.createElement('h2');gh.textContent='How it works';const steps=document.createElement('ol');['Buka chat WhatsApp dengan Ocarliz BOT.','Ketik sintaks di atas menggunakan prefix yang aktif.','Ikuti respons bot dan tombol interaktif jika tersedia.'].forEach(t=>{const li=document.createElement('li');li.textContent=t;steps.append(li);});guide.append(gh,steps);
+    const note=document.createElement('p');note.className='command-detail-note';note.textContent='Preview ini menjelaskan kontrak command berdasarkan metadata plugin aktif. Ketersediaan fitur tetap mengikuti mode bot, izin chat, kondisi grup, dan kebijakan runtime.';
+    page.replaceChildren(header,meta,usage,guide,note);
+  }catch(error){
+    const title=document.createElement('h1');title.textContent='Command tidak tersedia';
+    const message=document.createElement('p');message.className='muted';message.textContent='Command ini tidak ditemukan, disembunyikan, atau tidak dapat diakses melalui direktori publik.';
+    const back=document.createElement('a');back.className='btn btn-primary';back.href='/#commands';back.textContent='Kembali ke directory';
+    page.replaceChildren(title,message,back);
+  }
 }
+
 async function loadCommands(){try{const data=await getJson('/api/commands');commands=data.commands;renderCommands();}catch(error){$('#command-groups').textContent=`Cannot load commands: ${error.message}`;}}
 let suggestTimer;async function loadTypoSuggestions(value){clearTimeout(suggestTimer);const root=$('#typo-suggestions');root.replaceChildren();if(value.trim().length<2)return;suggestTimer=setTimeout(async()=>{try{const data=await getJson(`/api/suggest?q=${encodeURIComponent(value.trim().replace(/^\./,''))}`);const exact=commands.some(c=>c.name===value.trim().replace(/^\./,'').toLowerCase());if(exact)return;for(const item of data.suggestions){const button=document.createElement('button');button.className='suggestion';button.textContent=`Mungkin maksud Anda .${item.name} — kemiripan ${item.percent}%`;button.addEventListener('click',()=>showCommand(item.name));root.append(button);}}catch(error){console.debug(error);}},180);}
 async function loadLeaderboards(){try{const data=await getJson('/api/leaderboard');const list=(items,render)=>items.length?items.map(render).join(''):'<p class="muted">No records yet.</p>';$('#top-users').innerHTML=list(data.users,u=>`<div class="leader-row"><b>${u.rank}. ${escapeHtml(u.name||u.id)}</b><span>Lv.${u.level} · ${u.xp} XP · ${u.coins} coin</span></div>`);$('#top-commands').innerHTML=list(data.commands,(c,i)=>`<div class="leader-row"><b>.${escapeHtml(c.name)}</b><span>${c.hits} hits</span></div>`);}catch(error){console.error(error);}}
