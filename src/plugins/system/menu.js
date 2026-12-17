@@ -31,8 +31,8 @@ export default {
     const profile = await ctx.app.users.getStatus(ctx.senderId);\n    const level = levelFromXp(profile.xp || 0);\n    const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });\n    const rank = ctx.app.rankForLevel(level.level);\n    const warnings = profile.warnings || 0;
     let weather = 'Cuaca tidak tersedia';
     try { const current = await ctx.app.weather.current(); weather = `${current.location}: ${current.temperature}°C`; } catch {}
-    const time = getLocalClock(ctx.app.config.timezone).formatted;
-    const image = await ctx.app.canvas.menu({ name: ctx.senderName, owner: ctx.app.config.ownerName, level: level.level, progress: level.progress, weather, menuGroups, total, categoryCount, time, status: 'ONLINE', energy: profile.energy, xp: profile.xp, coins: wallet.coins || 0, points: profile.points || 0, rank, warnings, uptime: ctx.app.diagnostics.snapshot().then(data => data.bot.uptime).catch(() => '—') });
+    const time = getLocalClock(ctx.app.config.timezone).formatted;\n    const telemetry = await ctx.app.diagnostics.snapshot().catch(() => null);
+    const image = await ctx.app.canvas.menu({ name: ctx.senderName, owner: ctx.app.config.ownerName, level: level.level, progress: level.progress, weather, menuGroups, total, categoryCount, time, status: 'ONLINE', energy: profile.energy, xp: profile.xp, coins: wallet.coins || 0, points: profile.points || 0, rank, warnings, uptime: telemetry?.bot?.uptime || '—' });
     const body = [
       `⚡ *${String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase()}* · _by Arifi Razzaq_`,
       `📊 ${total} perintah · ${categoryCount} kategori · 🟢 Online`,\n      `⚡ Energi ${profile.energy}% · Lv.${level.level} ${rank} · XP ${(profile.xp || 0).toLocaleString('id-ID')}`,\n      `🪙 ${(wallet.coins || 0).toLocaleString('id-ID')} coin · ${(profile.points || 0).toLocaleString('id-ID')} poin · Warning ${warnings}/5`,
