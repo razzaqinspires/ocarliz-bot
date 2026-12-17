@@ -207,7 +207,7 @@ export class CanvasService {
     });
   }
 
-  async levelUpNotification({ name, previousLevel, level, rank, xp, nextLevelXp, progress }) {
+  async levelUpNotification({ name, previousLevel, level, rank, xp, currentXp, nextLevelXp, progress }) {
     return this.#landscape({
       title: 'Level Up Achieved',
       kicker: 'PLAYER PROGRESSION  /  MILESTONE UNLOCKED',
@@ -222,7 +222,7 @@ export class CanvasService {
       ],
       cards: [
         { kicker: 'MILESTONE CONFIRMED', title: 'Level ' + level + ' unlocked', lines: ['Your progression has been saved.','Rank: ' + String(rank || 'BRONZE'),'Total experience: ' + Number(xp || 0).toLocaleString('id-ID') + ' XP'], accent: '#65d8ff' },
-        { kicker: 'NEXT OBJECTIVE', title: 'Continue progressing', lines: ['Progress to next level: ' + Number(progress || 0).toFixed(1) + '%','Remaining XP: ' + Math.max(0, Number(nextLevelXp || 0) - Number(xp || 0)).toLocaleString('id-ID'),'Your next milestone is ready.'], progress, accent: '#35d5c2' }
+        { kicker: 'NEXT OBJECTIVE', title: 'Continue progressing', lines: ['Progress to next level: ' + Number(progress || 0).toFixed(1) + '%','Remaining XP: ' + Math.max(0, Number(nextLevelXp || 0) - Number(currentXp || 0)).toLocaleString('id-ID'),'Your next milestone is ready.'], progress, accent: '#35d5c2' }
       ],
       footer: 'OCARLIZ BOT  •  LEVEL PROGRESSION  •  PERSONAL NOTIFICATION'
     });
