@@ -207,6 +207,27 @@ export class CanvasService {
     });
   }
 
+  async levelUpNotification({ name, previousLevel, level, rank, xp, nextLevelXp, progress }) {
+    return this.#landscape({
+      title: 'Level Up Achieved',
+      kicker: 'PLAYER PROGRESSION  /  MILESTONE UNLOCKED',
+      subtitle: String(name || 'Player') + '  •  Your activity advanced your account progression',
+      accent: '#75d8ff',
+      metrics: [
+        { label: 'PREVIOUS LEVEL', value: 'LV.' + previousLevel, color: '#9ab8d5' },
+        { label: 'NEW LEVEL', value: 'LV.' + level, color: '#65e0ff' },
+        { label: 'CURRENT RANK', value: String(rank || 'BRONZE'), color: '#f4ca70' },
+        { label: 'TOTAL XP', value: Number(xp || 0).toLocaleString('id-ID'), color: '#a78bfa' },
+        { label: 'NEXT LEVEL', value: Number(nextLevelXp || 0).toLocaleString('id-ID') + ' XP', color: '#35d5c2' }
+      ],
+      cards: [
+        { kicker: 'MILESTONE CONFIRMED', title: 'Level ' + level + ' unlocked', lines: ['Your progression has been saved.','Rank: ' + String(rank || 'BRONZE'),'Total experience: ' + Number(xp || 0).toLocaleString('id-ID') + ' XP'], accent: '#65d8ff' },
+        { kicker: 'NEXT OBJECTIVE', title: 'Continue progressing', lines: ['Progress to next level: ' + Number(progress || 0).toFixed(1) + '%','Remaining XP: ' + Math.max(0, Number(nextLevelXp || 0) - Number(xp || 0)).toLocaleString('id-ID'),'Your next milestone is ready.'], progress, accent: '#35d5c2' }
+      ],
+      footer: 'OCARLIZ BOT  •  LEVEL PROGRESSION  •  PERSONAL NOTIFICATION'
+    });
+  }
+
   async welcome({ name, group, action, pictureUrl }) {
     const { canvas, ctx } = await this.#base(1280, 720);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 54px OcarlizSans, sans-serif'; ctx.fillText(action === 'add' ? 'WELCOME' : 'GOODBYE', 80, 150);
