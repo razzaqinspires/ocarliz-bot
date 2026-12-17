@@ -37,7 +37,7 @@ export default {
       'AI closeness: '+(user.aiCloseness||0)+' / relationship Lv.'+(user.aiRelationshipLevel||1),
       'AI mood: '+(user.aiMood||'calm'),
       'Group drop: '+groupDrop
-    ].join('\\n');
+    ].join('\n');
     await ctx.reply(body,{
       image,footer:'OCARLIZ BOT  •  ACCOUNT STATUS',
       ...(statusUrl?{urlButton:{text:'Open full status',url:statusUrl}}:{})
