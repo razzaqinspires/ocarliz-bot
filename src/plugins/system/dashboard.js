@@ -29,7 +29,7 @@ export default {
       'Database: '+data.db.length+' namespaces · '+data.db.reduce((n,item)=>n+item.records,0)+' records',
       'Weather: '+weather,
       'Speed test: '+(runSpeed?(data.speedtest?.error||((data.speedtest?.downloadMbps||0)+' Mbps down / '+(data.speedtest?.uploadMbps||0)+' Mbps up / '+(data.speedtest?.latencyMs||0)+' ms')):'Not run. Use .dashboard speedtest.')
-    ].join('\\n');
+    ].join('\n');
     const options={
       image,
       footer:'OCARLIZ BOT  •  SYSTEM TELEMETRY',
