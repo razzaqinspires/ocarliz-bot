@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
+const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
 
 export class CanvasService {
   async #base(width = 1280, height = 720) {
@@ -29,9 +30,10 @@ export class CanvasService {
       return out;
     };
     rounded(44, 34, 1512, 205, 28, 'rgba(3, 13, 32, .90)', 'rgba(91, 190, 255, .48)');
-    ctx.fillStyle = '#70dcff'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('⚡ WHATSAPP AUTOMATION PLATFORM', 82, 78);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 54px sans-serif'; ctx.fillText('OCARLIZ BOT', 80, 142);
-    ctx.fillStyle = '#c5e4f8'; ctx.font = '23px sans-serif'; ctx.fillText(fit(`by ${owner}  •  Halo, ${name}`, 650, '23px sans-serif'), 84, 188);
+    try { const logo = await loadImage(LOGO); ctx.drawImage(logo, 68, 70, 112, 112); } catch {}
+    ctx.fillStyle = '#70dcff'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('WHATSAPP AUTOMATION PLATFORM', 205, 78);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 54px sans-serif'; ctx.fillText('OCARLIZ BOT', 202, 142);
+    ctx.fillStyle = '#c5e4f8'; ctx.font = '23px sans-serif'; ctx.fillText(fit(`by ${owner}  •  Halo, ${name}`, 610, '23px sans-serif'), 205, 188);
     ctx.fillStyle = '#79ddff'; ctx.font = 'bold 19px sans-serif'; ctx.fillText(`LEVEL ${level}  •  XP ${Math.round(progress)}%`, 850, 91);
     rounded(850, 112, 630, 13, 7, 'rgba(255,255,255,.16)');
     rounded(850, 112, 630 * Math.max(0, Math.min(100, progress)) / 100, 13, 7, '#37c9ff');
