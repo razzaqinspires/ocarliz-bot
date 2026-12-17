@@ -63,6 +63,49 @@ async function renderCommandPage(name){
   }
 }
 
+async function renderGamePage(gameId,token){
+  document.body.classList.add('command-detail-mode');
+  const main=$('main');main.replaceChildren();
+  const page=document.createElement('section');page.className='command-page section game-session-page';
+  const title=document.createElement('h1');title.textContent='Tic-Tac-Toe Web Arena';
+  const subtitle=document.createElement('p');subtitle.className='command-lead';subtitle.textContent='Satu sesi pertandingan untuk WhatsApp dan browser. Setiap langkah akan diteruskan ke grup.';
+  const status=document.createElement('p');status.className='game-session-status';status.textContent='Connecting to match…';
+  const meta=document.createElement('div');meta.className='command-meta-grid';
+  const board=document.createElement('div');board.className='web-game-board';board.setAttribute('role','grid');board.setAttribute('aria-label','Tic Tac Toe live board');
+  const notice=document.createElement('p');notice.className='command-detail-note';notice.setAttribute('aria-live','polite');notice.textContent='Menunggu data pertandingan…';
+  const back=document.createElement('a');back.className='btn btn-ghost';back.href='/';back.textContent='← Control Center';
+  page.append(back,title,subtitle,status,meta,board,notice);main.append(page);
+  let lastRevision=-1,loading=false,finished=false;
+  const render=game=>{
+    lastRevision=game.revision;
+    status.textContent=game.status==='pending'?'Menunggu konfirmasi lawan':game.status==='finished'?(game.winner==='draw'?'Pertandingan seri':'Pemenang: '+game.winner):'Giliran '+game.turn+' · '+(game.turn===game.playerMark?'Anda':'Lawan');
+    meta.replaceChildren();
+    for(const [label,value] of [['MODE',game.mode.toUpperCase()],['YOU PLAY AS',game.playerMark],['PLAYER X',game.creator],['PLAYER O',game.opponent],['BET',game.bet+' coin'],['REVISION',String(game.revision)]]){const card=document.createElement('article');card.className='command-meta-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('b');v.textContent=value;card.append(l,v);meta.append(card);}
+    board.replaceChildren();
+    game.board.forEach((mark,index)=>{
+      const button=document.createElement('button');button.className='web-game-cell'+(mark?' marked mark-'+mark.toLowerCase():'');button.textContent=mark||String(index+1);button.disabled=Boolean(mark)||game.status!=='active'||game.turn!==game.playerMark||loading;
+      button.setAttribute('aria-label','Position '+(index+1)+(mark?' occupied by '+mark:' empty'));
+      button.addEventListener('click',()=>play(index));board.append(button);
+    });
+    notice.textContent=game.status==='finished'?'Match finished · '+(game.winner==='draw'?'Draw':game.winner+' wins')+'. WhatsApp group has been notified.':game.status==='pending'?'Open WhatsApp and accept the invitation to start.':game.turn===game.playerMark?'Your turn. Tap an empty cell.':'Waiting for opponent move. The board refreshes automatically.';
+  };
+  async function refresh(){
+    if(loading)return;
+    try{const game=await getJson('/api/game/'+encodeURIComponent(gameId)+'/'+encodeURIComponent(token));if(game.revision!==lastRevision||!board.children.length)render(game);finished=game.status==='finished';}
+    catch(error){status.textContent='Match connection unavailable';notice.textContent=error.message;}
+  }
+  async function play(index){
+    if(loading||finished)return;loading=true;
+    try{
+      const response=await fetch('/api/game/'+encodeURIComponent(gameId)+'/'+encodeURIComponent(token)+'/move',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({index})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Move rejected');
+      notice.textContent='Move accepted · updating WhatsApp group…';await refresh();
+    }catch(error){notice.textContent=error.message;await refresh();}
+    finally{loading=false;await refresh();}
+  }
+  await refresh();
+  const poll=setInterval(async()=>{await refresh();if(finished)clearInterval(poll);},1600);
+}
 async function renderStatusPage(token){
   document.body.classList.add('command-detail-mode');
   const main=$('main');main.replaceChildren();
@@ -99,4 +142,4 @@ function endGame(result){finished=true;$('#game-status').textContent=result==='d
 function play(index){if(finished||board[index])return;board[index]='X';let result=winner();if(result)return endGame(result);turn='O';renderBoard();$('#game-status').textContent='AI is thinking…';const move=minimax([...board],true).index;if(move!==undefined)board[move]='O';result=winner();if(result)return endGame(result);turn='X';$('#game-status').textContent='Your turn.';renderBoard();}
 function reset(){board=Array(9).fill(null);turn='X';finished=false;$('#game-status').textContent='Your turn. Select an empty square.';renderBoard();}
 $('#refresh').addEventListener('click',loadDashboard);$('#command-search').addEventListener('input',event=>{renderCommands(event.target.value);loadTypoSuggestions(event.target.value);});$('#close-dialog').addEventListener('click',()=>$('#command-dialog').close());$('#restart-game').addEventListener('click',reset);$('#give-up').addEventListener('click',()=>{if(!finished)endGame('O');});$('#view-game-leaderboard').addEventListener('click',loadGameLeaderboard);$('#year').textContent=new Date().getFullYear();
-const statusMatch=location.pathname.match(/^\/status\/([a-f0-9]{64})$/);const match=location.pathname.match(/^\/commands\/([^/]+)/);if(statusMatch){renderStatusPage(statusMatch[1]);}else if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
+const gameMatch=location.pathname.match(/^\/play\/([^/]+)\/([a-f0-9]{64})$/);const statusMatch=location.pathname.match(/^\/status\/([a-f0-9]{64})$/);const match=location.pathname.match(/^\/commands\/([^/]+)/);if(gameMatch){renderGamePage(decodeURIComponent(gameMatch[1]),gameMatch[2]);}else if(statusMatch){renderStatusPage(statusMatch[1]);}else if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
