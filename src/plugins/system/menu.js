@@ -46,10 +46,10 @@ export default {
       commands.length+' commands · '+categories.length+' categories · ONLINE',
       'Energy '+profile.energy+'% · Lv.'+level.level+' '+rank+' · XP '+Number(profile.xp||0).toLocaleString('id-ID'),
       '',
-      ...menuGroups.map(group=>group.icon+' *'+group.label+'*\\n'+group.commands.map(name=>'› '+name).join('  ·  ')),
+      ...menuGroups.map(group=>group.icon+' *'+group.label+'*\n'+group.commands.map(name=>'› '+name).join('  ·  ')),
       '',
       'Gunakan '+prefix+'help [perintah] untuk detail command.'
-    ].join('\\n');
+    ].join('\n');
     const base=ctx.publicUrl||ctx.app.publicBaseUrl;
     await ctx.reply(body,{
       image,
