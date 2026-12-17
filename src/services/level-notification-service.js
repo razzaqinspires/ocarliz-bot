@@ -1,4 +1,5 @@
 import { sendCommandMessage } from '../core/command-context.js';
+import { levelFromXp } from './user-service.js';
 
 export class LevelNotificationService {
   constructor({ databases, canvas, logger }) {
@@ -35,10 +36,11 @@ export class LevelNotificationService {
       name: user.name || 'Player',
       previousLevel,
       level: currentLevel,
-      rank: user.rank || 'BRONZE',
+      rank: currentLevel >= 100 ? 'SINGULARITY' : currentLevel >= 75 ? 'MYTHIC' : currentLevel >= 50 ? 'DIAMOND' : currentLevel >= 30 ? 'PLATINUM' : currentLevel >= 15 ? 'GOLD' : currentLevel >= 5 ? 'SILVER' : 'BRONZE',
       xp: user.xp || 0,
-      nextLevelXp: Math.floor(100 * Math.pow(Math.max(1, currentLevel), 1.35)),
-      progress: user.levelInfo?.progress || 0
+      currentXp: levelFromXp(user.xp || 0).currentXp,
+      nextLevelXp: levelFromXp(user.xp || 0).nextLevelXp,
+      progress: levelFromXp(user.xp || 0).progress
     });
     await sendCommandMessage({
       app: { config: { botName: 'OCARLIZ BOT' }, logger: this.logger },
