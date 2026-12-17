@@ -90,7 +90,7 @@ export class MessageHandler {
     if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) return;
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
-    if (serialized.text.startsWith('\\x24')) return this.#ownerOperator(sock, message, serialized, user, group);
+    if (serialized.text.startsWith(String.fromCharCode(36))) return this.#ownerOperator(sock, message, serialized, user, group);
 
     if (serialized.isCommand || serialized.text.startsWith('cmd:') || serialized.text.startsWith('ttt:')) {
       return this.#dispatchCommand(sock, message, serialized, user, group);
