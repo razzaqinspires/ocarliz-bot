@@ -112,11 +112,11 @@ export class AIService {
     }
     try {
       const answer = await this.#callFallback(messages);
-      this.providerState = { active: 'Gemini', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
+      this.providerState = { active: 'gemini', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'gemini' };
     } catch (fallbackError) {
       this.providerState = { active: 'offline', lastError: safeText(fallbackError.message, 240), lastCheckedAt: Date.now() };
-      if (primaryError) throw new AggregateError([primaryError, fallbackError], 'Ollama and AlgoChat fallback are unavailable.');
+      if (primaryError) throw new AggregateError([primaryError, fallbackError], 'Ollama and Gemini fallback are unavailable.');
       throw fallbackError;
     }
   }
@@ -182,7 +182,7 @@ export class AIService {
   }
 
   async health() {
-    const fallback = { available: false, provider: 'algochat-ai', mode: 'fallback' };
+    const fallback = { available: false, provider: 'gemini', mode: 'fallback' };
     if (this.config.ai.provider !== 'disabled') {
       try {
         const response = await fetch(`${this.config.ai.baseUrl}/api/tags`, { signal: AbortSignal.timeout(2500) });
@@ -199,11 +199,7 @@ export class AIService {
         }
       } catch {}
     }
-    try {
-      await this.#algoChat();
-      return { available: true, provider: 'algochat-ai', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'ready' };
-    } catch (error) {
-      return { ...fallback, active: 'offline', error: safeText(error.message, 180) };
-    }
+    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'configured' };
+    return { ...fallback, active: 'offline', error: 'GEMINI_API_KEY is not configured.' };
   }
 }
