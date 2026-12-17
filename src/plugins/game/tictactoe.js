@@ -25,7 +25,7 @@ async function showBoard(ctx, game) {
     `Status: ${game.status.toUpperCase()} · ${turnLabel}`,
     `Papan: ${boardText(game.board)}`,
     game.status === 'active' ? 'Pilih posisi melalui daftar 9 tombol atau lanjutkan di Web Arena.' : 'Buka Web Arena untuk melihat sesi pertandingan.'
-  ].join('\\n');
+  ].join('\n');
   await ctx.reply(caption, { image, ...(webUrl ? { urlButton: { text: 'Buka Web Arena', url: webUrl } } : {}) });
   if (game.status === 'active') {
     const rows = game.board.map((mark, index) => ({
@@ -58,7 +58,7 @@ export default {
       const winners = ctx.app.databases.get('users').values()
         .map(user => ({ name: user.name, wins: user.gameWins || 0 }))
         .sort((a, b) => b.wins - a.wins).slice(0, 10);
-      return ctx.reply(`*TIC-TAC-TOE LEADERBOARD*\\n${winners.map((u, i) => `${i + 1}. ${u.name} — ${u.wins} menang`).join('\\n') || 'Belum ada pertandingan selesai.'}`);
+      return ctx.reply(`*TIC-TAC-TOE LEADERBOARD*\n${winners.map((u, i) => `${i + 1}. ${u.name} — ${u.wins} menang`).join('\n') || 'Belum ada pertandingan selesai.'}`);
     }
     if (action === 'accept') {
       if (!existing || existing.status !== 'pending' || existing.opponentId !== ctx.senderId) return ctx.reply('Tidak ada undangan pertandingan untuk Anda.');
@@ -103,7 +103,7 @@ export default {
 
     const mentioned = ctx.serialized.mentions[0];
     if (!mentioned && action !== 'ai') {
-      return ctx.reply('Pilih mode permainan:\\n• Duel pengguna: .tictactoe @mention\\n• Melawan AI: .tictactoe ai\\nDuel pengguna menunggu konfirmasi lawan sebelum dimulai.');
+      return ctx.reply('Pilih mode permainan:\n• Duel pengguna: .tictactoe @mention\n• Melawan AI: .tictactoe ai\nDuel pengguna menunggu konfirmasi lawan sebelum dimulai.');
     }
     if (mentioned && mentioned === ctx.senderId) return ctx.reply('Anda tidak dapat menantang diri sendiri.');
     const mode = action === 'ai' ? 'ai' : 'pvp';
@@ -118,7 +118,7 @@ export default {
       const creatorToken = await ctx.app.games.issueWebToken(game, ctx.senderId);
       const opponentToken = await ctx.app.games.issueWebToken(game, mentioned);
       const inviteUrl = ctx.publicUrl ? ctx.publicUrl + '/play/' + game.id + '/' + opponentToken : null;
-      await ctx.reply(`@${mentioned.split('@')[0]}, undangan Tic-Tac-Toe dari ${ctx.senderName}.\\nTaruhan: ${bet} coin.\\nKetik .ttt accept untuk menerima atau .ttt decline untuk menolak.`, {
+      await ctx.reply(`@${mentioned.split('@')[0]}, undangan Tic-Tac-Toe dari ${ctx.senderName}.\nTaruhan: ${bet} coin.\nKetik .ttt accept untuk menerima atau .ttt decline untuk menolak.`, {
         mentions: [mentioned],
         quickReplies: [{ text: 'Terima duel', id: '.ttt accept' }, { text: 'Tolak duel', id: '.ttt decline' }]
       });
