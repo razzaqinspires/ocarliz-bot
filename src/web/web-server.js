@@ -11,7 +11,10 @@ const ASSETS_DIR = path.resolve(HERE, '../../assets');
 
 function isLoopbackRequest(req) {
   const address = String(req.socket?.remoteAddress || '').toLowerCase();
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+  const loopback = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+  // cloudflared proxies public traffic over loopback but preserves Cloudflare headers.
+  const arrivedThroughCloudflare = Boolean(req.headers['cf-connecting-ip'] || req.headers['cf-ray']);
+  return loopback && !arrivedThroughCloudflare;
 }
 
 function cookieValue(header, name) {
