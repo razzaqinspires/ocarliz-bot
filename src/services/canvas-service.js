@@ -21,85 +21,192 @@ export class CanvasService {
     ctx.fillStyle = 'rgba(3, 9, 26, 0.26)'; ctx.fillRect(0, 0, width, height);
     return { canvas, ctx };
   }
-  async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', energy = 100, xp = 0, coins = 0, points = 0, rank = 'BRONZE', warnings = 0, uptime = '—' }) {
-    const width = 1600, height = 900;
+  async #landscape({ title, kicker = 'OCARLIZ BOT  /  SYSTEM OVERVIEW', subtitle = '', metrics = [], cards = [], footer = 'OCARLIZ BOT  •  SYSTEM READY', accent = '#54d6ff' }) {
+    const width = 1600, cardW = 480, gap = 22, cols = 3;
+    const rows = Math.max(1, Math.ceil(cards.length / cols));
+    const cardH = 218;
+    const height = Math.max(900, 390 + rows * (cardH + 18) + 76);
     const { canvas, ctx } = await this.#base(width, height);
-    const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, Number(value) || 0));
-    const round = (x,y,w,h,r,fill,stroke='rgba(99,190,255,.28)') => {
+    const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+    const panel = (x,y,w,h,r,fill,stroke='rgba(96,190,255,.25)') => {
       ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle=fill; ctx.fill();
-      if (stroke) { ctx.lineWidth=2; ctx.strokeStyle=stroke; ctx.stroke(); }
+      if (stroke) { ctx.lineWidth=1.5; ctx.strokeStyle=stroke; ctx.stroke(); }
     };
-    const text = (value,x,y,font='20px OcarlizSans, sans-serif',color='#eaf6ff',maxWidth=Infinity) => {
+    const label = (value,x,y,font='17px OcarlizSans, sans-serif',color='#dceeff',max=Infinity) => {
       ctx.font=font; ctx.fillStyle=color;
-      let out=String(value ?? '—');
-      while(out.length>4 && ctx.measureText(out).width>maxWidth) out=out.slice(0,-2)+'…';
-      ctx.fillText(out,x,y);
+      let text=String(value ?? '—');
+      while(text.length>4 && ctx.measureText(text).width>max) text=text.slice(0,-2)+'…';
+      ctx.fillText(text,x,y);
     };
     ctx.save();
-    const shade=ctx.createLinearGradient(0,0,width,height);
-    shade.addColorStop(0,'rgba(2,10,28,.76)'); shade.addColorStop(.55,'rgba(3,13,35,.58)'); shade.addColorStop(1,'rgba(4,8,29,.82)');
-    ctx.fillStyle=shade; ctx.fillRect(0,0,width,height);
-    // Fine technical grid and restrained orbital accents.
-    ctx.strokeStyle='rgba(72,170,255,.075)'; ctx.lineWidth=1;
-    for(let x=0;x<width;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
-    for(let y=0;y<height;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-    ctx.globalAlpha=.28; ctx.strokeStyle='#21bfff'; ctx.lineWidth=3;
-    for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(1390,165,145+i*28,62+i*22,-.45,0,Math.PI*2);ctx.stroke();}
-    ctx.globalAlpha=1;
-    // Header.
-    round(42,34,1516,188,28,'rgba(4,15,37,.94)','rgba(73,190,255,.62)');
-    try { const logo=await loadImage(LOGO); ctx.drawImage(logo,72,68,112,112); } catch {}
-    text('WHATSAPP AUTOMATION PLATFORM',220,82,'bold 19px OcarlizSans, sans-serif','#61d7ff');
-    text('OCARLIZ BOT',216,145,'bold 58px OcarlizSans, sans-serif','#ffffff');
-    text(`by ${owner}  •  Welcome, ${name}`,220,188,'23px OcarlizSans, sans-serif','#b8d5ef',560);
-    text(`LEVEL ${level}  /  ${rank}`,875,82,'bold 23px OcarlizSans, sans-serif','#8fe5ff');
-    round(875,103,600,14,7,'rgba(255,255,255,.15)',null);
-    round(875,103,600*clamp(progress)/100,14,7,'#32caff',null);
-    text(`XP ${Number(xp).toLocaleString('en-US')}  •  ${Math.round(clamp(progress))}% TO NEXT LEVEL`,875,151,'17px OcarlizSans, sans-serif','#c6e7fa');
-    text(`● ${status}   •   ${total} COMMANDS   •   ${categoryCount} CATEGORIES`,875,190,'bold 17px OcarlizSans, sans-serif','#a9e7ff');
-    // Compact player status rail.
-    const stats=[['ENERGY',clamp(energy).toFixed(1)+'%','#35d5c2'],['TOTAL XP',Number(xp).toLocaleString('en-US'),'#42c9ff'],['COINS',Number(coins).toLocaleString('en-US'),'#f6c96b'],['POINTS',Number(points).toLocaleString('en-US'),'#a78bfa'],['WARNINGS',String(warnings)+'/5','#ff879b']];
-    const sx=60, sy=252, sw=284, sh=92, sg=17;
-    stats.forEach((item,i)=>{const x=sx+i*(sw+sg);round(x,sy,sw,sh,17,'rgba(6,22,48,.91)','rgba(85,177,245,.32)');text(item[0],x+18,sy+29,'bold 13px OcarlizSans, sans-serif','#91aecb');text(item[1],x+18,sy+68,'bold 27px OcarlizSans, sans-serif',item[2],sw-34);});
-    // Command categories, adaptive rows and full readable command list.
-    text('COMMAND DIRECTORY',60,402,'bold 27px OcarlizSans, sans-serif','#ffffff');
-    text('Pilih kategori, lalu gunakan .help nama-command untuk dokumentasi lengkap.',62,431,'17px OcarlizSans, sans-serif','#a7c6e2');
-    const groups=menuGroups.slice(0,6), cols=3, gapX=18, gapY=14, cardW=480, cardH=196, gridX=60, gridY=455;
-    groups.forEach((group,index)=>{
-      const col=index%cols,row=Math.floor(index/cols),x=gridX+col*(cardW+gapX),y=gridY+row*(cardH+gapY);
-      round(x,y,cardW,cardH,19,'rgba(4,16,39,.94)','rgba(83,176,246,.38)');
-      text(`${group.icon||'◈'}  ${group.label}`,x+22,y+38,'bold 21px OcarlizSans, sans-serif','#70dcff',cardW-44);
-      ctx.fillStyle='rgba(103,194,255,.3)';ctx.fillRect(x+22,y+54,cardW-44,2);
-      const commands=group.commands||[];
-      const lineCount=Math.min(commands.length,5);
-      const colCount=lineCount>3?2:1;
-      const perCol=Math.ceil(lineCount/colCount);
-      commands.slice(0,10).forEach((command,i)=>{
-        const column=colCount===2?Math.floor(i/perCol):0,rowIndex=i%perCol;
-        text('›',x+24+column*220,y+82+rowIndex*22,'bold 19px OcarlizSans, sans-serif','#48d0ff');
-        text(command,x+47+column*220,y+87+rowIndex*27,'17px OcarlizSans, sans-serif','#e8f5ff',195);
-      });
-      if(commands.length>10) text(`+${commands.length-10} MORE`,x+22,y+182,'bold 12px OcarlizSans, sans-serif','#8caecc');
-      else text(`${commands.length} COMMANDS`,x+cardW-142,y+174,'bold 11px OcarlizSans, sans-serif','#7398b8');
+    const wash=ctx.createLinearGradient(0,0,width,height);
+    wash.addColorStop(0,'rgba(2,10,28,.92)'); wash.addColorStop(.52,'rgba(5,18,43,.82)'); wash.addColorStop(1,'rgba(12,10,38,.94)');
+    ctx.fillStyle=wash; ctx.fillRect(0,0,width,height);
+    ctx.strokeStyle='rgba(75,170,255,.055)'; ctx.lineWidth=1;
+    for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
+    for(let y=0;y<height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+    for(const [x,y,r] of [[1450,100,250],[120,650,210]]) {
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r); glow.addColorStop(0,'rgba(29,160,255,.17)'); glow.addColorStop(1,'rgba(29,160,255,0)');
+      ctx.fillStyle=glow; ctx.fillRect(x-r,y-r,r*2,r*2);
+    }
+    panel(38,30,1524,174,24,'rgba(3,14,35,.94)','rgba(81,192,255,.45)');
+    try { const logo=await loadImage(LOGO); ctx.drawImage(logo,62,58,112,112); } catch {}
+    label(kicker.toUpperCase(),202,74,'bold 16px OcarlizSans, sans-serif',accent,1250);
+    label(title.toUpperCase(),198,132,'bold 43px OcarlizSans, sans-serif','#ffffff',1320);
+    label(subtitle,202,170,'17px OcarlizSans, sans-serif','#a9c8e4',1320);
+    const metricList=metrics.slice(0,5);
+    const mx=40,my=224,mw=(1520-(metricList.length-1)*14)/Math.max(1,metricList.length);
+    metricList.forEach((item,i)=>{
+      const x=mx+i*(mw+14);
+      panel(x,my,mw,94,16,'rgba(5,22,49,.91)','rgba(80,172,238,.25)');
+      label(String(item.label||'METRIC').toUpperCase(),x+17,my+29,'bold 12px OcarlizSans, sans-serif','#8faeca',mw-30);
+      label(item.value ?? '—',x+17,my+68,'bold 26px OcarlizSans, sans-serif',item.color||'#f2f8ff',mw-32);
+      if(item.progress!==undefined){
+        panel(x+17,my+78,mw-34,5,3,'rgba(255,255,255,.13)',null);
+        panel(x+17,my+78,(mw-34)*clamp(item.progress)/100,5,3,item.color||accent,null);
+      }
     });
-    // Footer telemetry.
-    text(`WEATHER  ${weather||'Unavailable'}`,60,884,'16px OcarlizSans, sans-serif','#a9cce7',520);
-    text(`UPTIME  ${uptime}`,640,884,'16px OcarlizSans, sans-serif','#a9cce7',300);
-    ctx.textAlign='right';text(`${time||''}  •  OCARLIZ BOT  •  SYSTEM READY`,1540,884,'16px OcarlizSans, sans-serif','#a9cce7',650);
+    const gx=40,gy=344;
+    cards.forEach((card,i)=>{
+      const col=i%cols,row=Math.floor(i/cols),x=gx+col*(cardW+gap),y=gy+row*(cardH+18);
+      panel(x,y,cardW,cardH,18,'rgba(4,17,41,.94)','rgba(83,174,239,.30)');
+      label(card.kicker||'OVERVIEW',x+20,y+27,'bold 11px OcarlizSans, sans-serif',card.accent||accent,cardW-40);
+      label(card.title||'DETAILS',x+20,y+59,'bold 21px OcarlizSans, sans-serif','#f4f9ff',cardW-40);
+      ctx.fillStyle='rgba(104,188,246,.22)';ctx.fillRect(x+20,y+73,cardW-40,1);
+      const lines=(card.lines||[]).slice(0,6);
+      lines.forEach((line,j)=>{
+        const text=typeof line==='string'?line:line.text;
+        const color=typeof line==='string'?'#c0d7eb':line.color||'#c0d7eb';
+        label(text,x+22,y+101+j*18,'14px OcarlizSans, sans-serif',color,cardW-44);
+      });
+      if(card.progress!==undefined){
+        panel(x+20,y+191,cardW-40,7,4,'rgba(255,255,255,.12)',null);
+        panel(x+20,y+191,(cardW-40)*clamp(card.progress)/100,7,4,card.accent||accent,null);
+      }
+    });
+    label(footer,48,height-24,'13px OcarlizSans, sans-serif','#8eacc8',1500);
     ctx.restore();
     return canvas.toBuffer('image/png');
   }
-  async profile({ name, level, progress, closeness, mood, energy, coins, points }) {
-    const { canvas, ctx } = await this.#base(1280, 720);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 46px OcarlizSans, sans-serif'; ctx.fillText('USER PROFILE', 70, 100);
-    ctx.fillStyle = '#9edcff'; ctx.font = '30px OcarlizSans, sans-serif'; ctx.fillText(String(name).slice(0, 34), 70, 160);
-    const rows = [`LEVEL ${level}  •  XP PROGRESS ${progress}%`, `AI CLOSENESS ${closeness}  •  RELATIONSHIP ${Math.floor(closeness / 100) + 1}`, `MOOD ${String(mood).toUpperCase()}  •  ENERGY ${energy}%`, `COINS ${coins}  •  POINTS ${points}`];
-    ctx.fillStyle = '#edf7ff'; ctx.font = '28px OcarlizSans, sans-serif';
-    rows.forEach((row, i) => ctx.fillText(row, 72, 270 + i * 80));
-    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(72, 600, 650, 22);
-    ctx.fillStyle = '#28c5ff'; ctx.fillRect(72, 600, 650 * Math.max(0, Math.min(100, progress)) / 100, 22);
-    return canvas.toBuffer('image/png');
+
+  async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', energy = 100, xp = 0, coins = 0, points = 0, rank = 'BRONZE', warnings = 0, uptime = '—' }) {
+    return this.#landscape({
+      title: 'Command Center',
+      kicker: 'OCARLIZ BOT  /  INTERACTIVE COMMAND DIRECTORY',
+      subtitle: 'Welcome ' + name + '  •  Owner ' + owner + '  •  ' + time,
+      metrics: [
+        {label:'COMMANDS',value:total,color:'#65d8ff'},
+        {label:'CATEGORIES',value:categoryCount,color:'#a78bfa'},
+        {label:'LEVEL / RANK',value:'Lv.'+level+' / '+rank,color:'#f4ca70'},
+        {label:'ENERGY',value:Number(energy).toFixed(1)+'%',progress:energy,color:'#35d5c2'},
+        {label:'XP / COINS',value:Number(xp).toLocaleString('id-ID')+' / '+Number(coins).toLocaleString('id-ID'),color:'#8ec7ff'}
+      ],
+      cards: menuGroups.map(group=>({
+        kicker:group.icon+'  '+group.label,
+        title:(group.commands||[]).length+' available commands',
+        lines:(group.commands||[]).slice(0,6).map(command=>'›  '+command),
+        accent:'#59d4ff'
+      })),
+      footer:'STATUS '+status+'  •  '+Number(points).toLocaleString('id-ID')+' POINTS  •  WARNING '+warnings+'/5  •  UPTIME '+uptime+'  •  WEATHER '+weather
+    });
   }
+
+  async profile({ name, level, progress, closeness, mood, energy, coins, points, xp = 0, rank = 'BRONZE', warnings = 0, commandHits = 0, messages = 0, relationship = 1 }) {
+    return this.#landscape({
+      title:'Player Identity',
+      kicker:'USER PROFILE  /  ACCOUNT ANALYTICS',
+      subtitle:String(name||'User')+'  •  Personal progression and activity overview',
+      metrics:[
+        {label:'LEVEL',value:'Lv.'+level,color:'#68d8ff'},
+        {label:'RANK',value:rank,color:'#f4ca70'},
+        {label:'TOTAL XP',value:Number(xp).toLocaleString('id-ID'),color:'#8fc8ff'},
+        {label:'ENERGY',value:Number(energy||0).toFixed(1)+'%',progress:energy,color:'#35d5c2'},
+        {label:'AI RELATIONSHIP',value:'Lv.'+relationship,color:'#c0a4ff'}
+      ],
+      cards:[
+        {kicker:'PROGRESSION',title:'Experience & rank',lines:['XP: '+Number(xp).toLocaleString('id-ID'),'Level progress: '+progress+'%','Next milestone: '+(100-Number(progress||0))+'% remaining'],progress},
+        {kicker:'WALLET',title:'Economy overview',lines:['Coins: '+Number(coins||0).toLocaleString('id-ID'),'Points: '+Number(points||0).toLocaleString('id-ID'),'Warnings: '+warnings+'/5']},
+        {kicker:'AI COMPANION',title:'Relationship status',lines:['Closeness: '+closeness,'Relationship level: '+relationship,'Current mood: '+String(mood||'calm').toUpperCase()]},
+        {kicker:'ACTIVITY',title:'Usage statistics',lines:['Command hits: '+Number(commandHits||0).toLocaleString('id-ID'),'Messages: '+Number(messages||0).toLocaleString('id-ID'),'Account status: ACTIVE']}
+      ],
+      footer:'OCARLIZ BOT  •  PROFILE CARD  •  DATA IS PERSONAL TO THIS ACCOUNT'
+    });
+  }
+
+  async status({ name, level, progress, xp, energy, coins, points, warnings, banned, banText, drop, mood, closeness, relationship }) {
+    return this.#landscape({
+      title:'Account Status',
+      kicker:'USER STATUS  /  LIVE ACCOUNT SNAPSHOT',
+      subtitle:String(name||'User')+'  •  Current account health and progression',
+      metrics:[
+        {label:'ACCOUNT',value:banned?'RESTRICTED':'ACTIVE',color:banned?'#ff879b':'#35d5c2'},
+        {label:'LEVEL',value:'Lv.'+level,color:'#68d8ff'},
+        {label:'XP',value:Number(xp||0).toLocaleString('id-ID'),color:'#8fc8ff'},
+        {label:'ENERGY',value:Number(energy||0).toFixed(1)+'%',progress:energy,color:'#35d5c2'},
+        {label:'WARNING',value:Number(warnings||0)+'/5',color:Number(warnings||0)>2?'#ff9b78':'#f4ca70'}
+      ],
+      cards:[
+        {kicker:'ACCOUNT SECURITY',title:'Moderation state',lines:['Ban: '+(banned?'ACTIVE':'Not active'),banText||'No active restriction','Warnings: '+warnings+'/5']},
+        {kicker:'PROGRESSION',title:'Level & experience',lines:['Level: '+level,'XP: '+Number(xp||0).toLocaleString('id-ID'),'Progress: '+progress+'%'],progress},
+        {kicker:'WALLET',title:'Balance',lines:['Coins: '+Number(coins||0).toLocaleString('id-ID'),'Points: '+Number(points||0).toLocaleString('id-ID'),'Energy: '+Number(energy||0).toFixed(1)+'%']},
+        {kicker:'AI COMPANION',title:'Relationship',lines:['Closeness: '+closeness,'Relationship: Lv.'+relationship,'Mood: '+String(mood||'calm').toUpperCase()]},
+        {kicker:'GROUP EVENT',title:'Next drop',lines:[drop||'Not available','Check group activity for live events']}
+      ],
+      footer:'OCARLIZ BOT  •  PRIVATE ACCOUNT STATUS'
+    });
+  }
+
+  async dashboard({ clock, bot, cpu, ram, workers, db, cache, weather, speedtest, runSpeed = false }) {
+    const records=db.reduce((sum,item)=>sum+(item.records||0),0);
+    return this.#landscape({
+      title:'System Operations',
+      kicker:'SYSTEM DASHBOARD  /  LIVE TELEMETRY',
+      subtitle:(clock?.formatted||'')+'  •  '+(clock?.timezone||'Asia/Jakarta')+'  •  Node '+(bot?.node||process.version),
+      metrics:[
+        {label:'CPU LOAD',value:Number(cpu?.usagePercent||0).toFixed(1)+'%',progress:cpu?.usagePercent,color:'#64d7ff'},
+        {label:'SYSTEM RAM',value:Number(ram?.usagePercent||0).toFixed(1)+'%',progress:ram?.usagePercent,color:'#f4ca70'},
+        {label:'PROCESS RAM',value:formatBytes(ram?.processRss||0),color:'#a78bfa'},
+        {label:'WORKERS',value:(workers?.busy||0)+' / '+(workers?.threads||0),color:'#35d5c2'},
+        {label:'DATABASE',value:db.length+' NS / '+records,color:'#8fc8ff'}
+      ],
+      cards:[
+        {kicker:'HARDWARE',title:'CPU & system load',lines:['Processor: '+(cpu?.model||'Unknown'),'Cores: '+(cpu?.cores||0),'Load average: '+(cpu?.loadAverage||[]).map(v=>Number(v).toFixed(2)).join(' / ')]},
+        {kicker:'MEMORY',title:'RAM & Node process',lines:['System: '+formatBytes(ram?.used||0)+' / '+formatBytes(ram?.total||0),'Process RSS: '+formatBytes(ram?.processRss||0),'Heap: '+formatBytes(ram?.heapUsed||0)+' / '+formatBytes(ram?.heapTotal||0)]},
+        {kicker:'RUNTIME',title:'Node.js process',lines:['Uptime: '+(bot?.uptime||'—'),'Node: '+(bot?.node||process.version),'PID: '+(bot?.pid||process.pid)]},
+        {kicker:'WORKERS',title:'Task processing',lines:['Active: '+(workers?.busy||0)+' / '+(workers?.threads||0),'Queue: '+(workers?.queued||0),'Group cache: '+(cache?.entries||0)+' entries']},
+        {kicker:'DATABASE',title:'Storage overview',lines:[db.length+' namespaces',records+' total records','Persistent JSON database']},
+        {kicker:'ENVIRONMENT',title:'Weather & network',lines:['Weather: '+(weather||'Unavailable'),'Speed test: '+(runSpeed?(speedtest?.error||((speedtest?.downloadMbps||0)+' Mbps down / '+(speedtest?.uploadMbps||0)+' Mbps up')):'Not run'),'Use .dashboard speedtest for network test']}
+      ],
+      footer:'OCARLIZ BOT  •  LIVE SNAPSHOT  •  REFRESH WITH .DASHBOARD'
+    });
+  }
+
+  async leaderboard({ title='User XP Leaderboard', rows=[], mode='users' }) {
+    const cards=[];
+    for(let i=0;i<rows.length;i+=5){
+      const chunk=rows.slice(i,i+5);
+      cards.push({
+        kicker:mode==='commands'?'COMMAND PERFORMANCE':'TOP CONTRIBUTORS',
+        title:'Rank '+(i+1)+'–'+(i+chunk.length),
+        lines:chunk.map(row=>mode==='commands'
+          ? '#'+(row.rank||i+chunk.indexOf(row)+1)+'  '+row.name+'  •  '+row.hits+' hits / '+row.users+' users'
+          : '#'+row.rank+'  '+(row.name||row.id)+'  •  Lv.'+row.level+'  •  '+row.xp+' XP  •  '+row.coins+' coins')
+      });
+    }
+    return this.#landscape({
+      title,
+      kicker:'LEADERBOARD  /  COMMUNITY RANKINGS',
+      subtitle:mode==='commands'?'Command usage and engagement':'User experience, progression and contribution',
+      metrics:[
+        {label:'ENTRIES',value:rows.length,color:'#68d8ff'},
+        {label:'LEADERBOARD',value:mode.toUpperCase(),color:'#c0a4ff'},
+        {label:'RANKING',value:'LIVE SNAPSHOT',color:'#35d5c2'}
+      ],
+      cards:cards.length?cards:[{kicker:'NO DATA',title:'No leaderboard data',lines:['There are no ranked entries yet.']}],
+      footer:'OCARLIZ BOT  •  FAIR RANKING  •  DATA ORDERED BY XP / USAGE'
+    });
+  }
+
   async welcome({ name, group, action, pictureUrl }) {
     const { canvas, ctx } = await this.#base(1280, 720);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 54px OcarlizSans, sans-serif'; ctx.fillText(action === 'add' ? 'WELCOME' : 'GOODBYE', 80, 150);
