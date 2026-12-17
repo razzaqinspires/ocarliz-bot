@@ -55,6 +55,12 @@ export default {
   async execute(ctx) {
     const action = (ctx.args[0] || '').toLowerCase();
     const existing = ctx.app.games.get(ctx.chatId);
+    if (!ctx.serialized.isGroup && action !== 'ai') {
+      return ctx.reply('TIC-TAC-TOE · MODE PRIVAT\\nDuel pemain hanya tersedia di grup WhatsApp agar kedua peserta berada dalam satu sesi.\\nUntuk bermain sendiri, gunakan: .tictactoe ai\\nUntuk duel, buka grup lalu gunakan: .tictactoe @mention.');
+    }
+    if (!ctx.serialized.isGroup && existing && existing.mode !== 'ai') {
+      return ctx.reply('Sesi duel grup tidak dapat dijalankan dari chat pribadi. Buka grup tempat pertandingan dimulai atau mulai permainan komputer dengan .tictactoe ai.');
+    }
     if (action === 'leaderboard') {
       const winners = ctx.app.databases.get('users').values()
         .map(user => ({ name: user.name, wins: user.gameWins || 0 }))
@@ -105,7 +111,7 @@ export default {
       const game = await ctx.app.games.move(ctx.chatId, ctx.senderId, position - 1);
       return showBoard(ctx, game);
     }
-    if (existing?.status === 'active' || existing?.status === 'pending') return showBoard(ctx, existing);
+    if (existing?.status === 'active' || existing?.status === 'pending') {\n      if (!ctx.serialized.isGroup && existing.mode !== 'ai') return ctx.reply('Duel ini hanya tersedia di grup asal.');\n      if (action !== 'ai' && !ctx.serialized.isGroup) return ctx.reply('Untuk memulai atau melanjutkan permainan AI di chat pribadi, gunakan .tictactoe ai.');\n      return showBoard(ctx, existing);\n    }
 
     const mentioned = ctx.serialized.mentions[0];
     if (!mentioned && action !== 'ai') {
