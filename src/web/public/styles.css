@@ -6,3 +6,22 @@
 .hero{isolation:isolate}
 footer{max-width:1500px;margin:auto}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Dedicated command specification pages */
+body.command-detail-mode main{min-height:calc(100vh - 150px)}
+.command-page{max-width:1050px;padding-top:58px;padding-bottom:90px}
+.command-detail-header{display:grid;gap:14px;margin:30px 0 28px}
+.command-detail-header .eyebrow{margin:10px 0 0}
+.command-detail-header h1{font-size:clamp(48px,9vw,88px);letter-spacing:-.075em;margin:0;overflow-wrap:anywhere}
+.command-lead{font-size:clamp(16px,2.5vw,21px);line-height:1.7;color:#b5cbe2;max-width:780px;margin:0}
+.command-meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0}
+.command-meta-card{display:grid;gap:10px;background:linear-gradient(145deg,rgba(15,33,61,.96),rgba(8,20,40,.94));border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0}
+.command-meta-card span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.13em}
+.command-meta-card b{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.command-spec-panel{background:linear-gradient(145deg,rgba(15,33,61,.96),rgba(8,20,40,.94));border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,32px);margin:15px 0}
+.command-spec-panel h2{font-size:20px;margin:0 0 18px;letter-spacing:-.03em}
+.command-code{white-space:pre-wrap;overflow-wrap:anywhere;background:rgba(72,174,229,.09);border:1px solid rgba(72,174,229,.18);border-radius:12px;padding:18px;color:#8cddff;font-size:15px;line-height:1.6}
+.command-spec-panel ol{padding-left:22px;color:#b8cce1;line-height:2}
+.command-detail-note{color:var(--muted);font-size:12px;line-height:1.7;margin-top:25px}
+@media(max-width:650px){.command-page{padding-top:35px}.command-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-detail-header h1{font-size:56px}}
