@@ -142,4 +142,29 @@ function endGame(result){finished=true;$('#game-status').textContent=result==='d
 function play(index){if(finished||board[index])return;board[index]='X';let result=winner();if(result)return endGame(result);turn='O';renderBoard();$('#game-status').textContent='AI is thinking…';const move=minimax([...board],true).index;if(move!==undefined)board[move]='O';result=winner();if(result)return endGame(result);turn='X';$('#game-status').textContent='Your turn.';renderBoard();}
 function reset(){board=Array(9).fill(null);turn='X';finished=false;$('#game-status').textContent='Your turn. Select an empty square.';renderBoard();}
 $('#refresh').addEventListener('click',loadDashboard);$('#command-search').addEventListener('input',event=>{renderCommands(event.target.value);loadTypoSuggestions(event.target.value);});$('#close-dialog').addEventListener('click',()=>$('#command-dialog').close());$('#restart-game').addEventListener('click',reset);$('#give-up').addEventListener('click',()=>{if(!finished)endGame('O');});$('#view-game-leaderboard').addEventListener('click',loadGameLeaderboard);$('#year').textContent=new Date().getFullYear();
-const gameMatch=location.pathname.match(/^\/play\/([^/]+)\/([a-f0-9]{64})$/);const statusMatch=location.pathname.match(/^\/status\/([a-f0-9]{64})$/);const match=location.pathname.match(/^\/commands\/([^/]+)/);if(gameMatch){renderGamePage(decodeURIComponent(gameMatch[1]),gameMatch[2]);}else if(statusMatch){renderStatusPage(statusMatch[1]);}else if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
+function addChatBubble(text,role='assistant'){
+  const feed=$('#chat-feed');const bubble=document.createElement('article');bubble.className='chat-bubble '+role;bubble.textContent=text;feed.append(bubble);feed.scrollTop=feed.scrollHeight;return bubble;
+}
+function openWebChat(){const panel=$('#chat-panel');panel.classList.add('open');panel.setAttribute('aria-hidden','false');$('#chat-input').focus();}
+function closeWebChat(){const panel=$('#chat-panel');panel.classList.remove('open');panel.setAttribute('aria-hidden','true');}
+async function sendWebChat(event){
+  event?.preventDefault();const input=$('#chat-input');const send=$('#chat-send');const message=input.value.trim();if(!message||send.disabled)return;
+  addChatBubble(message,'user');input.value='';send.disabled=true;const pending=addChatBubble('Sedang memproses…','assistant pending');
+  try{const response=await fetch('/api/web-chat',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({message})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request gagal');pending.textContent=data.reply;$('#chat-provider').textContent=(data.provider||'AI').toUpperCase();}
+  catch(error){pending.textContent=error.message;$('#chat-provider').textContent='OFFLINE';}
+  finally{pending.classList.remove('pending');send.disabled=false;input.focus();}
+}
+function renderAntiSpamPage(){
+  document.body.classList.add('command-detail-mode');const main=$('main');main.replaceChildren();
+  const page=document.createElement('section');page.className='command-page section antispam-page';
+  const eyebrow=document.createElement('p');eyebrow.className='eyebrow';eyebrow.textContent='ACCOUNT PROTECTION / RATE LIMIT';
+  const title=document.createElement('h1');title.textContent='Anti-Spam Center';
+  const lead=document.createElement('p');lead.className='command-lead';lead.textContent='Peringatan anti-spam melindungi layanan dan menjaga kestabilan sesi bot.';
+  const cards=document.createElement('div');cards.className='command-meta-grid';
+  for(const [label,value] of [['THRESHOLD','5 pesan / 5 detik'],['WARNING LIMIT','5 peringatan'],['RESTRICTION','24 jam setelah pelanggaran kelima'],['RECOVERY','Tunggu masa pembatasan atau hubungi admin']]){const card=document.createElement('article');card.className='command-meta-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('b');v.textContent=value;card.append(l,v);cards.append(card);}
+  const panel=document.createElement('article');panel.className='command-spec-panel';const h=document.createElement('h2');h.textContent='Cara menghindari pembatasan';const list=document.createElement('ol');['Hindari mengirim command berulang kali dalam waktu singkat.','Tunggu respons bot sebelum mengirim command berikutnya.','Gunakan .status untuk memeriksa status akun dan sisa pembatasan.','Jika pembatasan terjadi karena kesalahan, hubungi administrator bot.'].forEach(value=>{const li=document.createElement('li');li.textContent=value;list.append(li);});panel.append(h,list);
+  const back=document.createElement('a');back.className='btn btn-primary';back.href='/';back.textContent='Kembali ke Control Center';page.append(eyebrow,title,lead,cards,panel,back);main.append(page);
+}
+$('#chat-launcher')?.addEventListener('click',openWebChat);$('#chat-close')?.addEventListener('click',closeWebChat);$('#chat-form')?.addEventListener('submit',sendWebChat);
+$('#chat-input')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendWebChat(event);}});
+const gameMatch=location.pathname.match(/^\/play\/([^/]+)\/([a-f0-9]{64})$/);const statusMatch=location.pathname.match(/^\/status\/([a-f0-9]{64})$/);const match=location.pathname.match(/^\/commands\/([^/]+)/);if(location.pathname==='/antispam'){renderAntiSpamPage();}else if(gameMatch){renderGamePage(decodeURIComponent(gameMatch[1]),gameMatch[2]);}else if(statusMatch){renderStatusPage(statusMatch[1]);}else if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
