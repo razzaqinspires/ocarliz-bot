@@ -59,6 +59,7 @@ export class OcarlizApplication {
     await this.databases.openAll();
     const ownerConfig = this.databases.get('owner-config');
     if (!ownerConfig.has('global')) await ownerConfig.set('global', { autoReaction: this.config.autoReactionDefault, antiTypo: true, updatedAt: Date.now() });
+    if (!ownerConfig.has('access-mode')) await ownerConfig.set('access-mode', { mode: 'self', ebotEnabled: true, updatedAt: Date.now() });
     await this.workerPool.start();
     this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
     this.users = new UserService(this.databases, this.policyManager, this.logger);

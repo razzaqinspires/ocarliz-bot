@@ -4,6 +4,7 @@ import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
+import { canAccessInMode, isEbotSelfMessage } from '../services/access-mode.js';
 
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -41,9 +42,19 @@ export class MessageHandler {
     }
   }
   async handleMessage(sock, message) {
-    if (!message?.message || message.key?.fromMe || message.key?.remoteJid === 'status@broadcast') return;
+    if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
+    const isEbot = isEbotSelfMessage(message, sock);
+    if (message.key?.fromMe && !isEbot) return;
     if (this.#isDuplicate(message.key?.id)) return;
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
+    if (isEbot) {
+      serialized.isEbot = true;
+      serialized.senderId = sock.user?.lid || sock.user?.id || serialized.senderId;
+      serialized.senderPn = sock.user?.phoneNumber || sock.user?.id || serialized.senderPn;
+    }
+    const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
+    const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
     if (!serialized.chatId || !serialized.senderId || !serialized.text) return;
@@ -103,7 +114,7 @@ export class MessageHandler {
     else plugin = this.app.registry.get(commandName);
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
-    const isOwner = this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
     const isAdmin = Boolean(group && (isOwner || this.app.groups.isAdmin(group, serialized.senderId)));
     if (plugin.ownerOnly && !isOwner) return;
     if (plugin.groupOnly && !serialized.isGroup) return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
