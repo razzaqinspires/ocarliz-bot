@@ -58,7 +58,7 @@ export class CanvasService {
     // Command categories, adaptive rows and full readable command list.
     text('COMMAND DIRECTORY',60,402,'bold 27px sans-serif','#ffffff');
     text('Pilih kategori, lalu gunakan .help nama-command untuk dokumentasi lengkap.',62,431,'17px sans-serif','#a7c6e2');
-    const groups=menuGroups.slice(0,6), cols=3, gapX=18, gapY=16, cardW=480, cardH=190, gridX=60, gridY=455;
+    const groups=menuGroups.slice(0,6), cols=3, gapX=18, gapY=14, cardW=480, cardH=196, gridX=60, gridY=455;
     groups.forEach((group,index)=>{
       const col=index%cols,row=Math.floor(index/cols),x=gridX+col*(cardW+gapX),y=gridY+row*(cardH+gapY);
       round(x,y,cardW,cardH,19,'rgba(4,16,39,.94)','rgba(83,176,246,.38)');
@@ -69,11 +69,11 @@ export class CanvasService {
       const colCount=lineCount>3?2:1;
       const perCol=Math.ceil(lineCount/colCount);
       commands.slice(0,10).forEach((command,i)=>{
-        const column=Math.floor(i/perCol),rowIndex=i%perCol;
-        text('›',x+24+column*220,y+87+rowIndex*27,'bold 19px sans-serif','#48d0ff');
+        const column=colCount===2?Math.floor(i/perCol):0,rowIndex=i%perCol;
+        text('›',x+24+column*220,y+82+rowIndex*22,'bold 19px sans-serif','#48d0ff');
         text(command,x+47+column*220,y+87+rowIndex*27,'17px sans-serif','#e8f5ff',195);
       });
-      if(commands.length>10) text(`+${commands.length-10} MORE`,x+22,y+174,'bold 12px sans-serif','#8caecc');
+      if(commands.length>10) text(`+${commands.length-10} MORE`,x+22,y+182,'bold 12px sans-serif','#8caecc');
       else text(`${commands.length} COMMANDS`,x+cardW-142,y+174,'bold 11px sans-serif','#7398b8');
     });
     // Footer telemetry.
