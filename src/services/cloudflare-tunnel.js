@@ -1,6 +1,6 @@
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdir, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -48,7 +48,7 @@ export class CloudflareTunnelService {
     this.enabled = this.mode === 'true'
       || (this.mode === 'auto' && isLoopbackUrl(app.config.publicBaseUrl) && !app.config.deployment.isVercel);
     if (this.enabled) app.publicBaseUrl = '';
-    this.accessToken = randomBytes(24).toString('hex');
+    this.accessToken = null;
     this.accessPrefix = '/access/' + this.accessToken;
     this.child = null;
     this.retryTimer = null;
@@ -60,13 +60,37 @@ export class CloudflareTunnelService {
     this.publicUrl = null;
   }
 
-  start() {
+  async start() {
     if (!this.enabled) {
       this.app.logger.info({ mode: this.mode }, 'Cloudflare Quick Tunnel disabled or not required');
       return;
     }
+    await this.#loadAccessToken();
     this.app.logger.info({ mode: this.mode }, 'Cloudflare Quick Tunnel background startup scheduled');
     void this.#connect();
+  }
+
+  async #loadAccessToken() {
+    const tokenPath = path.join(this.app.config.dataDir, '.dashboard-access-token');
+    await mkdir(this.app.config.dataDir, { recursive: true });
+    try {
+      const existing = (await readFile(tokenPath, 'utf8')).trim();
+      if (/^[a-f0-9]{48}$/.test(existing)) {
+        this.accessToken = existing;
+        return;
+      }
+      this.app.logger.warn('Dashboard access token file is invalid; generating a new private token');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const token = randomBytes(24).toString('hex');
+    await writeFile(tokenPath, token + '\\n', { mode: 0o600, flag: 'wx' }).catch(async error => {
+      if (error.code !== 'EEXIST') throw error;
+      const raced = (await readFile(tokenPath, 'utf8')).trim();
+      if (!/^[a-f0-9]{48}$/.test(raced)) throw new Error('Dashboard access token file could not be safely initialized.');
+      this.accessToken = raced;
+    });
+    this.accessToken ||= token;
   }
 
   async #ensureBinary() {
