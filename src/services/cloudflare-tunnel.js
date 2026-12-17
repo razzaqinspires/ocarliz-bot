@@ -1,6 +1,6 @@
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, chmod, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -80,7 +80,8 @@ export class CloudflareTunnelService {
         this.accessPrefix = '/access/' + existing;
         return;
       }
-      this.app.logger.warn('Dashboard access token file is invalid; generating a new private token');
+      this.app.logger.warn('Dashboard access token file is invalid; replacing it with a valid private token');
+      await unlink(tokenPath).catch(error => { if (error.code !== 'ENOENT') throw error; });
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
