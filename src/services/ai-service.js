@@ -1,4 +1,8 @@
 import { safeText } from '../utils/text.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const MEMORY_UPDATE_INTERVAL = 4;
 const MAX_MEMORY_CHARS = 6000;
@@ -64,6 +68,21 @@ export class AIService {
     return answer;
   }
 
+  async #callTgpt(messages) {
+    const system = messages.find(item => item.role === 'system')?.content || '';
+    const transcript = messages.filter(item => item.role !== 'system').slice(-12)
+      .map(item => (item.role === 'assistant' ? 'Ocarliz' : 'Pengguna') + ': ' + safeText(item.content, 1800)).join('\\n');
+    const prompt = [system, 'Jawab pesan terakhir pengguna dengan mempertimbangkan percakapan berikut:', transcript].join('\\n\\n').slice(0, 12000);
+    const { stdout } = await execFileAsync('tgpt', [prompt], {
+      timeout: Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)),
+      maxBuffer: 1024 * 1024,
+      windowsHide: true
+    });
+    const answer = safeText(stdout, 5000).trim();
+    if (!answer) throw new Error('tgpt returned an empty response.');
+    return answer;
+  }
+
   async #callFallback(messages) {
     const apiKey = this.config.ai.geminiApiKey;
     if (!apiKey) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEY.');
@@ -110,14 +129,22 @@ export class AIService {
         this.logger.warn({ err: error }, 'Ollama unavailable; switching to Gemini fallback');
       }
     }
+    let tgptError = null;
+    try {
+      const answer = await this.#callTgpt(messages);
+      this.providerState = { active: 'tgpt', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
+      return { answer, provider: 'tgpt' };
+    } catch (error) {
+      tgptError = error;
+      this.logger.warn({ err: error }, 'tgpt CLI unavailable; switching to Gemini fallback');
+    }
     try {
       const answer = await this.#callFallback(messages);
-      this.providerState = { active: 'gemini', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
+      this.providerState = { active: 'gemini', lastError: tgptError ? safeText(tgptError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'gemini' };
     } catch (fallbackError) {
       this.providerState = { active: 'offline', lastError: safeText(fallbackError.message, 240), lastCheckedAt: Date.now() };
-      if (primaryError) throw new AggregateError([primaryError, fallbackError], 'Ollama and Gemini fallback are unavailable.');
-      throw fallbackError;
+      throw new AggregateError([primaryError, tgptError, fallbackError].filter(Boolean), 'Ollama, tgpt CLI, and Gemini fallback are unavailable.');
     }
   }
 
@@ -194,12 +221,12 @@ export class AIService {
             active: this.providerState.active,
             model: this.config.ai.model,
             models: (data.models || []).map(item => item.name).slice(0, 8),
-            fallback: 'gemini'
+            fallback: 'tgpt → gemini'
           };
         }
       } catch {}
     }
-    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'configured' };
+    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'tgpt → configured gemini' };\n    try { await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192 }); return { available: true, provider: 'tgpt', active: this.providerState.active, fallback: 'CLI ready' }; } catch {}
     return { ...fallback, active: 'offline', error: 'GEMINI_API_KEY is not configured.' };
   }
 }
