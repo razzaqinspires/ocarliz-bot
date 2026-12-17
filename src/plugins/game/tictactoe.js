@@ -26,7 +26,7 @@ async function showBoard(ctx, game) {
     `Papan: ${boardText(game.board)}`,
     game.status === 'active' ? 'Pilih posisi melalui daftar 9 tombol atau lanjutkan di Web Arena.' : 'Buka Web Arena untuk melihat sesi pertandingan.'
   ].join('\n');
-  await ctx.reply(caption, { image, ...(webUrl ? { urlButton: { text: 'Buka Web Arena', url: webUrl } } : {}) });
+  await ctx.reply(caption, { image });\n  if (webUrl) await ctx.sock.sendMessage(ctx.senderId, { text: 'Akses pribadi Web Arena untuk pertandingan ini: ' + webUrl }).catch(() => {});
   if (game.status === 'active') {
     const rows = game.board.map((mark, index) => ({
       title: `Posisi ${index + 1}${mark ? ' · ' + mark : ' · Kosong'}`,
