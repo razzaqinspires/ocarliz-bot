@@ -173,7 +173,7 @@ export class WebServer {
       const index = Number(req.body?.index);
       if (!Number.isInteger(index) || index < 0 || index > 8) return res.status(400).json({ error: 'Pilih kotak 1 sampai 9.' });
       try {
-        const game = await this.app.games.moveFromWeb(req.params.id, req.params.token, index);
+        const game = await this.app.games.moveFromWeb(req.params.id, req.params.token, index, req.body?.expectedRevision ?? null);
         const image = await this.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE MATCH' });
         const turnName = game.status === 'finished' ? (game.winner === 'draw' ? 'DRAW' : 'WINNER: ' + game.winner) : 'NEXT TURN: ' + game.turn;
         const caption = 'OCARLIZ BOT · TIC-TAC-TOE\n' + game.board.map((mark, i) => (i + 1) + ': ' + (mark || '—')).join('  ') + '\n' + turnName + ' · Revision ' + (game.revision || 0);
