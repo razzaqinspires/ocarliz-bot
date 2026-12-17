@@ -12,7 +12,7 @@ function makeService({ provider = 'disabled', apiKey = 'test-key' } = {}) {
   const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()]]);
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
-    provider, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
+    provider, tgptEnabled: false, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
     geminiApiKey: apiKey, geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
   } };
   return { service: new AIService(config, { get: name => dbs.get(name) }, logger), dbs };
