@@ -1,4 +1,4 @@
-import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
+import { prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
 import { safeText } from '../utils/text.js';
 
 export function createCommandContext({ app, sock, message, serialized, plugin, user, group, isOwner, isAdmin }) {
