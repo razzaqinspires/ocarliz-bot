@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 
 export function getWinner(board) {
@@ -36,7 +37,7 @@ export class GameService {
     const current = db.get(chatId);
     if (current && current.status === 'active') throw new Error('Masih ada pertandingan aktif di chat ini.');
     if (bet < 0 || bet > 100000) throw new Error('Taruhan harus di antara 0 sampai 100000 koin.');
-    const game = { id: `${Date.now()}-${creatorId.slice(-5)}`, chatId, creatorId, opponentId, mode, bet, board: Array(9).fill(null), turn: 'X', status: 'active', createdAt: Date.now(), lastMoveAt: Date.now(), winner: null };
+    const game = { id: `${Date.now()}-${creatorId.slice(-5)}`, chatId, creatorId, opponentId, mode, bet, board: Array(9).fill(null), turn: 'X', status: 'active', createdAt: Date.now(), lastMoveAt: Date.now(), winner: null, revision: 0, webTokens: { [creatorId]: randomBytes(32).toString('hex') } };
     await db.set(chatId, game);
     if (bet > 0) {
       const economy = this.databases.get('economy');
@@ -47,6 +48,25 @@ export class GameService {
     return game;
   }
   get(chatId) { return this.databases.get('games').get(chatId); }
+  findById(gameId) { return this.databases.get('games').values().find(game => game.id === gameId) || null; }
+  async issueWebToken(game, userId) {
+    if (!game || ![game.creatorId, game.opponentId].includes(userId)) throw new Error('User bukan peserta pertandingan.');
+    game.webTokens ||= {};
+    if (!game.webTokens[userId]) game.webTokens[userId] = randomBytes(32).toString('hex');
+    await this.databases.get('games').set(game.chatId, game);
+    return game.webTokens[userId];
+  }
+  authorizeWeb(game, token) {
+    if (!game || !token || !game.webTokens) return null;
+    return Object.entries(game.webTokens).find(([, value]) => value === token)?.[0] || null;
+  }
+  async moveFromWeb(gameId, token, index) {
+    const game = this.findById(gameId);
+    if (!game) throw new Error('Sesi permainan tidak ditemukan.');
+    const userId = this.authorizeWeb(game, token);
+    if (!userId) throw new Error('Token pemain tidak valid.');
+    return this.move(game.chatId, userId, index);
+  }
   async move(chatId, userId, index) {
     const db = this.databases.get('games');
     const game = db.get(chatId);
@@ -58,7 +78,7 @@ export class GameService {
     if (game.mode === 'ai' && userId !== game.creatorId) throw new Error('Hanya pemain yang boleh mengirim langkah.');
     if (game.board[index]) throw new Error('Kotak tersebut sudah terisi.');
     game.board[index] = game.turn;
-    game.lastMoveAt = Date.now();
+    game.lastMoveAt = Date.now();\n    game.revision = (game.revision || 0) + 1;
     let result = getWinner(game.board);
     if (!result && game.mode === 'ai') {
       const aiIndex = chooseAiMove(game.board);
