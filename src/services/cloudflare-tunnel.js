@@ -85,7 +85,7 @@ export class CloudflareTunnelService {
       if (error.code !== 'ENOENT') throw error;
     }
     const token = randomBytes(24).toString('hex');
-    await writeFile(tokenPath, token + '\\n', { mode: 0o600, flag: 'wx' }).catch(async error => {
+    await writeFile(tokenPath, token + '\n', { mode: 0o600, flag: 'wx' }).catch(async error => {
       if (error.code !== 'EEXIST') throw error;
       const raced = (await readFile(tokenPath, 'utf8')).trim();
       if (!/^[a-f0-9]{48}$/.test(raced)) throw new Error('Dashboard access token file could not be safely initialized.');
