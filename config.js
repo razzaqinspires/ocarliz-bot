@@ -10,7 +10,7 @@ const cpuCount = os.availableParallelism?.() ?? os.cpus().length;
  */
 export default Object.freeze({
   botName: 'Ocarliz BOT',
-  ownerName: 'Arifi Razzaq',
+  ownerName: 'Owner',
   // Set the real owner number in config.local.js; do not publish phone numbers.
   ownerNumbers: Object.freeze([]),
   // Optional pairing number. Leave empty to use the interactive Termux prompt.
