@@ -5,7 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
-const LOGO = path.join(ROOT, 'ocarliz-logo.svg');\nconst FONT_REGULAR = path.join(ROOT, 'fonts', 'OcarlizSans-Regular.ttf');\nconst FONT_BOLD = path.join(ROOT, 'fonts', 'OcarlizSans-Bold.ttf');\nif (existsSync(FONT_REGULAR)) GlobalFonts.registerFromPath(FONT_REGULAR, 'OcarlizSans');\nif (existsSync(FONT_BOLD)) GlobalFonts.registerFromPath(FONT_BOLD, 'OcarlizSans');\nconst CANVAS_FONT = 'OcarlizSans, OcarlizSans, sans-serif';
+const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
+const FONT_REGULAR = path.join(ROOT, 'fonts', 'OcarlizSans-Regular.ttf');
+const FONT_BOLD = path.join(ROOT, 'fonts', 'OcarlizSans-Bold.ttf');
+if (existsSync(FONT_REGULAR)) GlobalFonts.registerFromPath(FONT_REGULAR, 'OcarlizSans');
+if (existsSync(FONT_BOLD)) GlobalFonts.registerFromPath(FONT_BOLD, 'OcarlizSans');
+const CANVAS_FONT = 'OcarlizSans, OcarlizSans, sans-serif';
 
 export class CanvasService {
   async #base(width = 1280, height = 720) {
