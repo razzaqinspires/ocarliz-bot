@@ -80,7 +80,7 @@ export class OcarlizApplication {
     await this.web.start();
 
     this.cloudflareTunnel = new CloudflareTunnelService(this);
-    this.cloudflareTunnel.start();
+    await this.cloudflareTunnel.start();
 
     this.socketManager = new SocketManager(this);
     await this.socketManager.startAll();
