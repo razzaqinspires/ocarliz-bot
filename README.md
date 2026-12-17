@@ -2,7 +2,7 @@
 
 **Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
 
- > This is a source package, not a connected WhatsApp account. Pairing requires a private `PAIRING_NUMBER` environment variable when the session is not registered. The first live login and real WhatsApp delivery must be validated on the target device.
+ > This is a source package, not a connected WhatsApp account. Normal settings live in `config.js`; private device overrides live in gitignored `config.local.js`; `.env` is reserved for API keys and passwords. The first live login and real WhatsApp delivery must be validated on the target device.
 
 ## 1. Runtime and install
 
@@ -12,20 +12,21 @@ Required: Node.js 22 or later, npm, and a persistent Linux/VPS/Termux environmen
 unzip ocarliz-bot.zip
 cd ocarliz-bot
 npm install
-cp .env.example .env
+cp config.local.example.js config.local.js
+# Edit config.local.js and add your owner number before starting.
 npm start
 ```
 
-When a session is not registered, set `PAIRING_NUMBER` privately in the runtime environment using international digits without `+`. The application does not prompt for a number in the terminal. On Termux, set it in your private local runtime environment; on Railway, set it in the service's private Variables settings. Do not commit a real number to Git.
+When a session is not registered, OCARLIZ asks for the pairing number in an interactive Termux terminal. To avoid the prompt, set `pairingNumber` in the private, gitignored `config.local.js`. Keep phone numbers and account identifiers out of public files.
 
 The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
 
 ### Multiple sessions
 
-Set a comma-separated list in `.env`:
+Set the session list in `config.js` or override it in private `config.local.js`:
 
-```env
-SESSION_IDS=primary,secondary
+```js
+sessionIds: ['primary', 'secondary']
 ```
 
 Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
@@ -42,19 +43,13 @@ ollama pull llama3.2:3b
 ollama serve
 ```
 
-Then set:
-
-```env
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-OLLAMA_MODEL=llama3.2:3b
-```
+These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
 
 Choose a smaller model if the host has limited RAM. If Ollama is not running, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
 
 ## 3. Free data sources and device telemetry
 
-- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `.env`.
+- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `config.js` under `weather`.
 - **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
 - **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
 - **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
@@ -177,7 +172,7 @@ Private anti-spam observes all text traffic. A burst is five messages in five se
 
 ## 10. Website
 
-Set `PUBLIC_BASE_URL` to the public HTTPS URL after deployment. When it remains a localhost URL and `CLOUDFLARE_TUNNEL=auto`, OCARLIZ starts a Cloudflare Quick Tunnel in the background and switches command/dashboard links to the generated HTTPS address. On Termux, the service attempts `pkg install -y cloudflared` when the binary is missing; on supported desktop/Linux hosts it can fetch the matching binary from Cloudflare's official GitHub releases. Set `CLOUDFLARED_PATH` when the executable is installed in a custom location. Set `CLOUDFLARE_TUNNEL=false` to disable automatic tunnelling, or `true` to force it.\n\nThe generated dashboard link includes a random access path and sets an HttpOnly cookie before redirecting to the requested page. Treat the authorized link as private. Quick Tunnels have temporary hostnames and end when the tunnel process stops; they are intended for previews and development, not stable production hosting. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
+Configure `publicBaseUrl`, `cloudflareTunnelMode`, and `cloudflaredPath` in the root `config.js`. With a localhost URL and `cloudflareTunnelMode: 'auto'`, OCARLIZ starts its own Cloudflare Quick Tunnel after the local dashboard begins listening. On Termux, it attempts to install `cloudflared` from the Termux package repository if the binary is missing. Set `cloudflaredPath` only when the executable is installed outside PATH. Use `cloudflareTunnelMode: 'false'` to disable tunnelling or `'true'` to force it.\n\nThe generated dashboard link includes a random access path and sets an HttpOnly cookie before redirecting to the requested page. Treat the authorized link as private. Quick Tunnels have temporary hostnames and end when the tunnel process stops; they are intended for previews and development, not stable production hosting. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
 
 The web Tic-Tac-Toe runs locally in the browser against an AI opponent. Coin wagers and confirmed user-vs-user matches are handled in the WhatsApp game session. The public website does not pretend that an anonymous browser player is a verified WhatsApp account.
 
@@ -194,9 +189,18 @@ The included automated tests cover database checkpoint/WAL recovery and worker-t
 
 1. Run the bot on an always-on process host (VPS, container, or local device); keep Node alive.
 2. Use a stable HTTPS reverse proxy/domain for production. The automatic Cloudflare Quick Tunnel is temporary and may change its hostname after a restart.
-3. Keep `.env`, `sessions/`, `data/`, and backups private.
+3. Keep `.env`, `config.local.js`, `sessions/`, `data/`, and backups private.
 4. Give the bot admin rights only in groups where welcome cards, message deletion, or participant removal are intended.
 5. Use a WhatsApp test account and a test group before enabling moderation globally.
+
+## Configuration layout
+
+- `config.js`: regular application settings, including identity labels, prefixes, sessions, dashboard port, Cloudflare mode, AI provider/model, weather, storage, workers, feature defaults, and logging.
+- `config.local.js`: private device overrides such as `ownerNumbers` and `pairingNumber`. Copy `config.local.example.js`; this file is ignored by Git.
+- `.env`: API keys and passwords only, for example `GEMINI_API_KEY`. Do not put ports, models, hosts, timezones, session IDs, or feature preferences here.
+- Runtime-provided variables such as `VERCEL` and Termux's `PREFIX` are platform metadata, not application settings.
+
+The dashboard is independent of WhatsApp session availability. A WhatsApp startup failure no longer shuts down the dashboard; the socket manager schedules bounded reconnect attempts. A data-directory lock prevents multiple OCARLIZ processes from using the same session and database files.
 
 
 ## Vercel deployment and WhatsApp pairing
