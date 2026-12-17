@@ -73,8 +73,8 @@ export class AIService {
     const transcript = messages.filter(item => item.role !== 'system').slice(-12)
       .map(item => (item.role === 'assistant' ? 'Ocarliz' : 'Pengguna') + ': ' + safeText(item.content, 1800)).join('\n');
     const prompt = [system, 'Jawab pesan terakhir pengguna dengan mempertimbangkan percakapan berikut:', transcript].join('\n\n').slice(0, 12000);
-    const { stdout } = await execFileAsync('tgpt', ['-q', prompt], {
-      timeout: Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)),
+    const { stdout } = await execFileAsync('tgpt', [prompt], {
+      timeout: Math.max(90000, Math.min(this.config.ai.timeoutMs, 120000)),
       maxBuffer: 1024 * 1024,
       windowsHide: true
     });
@@ -130,7 +130,7 @@ export class AIService {
       }
     }
     let tgptError = null;
-    try {
+    if (this.config.ai.tgptEnabled) try {
       const answer = await this.#callTgpt(messages);
       this.providerState = { active: 'tgpt', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'tgpt' };
@@ -212,7 +212,7 @@ export class AIService {
   async health() {
     const providers = {
       ollama: { available: false, configured: this.config.ai.provider !== 'disabled', model: this.config.ai.model },
-      tgpt: { available: false, configured: true, model: 'tgpt CLI' },
+      tgpt: { available: false, configured: Boolean(this.config.ai.tgptEnabled), model: 'tgpt CLI' },
       gemini: { available: false, configured: Boolean(this.config.ai.geminiApiKey), model: this.config.ai.geminiModel || 'gemini-2.5-flash' }
     };
 
@@ -227,11 +227,13 @@ export class AIService {
       } catch (error) { providers.ollama.error = safeText(error.message, 160); }
     } else providers.ollama.error = 'Provider dinonaktifkan di konfigurasi.';
 
-    try {
-      const { stdout } = await execFileAsync('which', ['tgpt'], { timeout: 3000, maxBuffer: 8192, windowsHide: true });
-      providers.tgpt.available = Boolean(stdout.trim());
-      providers.tgpt.version = providers.tgpt.available ? 'CLI ditemukan di PATH' : 'CLI tidak ditemukan';
-    } catch (error) { providers.tgpt.error = safeText(error.message, 160); }
+    if (providers.tgpt.configured) {
+      try {
+        const { stdout } = await execFileAsync('which', ['tgpt'], { timeout: 3000, maxBuffer: 8192, windowsHide: true });
+        providers.tgpt.available = Boolean(stdout.trim());
+        providers.tgpt.version = providers.tgpt.available ? 'CLI ditemukan di PATH' : 'CLI tidak ditemukan';
+      } catch (error) { providers.tgpt.error = safeText(error.message, 160); }
+    } else providers.tgpt.error = 'tgpt dinonaktifkan di konfigurasi.';
 
     if (providers.gemini.configured) {
       try {
