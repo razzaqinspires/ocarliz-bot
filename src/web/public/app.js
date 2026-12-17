@@ -3,7 +3,7 @@ const fmtBytes = value => { if (!Number.isFinite(value)) return '—'; const uni
 const fmtTime = value => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
 let commands = [];
 
-async function getJson(url) { const response = await fetch(url); if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); }
+async function getJson(url) { const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) }); if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); }
 function metric(label,value,hint){return `<article class="metric"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></article>`;}
 function row(label,value){const el=document.createElement('div');el.className='data-row';const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=value;el.append(a,b);return el;}
 async function loadDashboard(){
@@ -12,11 +12,11 @@ async function loadDashboard(){
     $('#connection').textContent='SYSTEM ONLINE'; $('#connection').style.color='#69e3bd';
     $('#metrics').innerHTML=[metric('CPU LOAD',`${s.cpu.usagePercent}%`,`${s.cpu.cores} cores`),metric('SYSTEM RAM',`${s.ram.usagePercent}%`,`${fmtBytes(s.ram.used)} / ${fmtBytes(s.ram.total)}`),metric('BOT RUNTIME',s.bot.uptime,`PID ${s.bot.pid}`),metric('ACTIVE WORKERS',`${s.workers.busy}/${s.workers.threads}`,`${s.workers.queued} queued`)].join('');
     const runtime=$('#runtime');runtime.replaceChildren();[['Platform',s.bot.platform],['Node.js',s.bot.node],['Architecture',s.bot.arch],['Started',fmtTime(s.bot.startedAt)],['Timezone',s.clock.timezone],['Local time',s.clock.formatted],['Process RSS',fmtBytes(s.ram.processRss)],['Heap',`${fmtBytes(s.ram.heapUsed)} / ${fmtBytes(s.ram.heapTotal)}`],['Database namespaces',s.db.length]].forEach(x=>runtime.append(row(...x)));
-    const w=data.weather;$('#weather').innerHTML=`<div class="weather-temp">${w.temperature??'—'}°<span style="font-size:15px;color:#91b0c8">C</span></div><p>${w.location||'Configured location'} · Feels like ${w.feelsLike??'—'}°C</p><div class="data-list"></div>`;
+    const w=data.weather;const temp=document.createElement('div');temp.className='weather-temp';temp.textContent=`${w.temperature??'—'}°C`;const summary=document.createElement('p');summary.textContent=`${w.location||'Configured location'} · Feels like ${w.feelsLike??'—'}°C`;const weatherRows=document.createElement('div');weatherRows.className='data-list';$('#weather').replaceChildren(temp,summary,weatherRows);
     const weatherList=$('#weather .data-list');[['Humidity',`${w.humidity??'—'}%`],['Precipitation',`${w.precipitation??'—'} mm`],['Wind',`${w.windSpeed??'—'} km/h`],['Data time',w.time||'—']].forEach(x=>weatherList.append(row(...x)));
     const workers=$('#workers');workers.replaceChildren();[['Threads',s.workers.threads],['Busy',s.workers.busy],['Queue',s.workers.queued],['Groups cached',data.cache.entries],['Group cache hit rate',`${data.cache.hitRate}%`]].forEach(x=>workers.append(row(...x)));
     const ai=$('#ai');ai.replaceChildren();[['Provider',data.ai.provider],['Available',data.ai.available?'Yes':'No'],['Model',data.ai.model||'—'],['Local models',(data.ai.models||[]).join(', ')||'—']].forEach(x=>ai.append(row(...x)));
-  }catch(error){$('#connection').textContent='API OFFLINE';$('#metrics').innerHTML=`<div class="metric">Dashboard API unavailable: ${error.message}</div>`;}
+  }catch(error){$('#connection').textContent='API OFFLINE';$('#metrics').textContent='Dashboard data is temporarily unavailable. Please refresh in a moment.';}
 }
 function renderCommands(filter=''){
   const root=$('#command-groups');root.replaceChildren();
