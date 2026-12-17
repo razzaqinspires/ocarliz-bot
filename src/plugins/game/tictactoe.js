@@ -3,11 +3,34 @@ import { getWinner } from '../../services/game-service.js';
 function boardText(board) { return board.map((mark, index) => `${index + 1}: ${mark || '·'}`).join('  '); }
 
 async function showBoard(ctx, game) {
-  const image = await ctx.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'pending' ? 'GAME INVITATION' : 'TIC-TAC-TOE' });
-  const quickReplies = game.status === 'active'
-    ? game.board.map((value, index) => ({ value, index })).filter(cell => !cell.value).slice(0, 2).map(cell => ({ text: 'Main ' + (cell.index + 1), id: '.ttt ' + (cell.index + 1) }))
-    : [];
-  await ctx.reply(`*TIC-TAC-TOE*\n${boardText(game.board)}\nMode: ${game.mode}\nTaruhan: ${game.bet || 0} coin\nStatus: ${game.status}`, { image, quickReplies });
+  const image = await ctx.app.canvas.ticTacToe({
+    board: game.board, turn: game.turn,
+    title: game.status === 'pending' ? 'MATCH INVITATION' : game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE TIC-TAC-TOE',
+    mode: game.mode, creator: ctx.app.databases.get('users').get(game.creatorId, {}).name || 'Player X',
+    opponent: game.mode === 'ai' ? 'Ocarliz AI' : ctx.app.databases.get('users').get(game.opponentId, {}).name || 'Player O',
+    status: game.status, revision: game.revision || 0
+  });
+  const token = await ctx.app.games.issueWebToken(game, ctx.senderId);
+  const webUrl = ctx.publicUrl ? `${ctx.publicUrl}/play/${game.id}/${token}` : null;
+  const turnLabel = game.status === 'pending' ? 'Menunggu konfirmasi lawan' : game.status === 'finished' ? (game.winner === 'draw' ? 'Hasil seri' : 'Pemenang: ' + game.winner) : `Giliran ${game.turn} · ${game.turn === 'X' ? 'Player X' : game.mode === 'ai' ? 'Ocarliz AI' : 'Player O'}`;
+  const caption = [
+    '*OCARLIZ BOT · TIC-TAC-TOE*',
+    `Mode: ${game.mode.toUpperCase()} · Taruhan: ${game.bet || 0} coin`,
+    `Status: ${game.status.toUpperCase()} · ${turnLabel}`,
+    `Papan: ${boardText(game.board)}`,
+    game.status === 'active' ? 'Pilih salah satu dari 9 posisi kosong melalui daftar tombol di bawah.' : 'Gunakan tautan Web Arena untuk melihat sesi permainan.'
+  ].join('\\n');
+  await ctx.reply(caption, { image, ...(webUrl ? { urlButton: { text: 'Buka Web Arena', url: webUrl } } : {}) });
+  if (game.status === 'active') {
+    const rows = game.board.map((mark, index) => ({ title: `Posisi ${index + 1}${mark ? ' · ' + mark : ' · Kosong'}`, rowId: `ttt:move:${index}`, description: mark ? 'Kotak sudah terisi' : 'Sentuh untuk memilih posisi' })).filter((row, index) => !game.board[index]);
+    await ctx.sock.sendMessage(ctx.chatId, {
+      text: `Giliran: ${game.turn} · ${game.turn === 'X' ? 'Player X' : game.mode === 'ai' ? 'Ocarliz AI' : 'Player O'}`,
+      footer: 'Ocarliz BOT · WhatsApp & Web Arena tersinkron',
+      title: 'PILIH LANGKAH TIC-TAC-TOE',
+      buttonText: 'Pilih posisi',
+      sections: [{ title: 'Sembilan posisi papan', rows }]
+    }, { quoted: ctx.message });
+  }
 }
 
 export default {
@@ -57,7 +80,7 @@ export default {
     if (existing?.status === 'active' || existing?.status === 'pending') return showBoard(ctx, existing);
 
     const mentioned = ctx.serialized.mentions[0];
-    const mode = action === 'ai' || !mentioned ? 'ai' : 'pvp';
+    if (!mentioned && action !== 'ai') return ctx.reply('Untuk memulai duel, tag peserta: .tictactoe @mention.\\nUntuk bermain melawan AI, gunakan .tictactoe ai.\\nLawan harus menerima undangan sebelum pertandingan dimulai.');\n    const mode = action === 'ai' ? 'ai' : 'pvp';
     const bet = Number(ctx.args[mode === 'ai' ? 1 : 1] || 0);
     if (!Number.isInteger(bet) || bet < 0 || bet > 100000) return ctx.reply('Nilai taruhan harus berupa bilangan bulat 0–100000 coin.');
     if (mode === 'ai' && bet > 0) return ctx.reply('Taruhan AI belum tersedia. Taruhan hanya digunakan untuk duel pengguna dengan konfirmasi kedua pihak.');
