@@ -5,6 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
+const ACCESS_COOKIE = 'ocarliz_dashboard_access';
+
+function cookieValue(header, name) {
+  const entry = String(header || '').split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
+  if (!entry) return '';
+  try { return decodeURIComponent(entry.slice(name.length + 1)); } catch { return ''; }
+}
 
 export class WebServer {
   constructor(app) { this.app = app; this.server = null; this.requests = new Map(); }
@@ -18,6 +25,24 @@ export class WebServer {
     if (entry.count > 120) return res.status(429).json({ error: 'Rate limit exceeded' });
     next();
   }
+  #protectQuickTunnel(req, res, next) {
+    const tunnel = this.app.cloudflareTunnel;
+    if (!tunnel?.isReady) return next();
+
+    const prefix = tunnel.accessPrefix;
+    const requestPath = req.path;
+    if (requestPath === prefix || requestPath.startsWith(prefix + '/')) {
+      const expected = prefix.slice('/access/'.length);
+      if (expected !== tunnel.accessToken) return res.status(404).end();
+      res.setHeader('Set-Cookie', ACCESS_COOKIE + '=' + tunnel.accessToken + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200');
+      const remainder = req.url.slice(prefix.length);
+      const destination = remainder.startsWith('/') && !remainder.startsWith('//') ? remainder : remainder.startsWith('?') ? '/' + remainder : '/';
+      return res.redirect(302, destination);
+    }
+
+    if (cookieValue(req.headers.cookie, ACCESS_COOKIE) === tunnel.accessToken) return next();
+    return res.status(401).type('text/plain').send('Dashboard access is private. Open the authorized OCARLIZ link.');
+  }
   async start() {
     const server = express();
     server.disable('x-powered-by');
@@ -26,21 +51,27 @@ export class WebServer {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
       fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
     } } }));
-    server.use(express.json({ limit: '32kb' }));
     server.use((req, res, next) => this.#rateLimit(req, res, next));
+    server.use((req, res, next) => this.#protectQuickTunnel(req, res, next));
+    server.use(express.json({ limit: '32kb' }));
     server.use('/assets', express.static(path.resolve('assets'), { maxAge: '1d', fallthrough: false }));
     server.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
-    server.get('/api/health', (req, res) => res.json({ ok: true, name: this.app.config.botName, at: new Date().toISOString() }));
+    server.get('/api/health', (req, res) => res.json({
+      ok: true,
+      name: this.app.config.botName,
+      at: new Date().toISOString(),
+      tunnel: this.app.cloudflareTunnel?.state || 'disabled'
+    }));
     server.get('/api/commands', (req, res) => {
-      const commands = this.app.registry.list({ includeOwner: false }).map(plugin => ({ name: plugin.name, aliases: plugin.aliases, category: plugin.category, usage: plugin.usage, description: plugin.description, url: `${this.app.config.publicBaseUrl}/commands/${plugin.name}` }));
+      const commands = this.app.registry.list({ includeOwner: false }).map(plugin => ({ name: plugin.name, aliases: plugin.aliases, category: plugin.category, usage: plugin.usage, description: plugin.description, url: (this.app.publicBaseUrl || this.app.config.publicBaseUrl) + '/commands/' + plugin.name }));
       res.json({ commands });
     });
     server.get('/api/commands/:name', (req, res) => {
       const plugin = this.app.registry.get(req.params.name);
       if (!plugin || plugin.ownerOnly || plugin.hidden) return res.status(404).json({ error: 'Command not found' });
       const policy = this.app.databases.get('cooldown-policies').get(plugin.name, null);
-      res.json({ name: plugin.name, category: plugin.category, usage: plugin.usage, description: plugin.description, cooldown: policy?.seconds ?? null, aliases: plugin.aliases, url: `${this.app.config.publicBaseUrl}/commands/${plugin.name}` });
+      res.json({ name: plugin.name, category: plugin.category, usage: plugin.usage, description: plugin.description, cooldown: policy?.seconds ?? null, aliases: plugin.aliases, url: (this.app.publicBaseUrl || this.app.config.publicBaseUrl) + '/commands/' + plugin.name });
     });
     server.get('/api/suggest', (req, res) => {
       const query = String(req.query.q || '').toLowerCase().slice(0, 40);
@@ -52,7 +83,8 @@ export class WebServer {
         return matrix[a.length][b.length];
       };
       const suggestions = this.app.registry.list({ includeOwner: false }).map(plugin => {
-        const d = distance(query, plugin.name); return { name: plugin.name, percent: Math.max(0, Math.round((1 - d / Math.max(query.length, plugin.name.length, 1)) * 100)), d };
+        const d = distance(query, plugin.name);
+        return { name: plugin.name, percent: Math.max(0, Math.round((1 - d / Math.max(query.length, plugin.name.length, 1)) * 100)), d };
       }).filter(item => item.d <= Math.max(2, Math.floor(query.length * 0.45))).sort((a,b) => a.d - b.d).slice(0, 3);
       res.json({ suggestions });
     });

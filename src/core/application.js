@@ -17,6 +17,7 @@ import { GroupService } from '../services/group-service.js';
 import { ModerationService } from '../services/moderation-service.js';
 import { LeaderboardService } from '../services/leaderboard-service.js';
 import { ItemDropScheduler } from '../services/item-drop-scheduler.js';
+import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
 
@@ -26,6 +27,7 @@ export class OcarlizApplication {
   constructor({ config, logger }) {
     this.config = config;
     this.logger = logger;
+    this.publicBaseUrl = config.publicBaseUrl;
     this.startedAt = Date.now();
     this.sockets = [];
     this.databases = new DatabaseManager(config, logger);
@@ -35,6 +37,7 @@ export class OcarlizApplication {
     this.hotReloader = null;
     this.web = null;
     this.socketManager = null;
+    this.cloudflareTunnel = null;
   }
 
   isOwner(senderId, senderPn = null) {
@@ -74,9 +77,13 @@ export class OcarlizApplication {
     this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: this.logger }).start();
     this.web = new WebServer(this);
     await this.web.start();
+
+    this.cloudflareTunnel = new CloudflareTunnelService(this);
+    this.cloudflareTunnel.start();
+
     this.socketManager = new SocketManager(this);
     await this.socketManager.startAll();
-    this.itemDrops = new ItemDropScheduler({ databases: this.databases, groups: this.groups, canvas: this.canvas, config: this.config, logger: this.logger });
+    this.itemDrops = new ItemDropScheduler({ app: this, databases: this.databases, groups: this.groups, canvas: this.canvas, config: this.config, logger: this.logger });
     this.itemDrops.start(() => [...this.socketManager.sockets.values()]);
     this.logger.info({ bot: this.config.botName, owner: this.config.ownerName, sessions: this.config.sessionIds }, 'Ocarliz BOT fully initialized');
     return this;
@@ -85,6 +92,7 @@ export class OcarlizApplication {
   async close() {
     this.logger.info('Ocarliz BOT shutting down…');
     this.itemDrops?.close();
+    await this.cloudflareTunnel?.close();
     await this.socketManager?.close();
     await this.hotReloader?.close();
     await this.web?.close();

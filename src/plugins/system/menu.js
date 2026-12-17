@@ -9,7 +9,6 @@ export default {
   name: 'menu', aliases: ['help-menu'], category: 'SYSTEM', usage: '',
   description: 'Menampilkan direktori perintah Ocarliz BOT.', capabilities: ['render'], complexity: 2,
   async execute(ctx) {
-    const allCommands = ctx.app.registry.list({ includeOwner: true });
     const commands = ctx.app.registry.list({ includeOwner: false }).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
     const prefix = ctx.prefix || ctx.app.config.prefix || '.';
     const total = commands.length;
@@ -42,6 +41,7 @@ export default {
       '',
       `💡 _${prefix}help [perintah]_ untuk detail`
     ].join('\n');
-    await ctx.reply(body, { image, urlButton: { text: 'Buka Dashboard', url: `${ctx.app.config.publicBaseUrl}/commands/menu` } });
+    const publicBaseUrl = ctx.app.publicBaseUrl;
+    await ctx.reply(body, { image, ...(publicBaseUrl ? { urlButton: { text: 'Buka Dashboard', url: `${publicBaseUrl}/commands/menu` } } : {}) });
   }
 };

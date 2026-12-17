@@ -1,4 +1,5 @@
 import { safeMentionJid } from '../utils/jid.js';
+import { sendCommandMessage } from '../core/command-context.js';
 
 export class GroupEventHandler {
   constructor(app) { this.app = app; }
@@ -23,7 +24,15 @@ export class GroupEventHandler {
       try { pictureUrl = await sock.profilePictureUrl(jid, 'image'); } catch { /* user may hide their profile photo */ }
       const image = await this.app.canvas.welcome({ name, group: group.subject, action, pictureUrl });
       const caption = action === 'add' ? `Selamat datang, ${name}!\nSilakan baca deskripsi grup dan ikuti aturan komunitas.` : `${name} telah meninggalkan grup. Terima kasih atas kebersamaannya.`;
-      await sock.sendMessage(id, { image, caption: `${caption}\n\n🌐 ${this.app.config.publicBaseUrl}/commands/welcome` });
+      const baseUrl = this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl);
+      await sendCommandMessage({
+        app: this.app,
+        sock,
+        chatId: id,
+        commandUrl: baseUrl ? baseUrl + '/commands/welcome' : undefined,
+        text: caption,
+        options: { image }
+      });
     }
   }
   async groupsUpdate(updates) {

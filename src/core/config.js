@@ -17,6 +17,8 @@ const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
+  CLOUDFLARE_TUNNEL: z.enum(['auto', 'true', 'false']).default('auto'),
+  CLOUDFLARED_PATH: z.string().default(''),
   AI_PROVIDER: z.enum(['ollama', 'disabled']).default('ollama'),
   OLLAMA_BASE_URL: z.string().url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default('llama3.2:3b'),
@@ -38,14 +40,12 @@ const envSchema = z.object({
 
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
-  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map(x => `${x.path.join('.')}: ${x.message}`).join('; ')}`);
+  throw new Error('Invalid environment configuration: ' + parsed.error.issues.map(x => x.path.join('.') + ': ' + x.message).join('; '));
 }
 const raw = parsed.data;
 const isVercel =
-  ['1', 'true'].includes(
-    String(raw.VERCEL ?? process.env.VERCEL ?? '').toLowerCase()
-  ) ||
-  String(raw.DEPLOYMENT_TARGET ?? '').toLowerCase() === 'vercel';
+  ['1', 'true'].includes(String(raw.VERCEL ?? process.env.VERCEL ?? '').toLowerCase())
+  || String(raw.DEPLOYMENT_TARGET ?? '').toLowerCase() === 'vercel';
 const configuredPairingNumber = String(raw.PAIRING_NUMBER || '').replace(/\D/g, '');
 if (configuredPairingNumber && !/^\d{8,15}$/.test(configuredPairingNumber)) throw new Error('PAIRING_NUMBER must contain 8–15 digits in international format.');
 const bool = value => String(value).toLowerCase() === 'true';
@@ -65,6 +65,8 @@ export const config = Object.freeze({
   host: raw.HOST,
   port: raw.PORT,
   publicBaseUrl: raw.PUBLIC_BASE_URL.replace(/\/$/, ''),
+  cloudflareTunnelMode: raw.CLOUDFLARE_TUNNEL,
+  cloudflaredPath: raw.CLOUDFLARED_PATH.trim(),
   ai: { provider: raw.AI_PROVIDER, baseUrl: raw.OLLAMA_BASE_URL.replace(/\/$/, ''), model: raw.OLLAMA_MODEL, timeoutMs: raw.AI_TIMEOUT_MS, maxHistory: raw.AI_MAX_HISTORY },
   weather: { latitude: raw.WEATHER_LATITUDE, longitude: raw.WEATHER_LONGITUDE, location: raw.WEATHER_LOCATION },
   dataDir: resolve(raw.DATA_DIR),

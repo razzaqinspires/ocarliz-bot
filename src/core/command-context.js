@@ -1,35 +1,65 @@
 import { prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
 import { safeText } from '../utils/text.js';
 
-export function createCommandContext({ app, sock, message, serialized, plugin, user, group, isOwner, isAdmin }) {
-  const baseUrl = app.config.publicBaseUrl;
-  const commandUrl = `${baseUrl}/commands/${encodeURIComponent(plugin.name)}`;
-  const send = async (content, options = {}) => {
-    const text = typeof content === 'string' ? content : content.text;
-    const caption = safeText(text || '', 3800);
-    if (options.image && (options.urlButton?.url || options.urlButtons?.length)) {
-      const media = await prepareWAMessageMedia(
-        { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
-        { upload: sock.waUploadToServer }
-      );
-      const urlButtons = (options.urlButtons || [options.urlButton]).filter(button => button?.url).slice(0, 3);
-      const buttons = urlButtons.map(button => ({
-        name: 'cta_url',
-        buttonParamsJson: JSON.stringify({
-          display_text: String(button.text || 'Buka tautan').slice(0, 20),
-          url: button.url,
-          merchant_url: button.merchantUrl || button.url
-        })
-      }));
+const FLOW_NODE = [{
+  tag: 'biz',
+  attrs: {},
+  content: [{
+    tag: 'interactive',
+    attrs: { type: 'native_flow', v: '1' },
+    content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
+  }]
+}];
+
+function validHttpUrl(value) {
+  try { return ['http:', 'https:'].includes(new URL(value).protocol); }
+  catch { return false; }
+}
+
+export async function sendCommandMessage({ app, sock, chatId, message, commandUrl, text, options = {} }) {
+  const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
+  const customUrls = options.urlButtons || (options.urlButton ? [options.urlButton] : []);
+  const urlButtons = (customUrls.length ? customUrls : options.cta === false ? [] : [{
+    text: 'Buka perintah',
+    url: commandUrl
+  }]).filter(button => button?.url && validHttpUrl(button.url)).slice(0, 1);
+  const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text).slice(0, urlButtons.length ? 2 : 3);
+  const buttons = [
+    ...urlButtons.map(button => ({
+      name: 'cta_url',
+      buttonParamsJson: JSON.stringify({
+        display_text: String(button.text || 'Buka tautan').slice(0, 20),
+        url: button.url,
+        merchant_url: button.merchantUrl || button.url
+      })
+    })),
+    ...quickReplies.map(button => ({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: String(button.text).slice(0, 20),
+        id: String(button.id).slice(0, 512)
+      })
+    }))
+  ];
+
+  if (buttons.length) {
+    try {
+      const media = options.image
+        ? await prepareWAMessageMedia(
+            { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
+            { upload: sock.waUploadToServer }
+          )
+        : null;
+      const header = proto.Message.InteractiveMessage.Header.create({
+        title: app.config.botName || 'OCARLIZ BOT',
+        subtitle: 'by Arifi Razzaq',
+        ...(media ? { hasMediaAttachment: true, imageMessage: media.imageMessage } : {})
+      });
       const interactiveMessage = proto.Message.InteractiveMessage.create({
-        header: proto.Message.InteractiveMessage.Header.create({
-          title: app.config.botName || 'OCARLIZ BOT',
-          subtitle: 'by Arifi Razzaq',
-          hasMediaAttachment: true,
-          imageMessage: media.imageMessage
-        }),
+        header,
         body: proto.Message.InteractiveMessage.Body.create({ text: caption }),
-        footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || 'OCARLIZ BOT' }),
+        footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || app.config.botName || 'OCARLIZ BOT' }),
+        ...(options.mentions?.length ? { contextInfo: { mentionedJid: options.mentions } } : {}),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
           buttons,
           messageParamsJson: '{}',
@@ -37,48 +67,49 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
         })
       });
       return sock.relayMessage(
-        serialized.chatId,
+        chatId,
         {
           messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
           interactiveMessage
         },
-        {
-          additionalNodes: [{
-            tag: 'biz',
-            attrs: {},
-            content: [{
-              tag: 'interactive',
-              attrs: { type: 'native_flow', v: '1' },
-              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
-            }]
-          }],
-          ...options.messageOptions
-        }
+        { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
       );
+    } catch (error) {
+      app.logger.warn({ err: error, commandUrl }, 'Native-flow delivery failed; using a readable fallback');
     }
-    if (options.image) return sock.sendMessage(serialized.chatId, {
-      image: options.image, caption,
-      ...options.messageOptions
-    }, { quoted: message });
-    if (options.buttons?.length) {
-      const buttons = options.buttons.slice(0, 3).map((button, index) => ({ buttonId: button.id, buttonText: { displayText: button.text.slice(0, 20) }, type: 1 }));
-      return sock.sendMessage(serialized.chatId, { text: caption, footer: app.config.botName, buttons }, { quoted: message });
-    }
-    if (options.list?.sections) {
-      return sock.sendMessage(serialized.chatId, { text: caption, footer: app.config.botName, buttonText: options.list.buttonText || 'Pilih opsi', sections: options.list.sections }, { quoted: message });
-    }
-    return sock.sendMessage(serialized.chatId, {
-      text: caption,
-      ...(options.messageOptions || {})
-    }, { quoted: message });
-  };
+  }
+
+  const fallbackLines = [caption];
+  for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
+  for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
+  const fallbackText = fallbackLines.join('\n\n');
+  const content = options.image
+    ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
+    : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
+  return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
+}
+
+export function createCommandContext({ app, sock, message, serialized, plugin, user, group, isOwner, isAdmin }) {
+  const baseUrl = app.publicBaseUrl || (app.cloudflareTunnel?.enabled ? '' : app.config.publicBaseUrl);
+  const pageName = plugin.hidden || plugin.ownerOnly ? 'menu' : plugin.name;
+  const commandUrl = baseUrl ? baseUrl + '/commands/' + encodeURIComponent(pageName) : undefined;
+  const send = (content, options = {}) => sendCommandMessage({
+    app,
+    sock,
+    chatId: serialized.chatId,
+    message,
+    commandUrl,
+    text: content,
+    options
+  });
+
   return {
     app, sock, message, serialized, plugin, user, group, isOwner, isAdmin,
     chatId: serialized.chatId, senderId: serialized.senderId, senderName: serialized.pushName,
     args: serialized.args, query: serialized.query, prefix: serialized.prefixUsed || app.config.prefix, prefixes: app.config.prefixes,
     reply: (text, options) => send(text, options),
     react: async emoji => sock.sendMessage(serialized.chatId, { react: { text: emoji, key: message.key } }),
-    mention: jid => `@${String(jid).split('@')[0]}`,
+    mention: jid => '@' + String(jid).split('@')[0],
     commandUrl,
     publicUrl: baseUrl
   };

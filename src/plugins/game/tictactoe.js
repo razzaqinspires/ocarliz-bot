@@ -4,11 +4,10 @@ function boardText(board) { return board.map((mark, index) => `${index + 1}: ${m
 
 async function showBoard(ctx, game) {
   const image = await ctx.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'pending' ? 'GAME INVITATION' : 'TIC-TAC-TOE' });
-  await ctx.reply(`*TIC-TAC-TOE*\n${boardText(game.board)}\nMode: ${game.mode}\nTaruhan: ${game.bet || 0} coin\nStatus: ${game.status}`, { image });
-  if (game.status === 'active') {
-    const rows = game.board.map((value, index) => ({ title: `${index + 1} — ${value || 'Kosong'}`, rowId: `ttt:move:${index}`, description: value ? 'Sudah terisi' : 'Pilih kotak ini' })).filter(row => row.description === 'Pilih kotak ini');
-    await ctx.sock.sendMessage(ctx.chatId, { text: `Pilih posisi: ${ctx.publicUrl}/play`, footer: ctx.app.config.botName, buttonText: 'Pilih kotak', sections: [{ title: 'Papan', rows }] }, { quoted: ctx.message });
-  }
+  const quickReplies = game.status === 'active'
+    ? game.board.map((value, index) => ({ value, index })).filter(cell => !cell.value).slice(0, 2).map(cell => ({ text: 'Main ' + (cell.index + 1), id: '.ttt ' + (cell.index + 1) }))
+    : [];
+  await ctx.reply(`*TIC-TAC-TOE*\n${boardText(game.board)}\nMode: ${game.mode}\nTaruhan: ${game.bet || 0} coin\nStatus: ${game.status}`, { image, quickReplies });
 }
 
 export default {
@@ -65,8 +64,8 @@ export default {
     const game = await ctx.app.games.create({ chatId: ctx.chatId, creatorId: ctx.senderId, opponentId: mode === 'pvp' ? mentioned : 'ai', mode, bet });
     if (mode === 'pvp') {
       game.status = 'pending'; await ctx.app.databases.get('games').set(ctx.chatId, game);
-      await ctx.sock.sendMessage(ctx.chatId, { text: `@${mentioned.split('@')[0]}, Anda ditantang Tic-Tac-Toe oleh ${ctx.senderName}.\nTaruhan: ${bet} coin.\nTerima: .ttt accept\nTolak: .ttt decline`, mentions: [mentioned] });
-      return ctx.reply('Undangan duel dikirim. Permainan dimulai setelah lawan menerima.');
+      await ctx.reply(`@${mentioned.split('@')[0]}, Anda ditantang Tic-Tac-Toe oleh ${ctx.senderName}.\nTaruhan: ${bet} coin.`, { mentions: [mentioned], quickReplies: [{ text: 'Terima duel', id: '.ttt accept' }, { text: 'Tolak duel', id: '.ttt decline' }] });
+      return;
     }
     return showBoard(ctx, game);
   }

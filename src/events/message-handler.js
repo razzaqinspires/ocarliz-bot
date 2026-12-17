@@ -1,7 +1,7 @@
 import { serializeMessage } from '../utils/serializer.js';
 import { createRequire } from 'node:module';
 import { inspect } from 'node:util';
-import { createCommandContext } from '../core/command-context.js';
+import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
 
@@ -54,7 +54,7 @@ export class MessageHandler {
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
 
-    const notify = text => sock.sendMessage(serialized.chatId, { text: `${text}\n\n🌐 ${this.app.config.publicBaseUrl}` }, { quoted: message });
+    const notify = text => sock.sendMessage(serialized.chatId, { text: `${text}\n\n🌐 ${this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)}` }, { quoted: message });
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
     if (ban && !isStatusCommand) return;
@@ -171,14 +171,34 @@ export class MessageHandler {
     }).filter(item => item.distance <= Math.max(2, Math.floor(typedCommand.length * 0.45))).sort((a,b) => a.distance - b.distance).slice(0, 3);
     if (!choices.length) return;
     const displayPrefix = serialized.prefixUsed || this.app.config.prefixes?.[0] || this.app.config.prefix || '.';
-    const buttons = choices.map(item => ({ id: `cmd:${item.plugin.name}`, text: `${displayPrefix}${item.plugin.name} (${item.percent}%)` }));
-    const text = `Command ${displayPrefix}${typedCommand} tidak ditemukan.\nMungkin maksud Anda:\n${choices.map(item => `• ${displayPrefix}${item.plugin.name} — kemiripan ${item.percent}%`).join('\n')}\nPilih tombol untuk menjalankan perintah.`;
-    await sock.sendMessage(serialized.chatId, { text: `${text}\n\n🌐 ${this.app.config.publicBaseUrl}/commands/antistypo`, footer: this.app.config.botName, buttons: buttons.map(button => ({ buttonId: button.id, buttonText: { displayText: button.text }, type: 1 })) }, { quoted: message });
+    const quickReplies = choices.slice(0, 2).map(item => ({ id: 'cmd:' + item.plugin.name, text: displayPrefix + item.plugin.name }));
+    const text = [
+      'Command ' + displayPrefix + typedCommand + ' tidak ditemukan.',
+      'Mungkin maksud Anda:',
+      ...choices.map(item => '• ' + displayPrefix + item.plugin.name + ' — kemiripan ' + item.percent + '%'),
+      'Pilih quick reply untuk menjalankan perintah.'
+    ].join('\n');
+    const baseUrl = this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl);
+    await sendCommandMessage({
+      app: this.app,
+      sock,
+      chatId: serialized.chatId,
+      message,
+      commandUrl: baseUrl + '/commands/menu',
+      text,
+      options: {
+        urlButton: { text: 'Buka Menu', url: baseUrl + '/commands/menu' },
+        quickReplies
+      }
+    });
   }
 
   async #reply(sock, chatId, message, text, commandName = 'menu') {
-    const url = `${this.app.config.publicBaseUrl}/commands/${encodeURIComponent(commandName)}`;
-    return sock.sendMessage(chatId, { text: `${text}\n\n🌐 ${url}` }, { quoted: message });
+    const baseUrl = this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl);
+    const plugin = this.app.registry.get(commandName);
+    const pageName = !plugin || plugin.hidden || plugin.ownerOnly ? 'menu' : plugin.name;
+    const commandUrl = baseUrl ? baseUrl + '/commands/' + encodeURIComponent(pageName) : undefined;
+    return sendCommandMessage({ app: this.app, sock, chatId, message, commandUrl, text });
   }
 
   async #ownerOperator(sock, message, serialized, user, group) {
@@ -209,7 +229,7 @@ export class MessageHandler {
 
   async _runOwnerEval(sock, message, serialized, user, group, source) {
     if (source.length > 24000) {
-      return sock.sendMessage(serialized.chatId, { text: 'Eval ditolak: batas kode 24.000 karakter.' }, { quoted: message });
+      return sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: 'Eval ditolak: batas kode 24.000 karakter.' });
     }
 
     const rawContext = message.message?.extendedTextMessage?.contextInfo
@@ -234,7 +254,7 @@ export class MessageHandler {
         sender: rawContext.participant,
         fakeObj: quotedRaw
       } : null,
-      reply: text => sock.sendMessage(serialized.chatId, { text: String(text ?? '') }, { quoted: message })
+      reply: text => sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: String(text ?? '') })
     };
 
     const require = createRequire(import.meta.url);
@@ -267,16 +287,34 @@ export class MessageHandler {
       const elapsed = Date.now() - startedAt;
       const chunks = output.match(/[\s\S]{1,3500}/g) || ['Eval selesai.'];
       for (let index = 0; index < chunks.length; index++) {
-        await sock.sendMessage(serialized.chatId, {
-          text: `${index === 0 ? `< EVAL OK · ${elapsed}ms >\n` : ''}${chunks[index]}${index === chunks.length - 1 ? '\n\n< /EVAL >' : ''}`
-        }, { quoted: index === 0 ? message : undefined });
+        const evalText = (index === 0 ? '< EVAL OK · ' + elapsed + 'ms >\n' : '')
+          + chunks[index]
+          + (index === chunks.length - 1 ? '\n\n< /EVAL >' : '');
+        await sendCommandMessage({
+          app: this.app,
+          sock,
+          chatId: serialized.chatId,
+          message: index === 0 ? message : null,
+          commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
+          text: evalText,
+          options: { cta: index === 0 }
+        });
       }
       this.app.logger.warn({ sender: serialized.senderId, durationMs: elapsed, sourceLength: source.length }, 'Owner JavaScript eval executed');
     } catch (error) {
       const elapsed = Date.now() - startedAt;
       this.app.logger.error({ sender: serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
       const details = `${error?.name || 'Error'}: ${error?.message || String(error)}`;
-      await sock.sendMessage(serialized.chatId, { text: `< EVAL ERROR · ${elapsed}ms >\n${details}\n\n${String(error?.stack || '').split('\n').slice(0, 5).join('\n')}` }, { quoted: message });
+      const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\n' + details + '\n\n'
+        + String(error?.stack || '').split('\n').slice(0, 5).join('\n');
+      await sendCommandMessage({
+        app: this.app,
+        sock,
+        chatId: serialized.chatId,
+        message,
+        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
+        text: errorText
+      });
     }
   }
 }

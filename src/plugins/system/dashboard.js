@@ -28,8 +28,8 @@ export default {
       `Cuaca: ${weather}`,
       `Speed test: ${runSpeed ? (data.speedtest?.error || `${data.speedtest?.downloadMbps} Mbps down / ${data.speedtest?.uploadMbps} Mbps up / ${data.speedtest?.latencyMs} ms`) : 'Tidak dijalankan. Gunakan .dashboard speedtest.'}`,
       '',
-      `Dashboard web: ${ctx.publicUrl}`
+      `Dashboard web: ${ctx.publicUrl || (ctx.app.cloudflareTunnel?.enabled ? 'Cloudflare Tunnel ' + ctx.app.cloudflareTunnel.state : ctx.app.config.publicBaseUrl)}`
     ].join('\n');
-    await ctx.reply(text);
+    await ctx.reply(text, { quickReplies: ctx.isOwner ? [{ text: 'Jalankan speed test', id: '.dashboard speedtest' }, { text: 'Cek ping', id: '.ping' }] : [] });
   }
 };

@@ -58,7 +58,7 @@ Choose a smaller model if the host has limited RAM. If Ollama is not running, or
 - **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
 - **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
 - **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
-- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`.
+- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`. Command replies use a WhatsApp CTA URL to open their matching dashboard page; workflows that need a choice also include native-flow quick replies.
 
 Speed tests are not run automatically on every dashboard request.
 
@@ -177,7 +177,7 @@ Private anti-spam observes all text traffic. A burst is five messages in five se
 
 ## 10. Website
 
-Set `PUBLIC_BASE_URL` to the public HTTPS URL after deployment. Every command response points to its corresponding `/commands/<name>` page. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
+Set `PUBLIC_BASE_URL` to the public HTTPS URL after deployment. When it remains a localhost URL and `CLOUDFLARE_TUNNEL=auto`, OCARLIZ starts a Cloudflare Quick Tunnel in the background and switches command/dashboard links to the generated HTTPS address. On Termux, the service attempts `pkg install -y cloudflared` when the binary is missing; on supported desktop/Linux hosts it can fetch the matching binary from Cloudflare's official GitHub releases. Set `CLOUDFLARED_PATH` when the executable is installed in a custom location. Set `CLOUDFLARE_TUNNEL=false` to disable automatic tunnelling, or `true` to force it.\n\nThe generated dashboard link includes a random access path and sets an HttpOnly cookie before redirecting to the requested page. Treat the authorized link as private. Quick Tunnels have temporary hostnames and end when the tunnel process stops; they are intended for previews and development, not stable production hosting. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
 
 The web Tic-Tac-Toe runs locally in the browser against an AI opponent. Coin wagers and confirmed user-vs-user matches are handled in the WhatsApp game session. The public website does not pretend that an anonymous browser player is a verified WhatsApp account.
 
@@ -193,7 +193,7 @@ The included automated tests cover database checkpoint/WAL recovery and worker-t
 ## 12. Important deployment notes
 
 1. Run the bot on an always-on process host (VPS, container, or local device); keep Node alive.
-2. Put the web dashboard behind HTTPS reverse proxy and configure `PUBLIC_BASE_URL`.
+2. Use a stable HTTPS reverse proxy/domain for production. The automatic Cloudflare Quick Tunnel is temporary and may change its hostname after a restart.
 3. Keep `.env`, `sessions/`, `data/`, and backups private.
 4. Give the bot admin rights only in groups where welcome cards, message deletion, or participant removal are intended.
 5. Use a WhatsApp test account and a test group before enabling moderation globally.

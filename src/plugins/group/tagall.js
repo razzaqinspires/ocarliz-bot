@@ -5,7 +5,6 @@ export default {
     if (!participants.length) return ctx.reply('Daftar peserta belum tersedia.');
     const mentions = participants.slice(0, 100);
     const tags = mentions.map(jid => `@${jid.split('@')[0]}`).join(' ');
-    await ctx.sock.sendMessage(ctx.chatId, { text: `${ctx.query || 'Perhatian semua anggota:'}\n\n${tags}`, mentions });
-    await ctx.reply(`Tagall terkirim untuk ${mentions.length} peserta.`);
+    await ctx.reply(`${ctx.query || 'Perhatian semua anggota:'}\n\n${tags}`, { mentions });
   }
 };
