@@ -63,6 +63,27 @@ async function renderCommandPage(name){
   }
 }
 
+async function renderStatusPage(token){
+  document.body.classList.add('command-detail-mode');
+  const main=$('main');main.replaceChildren();
+  const page=document.createElement('section');page.className='command-page section';
+  const loading=document.createElement('p');loading.className='muted';loading.textContent='Mengambil status akun terbaru…';page.append(loading);main.append(page);
+  try{
+    const data=await getJson('/api/status/'+encodeURIComponent(token));const p=data.profile;
+    document.title='My Status — Ocarliz BOT';
+    const back=document.createElement('a');back.className='btn btn-ghost';back.href='/';back.textContent='← Dashboard';
+    const eyebrow=document.createElement('p');eyebrow.className='eyebrow';eyebrow.textContent='PERSONAL ACCOUNT / LIVE STATUS';
+    const title=document.createElement('h1');title.textContent=p.name;
+    const subtitle=document.createElement('p');subtitle.className='command-lead';subtitle.textContent=p.rank+' · LEVEL '+p.level+' · '+p.xp.toLocaleString('id-ID')+' XP';
+    const header=document.createElement('div');header.className='command-detail-header';header.append(back,eyebrow,title,subtitle);
+    const cards=document.createElement('div');cards.className='command-meta-grid';
+    const items=[['ENERGY',p.energy.toFixed(2)+'%'],['EXPERIENCE',p.xp.toLocaleString('id-ID')+' XP'],['LEVEL PROGRESS',p.progress+'%'],['COINS',p.coins.toLocaleString('id-ID')],['POINTS',p.points.toLocaleString('id-ID')],['WARNINGS',p.warnings+'/5'],['ACCOUNT BAN',p.banned?'ACTIVE':'CLEAR'],['COMMAND HITS',p.commandHits.toLocaleString('id-ID')],['AI RELATIONSHIP','Lv.'+p.aiRelationshipLevel+' · '+p.aiMood],['AI MESSAGES',p.totalMessages.toLocaleString('id-ID')]];
+    for(const [label,value] of items){const card=document.createElement('article');card.className='command-meta-card';const l=document.createElement('span');l.textContent=label;const v=document.createElement('b');v.textContent=value;card.append(l,v);cards.append(card);}
+    const progress=document.createElement('article');progress.className='command-spec-panel';const h=document.createElement('h2');h.textContent='Progress to next level';const track=document.createElement('div');track.className='status-progress-track';const fill=document.createElement('div');fill.className='status-progress-fill';fill.style.width=Math.max(0,Math.min(100,p.progress))+'%';track.append(fill);const note=document.createElement('p');note.className='muted';note.textContent=p.progress+'% complete · Updated '+fmtTime(p.updatedAt);progress.append(h,track,note);
+    const expiry=document.createElement('p');expiry.className='command-detail-note';expiry.textContent='Private status link expires '+fmtTime(data.expiresAt)+'. Run .status again in WhatsApp to create a new link.';
+    page.replaceChildren(header,cards,progress,expiry);
+  }catch(error){const h=document.createElement('h1');h.textContent='Status unavailable';const p=document.createElement('p');p.className='muted';p.textContent=error.message;const back=document.createElement('a');back.className='btn btn-primary';back.href='/';back.textContent='Open dashboard';page.replaceChildren(h,p,back);}
+}
 async function loadCommands(){try{const data=await getJson('/api/commands');commands=data.commands;renderCommands();}catch(error){$('#command-groups').textContent=`Cannot load commands: ${error.message}`;}}
 let suggestTimer;async function loadTypoSuggestions(value){clearTimeout(suggestTimer);const root=$('#typo-suggestions');root.replaceChildren();if(value.trim().length<2)return;suggestTimer=setTimeout(async()=>{try{const data=await getJson(`/api/suggest?q=${encodeURIComponent(value.trim().replace(/^\./,''))}`);const exact=commands.some(c=>c.name===value.trim().replace(/^\./,'').toLowerCase());if(exact)return;for(const item of data.suggestions){const button=document.createElement('button');button.className='suggestion';button.textContent=`Mungkin maksud Anda .${item.name} — kemiripan ${item.percent}%`;button.addEventListener('click',()=>showCommand(item.name));root.append(button);}}catch(error){console.debug(error);}},180);}
 async function loadLeaderboards(){try{const data=await getJson('/api/leaderboard');const list=(items,render)=>items.length?items.map(render).join(''):'<p class="muted">No records yet.</p>';$('#top-users').innerHTML=list(data.users,u=>`<div class="leader-row"><b>${u.rank}. ${escapeHtml(u.name||u.id)}</b><span>Lv.${u.level} · ${u.xp} XP · ${u.coins} coin</span></div>`);$('#top-commands').innerHTML=list(data.commands,(c,i)=>`<div class="leader-row"><b>.${escapeHtml(c.name)}</b><span>${c.hits} hits</span></div>`);}catch(error){console.error(error);}}
@@ -78,4 +99,4 @@ function endGame(result){finished=true;$('#game-status').textContent=result==='d
 function play(index){if(finished||board[index])return;board[index]='X';let result=winner();if(result)return endGame(result);turn='O';renderBoard();$('#game-status').textContent='AI is thinking…';const move=minimax([...board],true).index;if(move!==undefined)board[move]='O';result=winner();if(result)return endGame(result);turn='X';$('#game-status').textContent='Your turn.';renderBoard();}
 function reset(){board=Array(9).fill(null);turn='X';finished=false;$('#game-status').textContent='Your turn. Select an empty square.';renderBoard();}
 $('#refresh').addEventListener('click',loadDashboard);$('#command-search').addEventListener('input',event=>{renderCommands(event.target.value);loadTypoSuggestions(event.target.value);});$('#close-dialog').addEventListener('click',()=>$('#command-dialog').close());$('#restart-game').addEventListener('click',reset);$('#give-up').addEventListener('click',()=>{if(!finished)endGame('O');});$('#view-game-leaderboard').addEventListener('click',loadGameLeaderboard);$('#year').textContent=new Date().getFullYear();
-const match=location.pathname.match(/^\/commands\/([^/]+)/);if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
+const statusMatch=location.pathname.match(/^\/status\/([a-f0-9]{64})$/);const match=location.pathname.match(/^\/commands\/([^/]+)/);if(statusMatch){renderStatusPage(statusMatch[1]);}else if(match){renderCommandPage(decodeURIComponent(match[1]));}else{renderBoard();loadDashboard();loadCommands();loadLeaderboards();loadGameLeaderboard();setInterval(loadDashboard,30000);setInterval(loadLeaderboards,60000);}
