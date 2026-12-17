@@ -26,6 +26,8 @@ export class WebServer {
     next();
   }
   #protectQuickTunnel(req, res, next) {
+    const hostname = String(req.hostname || '').toLowerCase();
+    if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1') return next();
     const tunnel = this.app.cloudflareTunnel;
     if (!tunnel?.isReady) return next();
 

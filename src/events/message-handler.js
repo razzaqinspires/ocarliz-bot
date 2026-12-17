@@ -205,7 +205,6 @@ export class MessageHandler {
     const isOwner = this.app.isOwner(serialized.senderId, serialized.senderPn);
     if (!isOwner) return;
     const text = serialized.text.trim();
-    const url = this.app.config.publicBaseUrl;
 
     if (text.startsWith('=>')) {
       const source = text.slice(2).trim();
