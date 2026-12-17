@@ -1,13 +1,20 @@
 export default {
-  name: 'leaderboard', aliases: ['lb', 'top'], category: 'SYSTEM', usage: '[commands|users]', description: 'Menampilkan peringkat aktivitas pengguna atau statistik hit setiap perintah.', capabilities: ['database-heavy'], complexity: 2,
-  async execute(ctx) {
-    const mode = (ctx.args[0] || 'users').toLowerCase();
-    if (mode === 'commands') {
-      const rows = ctx.app.leaderboard.topCommands(20);
-      await ctx.reply(`*COMMAND HIT LEADERBOARD*\n${rows.map((row, i) => `${i + 1}. .${row.name} — ${row.hits} hit / ${row.users} user`).join('\n') || 'Belum ada statistik.'}`, { quickReplies: [{ text: 'Top pengguna', id: '.leaderboard users' }, { text: 'Top command', id: '.leaderboard commands' }] });
-    } else {
-      const rows = ctx.app.leaderboard.topUsers(10);
-      await ctx.reply(`*USER XP LEADERBOARD*\n${rows.map(row => `${row.rank}. ${row.name || row.id} — Lv.${row.level} / ${row.xp} XP / ${row.coins} coin`).join('\n') || 'Belum ada statistik.'}`, { quickReplies: [{ text: 'Top pengguna', id: '.leaderboard users' }, { text: 'Top command', id: '.leaderboard commands' }] });
-    }
+  name:'leaderboard',aliases:['lb','top'],category:'SYSTEM',usage:'[commands|users]',
+  description:'Leaderboard visual untuk XP pengguna atau statistik penggunaan command.',
+  capabilities:['database-heavy','render'],complexity:2,
+  async execute(ctx){
+    const mode=(ctx.args[0]||'users').toLowerCase()==='commands'?'commands':'users';
+    const rows=mode==='commands'?ctx.app.leaderboard.topCommands(15):ctx.app.leaderboard.topUsers(15);
+    const image=await ctx.app.canvas.leaderboard({
+      title:mode==='commands'?'Command Performance':'User XP Leaderboard',
+      rows,mode
+    });
+    const body=mode==='commands'
+      ?'*COMMAND PERFORMANCE LEADERBOARD*\\n'+(rows.map((row,i)=>(i+1)+'. '+row.name+' — '+row.hits+' hits / '+row.users+' users').join('\\n')||'No command statistics yet.')
+      :'*USER XP LEADERBOARD*\\n'+(rows.map(row=>row.rank+'. '+(row.name||row.id)+' — Lv.'+row.level+' / '+row.xp+' XP / '+row.coins+' coins').join('\\n')||'No user statistics yet.');
+    await ctx.reply(body,{
+      image,footer:'OCARLIZ BOT  •  COMMUNITY RANKINGS',
+      quickReplies:[{text:'Top users',id:'.leaderboard users'},{text:'Top commands',id:'.leaderboard commands'}]
+    });
   }
 };
