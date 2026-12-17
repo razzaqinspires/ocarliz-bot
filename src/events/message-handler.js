@@ -168,7 +168,7 @@ export class MessageHandler {
       await sock.sendMessage(serialized.chatId, { text: `${answer}\n\n— Ocarliz AI  |  Lv.${levelFromXp(updated.xp || 0).level} | Energy ${committed.energy}%` }, { quoted: message });
     } catch (error) {
       this.app.logger.warn({ err: error }, 'AI provider unavailable');
-      await sock.sendMessage(serialized.chatId, { text: 'AI lokal belum siap. Jalankan Ollama, lalu unduh model dengan `ollama pull llama3.2:3b`. Status: .dashboard' }, { quoted: message });
+      await sock.sendMessage(serialized.chatId, { text: 'Layanan AI utama dan fallback sedang tidak tersedia. Periksa koneksi Ollama atau status provider cadangan, lalu coba lagi.' }, { quoted: message });
     }
   }
 
