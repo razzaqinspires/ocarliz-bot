@@ -99,7 +99,7 @@ export class WebServer {
       const plugin = this.app.registry.get(req.params.name);
       if (!plugin || plugin.ownerOnly || plugin.hidden) return res.status(404).json({ error: 'Command not found' });
       const policy = this.app.databases.get('cooldown-policies').get(plugin.name, null);
-      res.json({ name: plugin.name, category: plugin.category, usage: plugin.usage, description: plugin.description, cooldown: policy?.seconds ?? null, aliases: plugin.aliases, groupOnly: plugin.groupOnly, adminOnly: plugin.adminOnly, ownerOnly: plugin.ownerOnly, capabilities: plugin.capabilities, complexity: plugin.complexity ?? 1, freeEnergy: plugin.freeEnergy ?? false, url: (this.app.publicBaseUrl || this.app.config.publicBaseUrl) + '/commands/' + plugin.name });
+      res.json({ name: plugin.name, category: plugin.category, usage: plugin.usage, description: plugin.description, cooldown: policy?.seconds ?? null, aliases: plugin.aliases, groupOnly: plugin.groupOnly, adminOnly: plugin.adminOnly, ownerOnly: plugin.ownerOnly, capabilities: plugin.capabilities, complexity: plugin.complexity ?? 1, freeEnergy: plugin.freeEnergy ?? false, url: '/commands/' + plugin.name });
     });
     server.get('/api/suggest', (req, res) => {
       const query = String(req.query.q || '').toLowerCase().slice(0, 40);
