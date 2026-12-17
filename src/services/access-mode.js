@@ -21,6 +21,20 @@ export function isEbotSelfMessage(message, sock) {
   return remoteJids.some(remoteJid => botJids.includes(remoteJid));
 }
 
+export function isEbotGroupMessage(message) {
+  return Boolean(message?.key?.fromMe && isGroupJid(asJid(message.key?.remoteJid)));
+}
+
+export function isEbotGroupMuteControl(message, serialized) {
+  return isEbotGroupMessage(message)
+    && serialized?.isGroup === true
+    && serialized?.isCommand === true
+    && ['mute', 'botmute'].includes(String(serialized.command || '').toLowerCase())
+    && Array.isArray(serialized.args)
+    && serialized.args.length === 1
+    && ['on', 'off'].includes(String(serialized.args[0]).toLowerCase());
+}
+
 export function canAccessInMode({ mode = 'self', ebotEnabled = true, isOwner = false, isEbot = false } = {}) {
   if (isOwner) return true;
   if (mode === 'public') return !isEbot;

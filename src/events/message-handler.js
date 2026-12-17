@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
-import { canAccessInMode, isEbotSelfMessage } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl } from '../services/access-mode.js';
 
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -44,12 +44,15 @@ export class MessageHandler {
   async handleMessage(sock, message) {
     if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
     const isEbot = isEbotSelfMessage(message, sock);
-    if (message.key?.fromMe && !isEbot) return;
     if (this.#isDuplicate(message.key?.id)) return;
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
-    if (isEbot) {
+    const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
+    // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
+    if (message.key?.fromMe && !isEbot && !isEbotGroupControl) return;
+    if (isEbot || isEbotGroupControl) {
       serialized.isEbot = true;
-      serialized.senderId = sock.user?.lid || sock.user?.id || serialized.senderId;
+      if (isEbotGroupControl) serialized.isEbotGroupControl = true;
+      serialized.senderId = sock.user?.lid || sock.user?.id || sock.user?.phoneNumber || serialized.senderId;
       serialized.senderPn = sock.user?.phoneNumber || sock.user?.id || serialized.senderPn;
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
@@ -73,7 +76,12 @@ export class MessageHandler {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
       if (spam.blocked) return;
     }
-    if (serialized.isGroup && group) {
+    const muteControlCommand = serialized.isCommand
+      && ['mute', 'botmute'].includes(serialized.command)
+      && serialized.args.length === 1
+      && ['on', 'off'].includes(String(serialized.args[0]).toLowerCase());
+    const authorizedMuteControl = muteControlCommand && (isOwner || isEbotGroupControl);
+    if (serialized.isGroup && group && !authorizedMuteControl) {
       const moderated = await this.app.moderation.moderateGroupMessage({ sock, message, serialized, group, notify });
       if (moderated) return;
     }
@@ -115,11 +123,20 @@ export class MessageHandler {
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
     const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
-    const isAdmin = Boolean(group && (isOwner || this.app.groups.isAdmin(group, serialized.senderId)));
-    if (plugin.ownerOnly && !isOwner) return;
+    const isEbotMuteControl = Boolean(serialized.isEbotGroupControl
+      && plugin.name === 'mute'
+      && args.length === 1
+      && ['on', 'off'].includes(String(args[0]).toLowerCase()));
+    const isMuteControlCommand = plugin.name === 'mute'
+      && args.length === 1
+      && ['on', 'off'].includes(String(args[0]).toLowerCase());
+    const canControlMute = isOwner || isEbotMuteControl;
+    const isAdmin = Boolean(group && (isOwner || isEbotMuteControl || this.app.groups.isAdmin(group, serialized.senderId)));
+    if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) return;
     if (plugin.groupOnly && !serialized.isGroup) return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
     if (plugin.adminOnly && !isAdmin) return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
-    if (serialized.isGroup && group?.botMuted && !isOwner && plugin.name !== 'status') return;
+    // While muted, only an exact .mute on/off from the owner or validated Ebot may pass.
+    if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) return;
     if (serialized.isGroup && group?.antiSpam && !isOwner) {
       const spam = await this.app.moderation.checkGroupCommandSpam(serialized.chatId, serialized.senderId, text => this.#reply(sock, serialized.chatId, message, text, plugin.name), serialized.prefixUsed || this.app.config.prefix);
       if (spam.blocked) return;
