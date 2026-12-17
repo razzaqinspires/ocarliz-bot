@@ -104,7 +104,7 @@ export class CanvasService {
       cards: menuGroups.map(group=>({
         kicker:group.icon+'  '+group.label,
         title:(group.commands||[]).length+' available commands',
-        lines:(group.commands||[]).slice(0,6).map(command=>'›  '+command),
+        lines:[...(group.commands||[]).slice(0,5).map(command=>'›  '+command),...((group.commands||[]).length>5?['+ '+((group.commands||[]).length-5)+' more commands']:[])],
         accent:'#59d4ff'
       })),
       footer:'STATUS '+status+'  •  '+Number(points).toLocaleString('id-ID')+' POINTS  •  WARNING '+warnings+'/5  •  UPTIME '+uptime+'  •  WEATHER '+weather
