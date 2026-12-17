@@ -120,10 +120,9 @@ export default {
       const inviteUrl = ctx.publicUrl ? ctx.publicUrl + '/play/' + game.id + '/' + opponentToken : null;
       await ctx.reply(`@${mentioned.split('@')[0]}, undangan Tic-Tac-Toe dari ${ctx.senderName}.\\nTaruhan: ${bet} coin.\\nKetik .ttt accept untuk menerima atau .ttt decline untuk menolak.`, {
         mentions: [mentioned],
-        ...(inviteUrl ? { urlButton: { text: 'Lihat undangan', url: inviteUrl } } : {}),
         quickReplies: [{ text: 'Terima duel', id: '.ttt accept' }, { text: 'Tolak duel', id: '.ttt decline' }]
       });
-      if (ctx.publicUrl) await ctx.sock.sendMessage(ctx.senderId, { text: 'Undangan dibuat. Web Arena pemain X: ' + ctx.publicUrl + '/play/' + game.id + '/' + creatorToken }).catch(() => {});
+      if (inviteUrl) await ctx.sock.sendMessage(mentioned, { text: 'Undangan Tic-Tac-Toe diterima di chat grup. Lihat undangan privat: ' + inviteUrl }).catch(() => {});\n      if (ctx.publicUrl) await ctx.sock.sendMessage(ctx.senderId, { text: 'Undangan dibuat. Web Arena pemain X: ' + ctx.publicUrl + '/play/' + game.id + '/' + creatorToken }).catch(() => {});
       return;
     }
     return showBoard(ctx, game);
