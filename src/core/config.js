@@ -1,83 +1,127 @@
 import 'dotenv/config';
-import { z } from 'zod';
-import os from 'node:os';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { z } from 'zod';
 import appSettings from '../../config.js';
 
-const envSchema = z.object({
-  BOT_NAME: z.string().default('Ocarliz BOT'),
-  OWNER_NAME: z.string().default('Arifi Razzaq'),
-  OWNER_NUMBERS: z.string().default('6283193905842'),
-  TIMEZONE: z.string().default('Asia/Jakarta'),
-  PAIRING_NUMBER: z.string().default(''),
-  VERCEL: z.string().default('false'),
-  DEPLOYMENT_TARGET: z.string().default(''),
-  SESSION_IDS: z.string().default('primary'),
-  AUTH_DIR: z.string().default('./sessions'),
-  HOST: z.string().default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
-  CLOUDFLARE_TUNNEL: z.enum(['auto', 'true', 'false']).default('auto'),
-  CLOUDFLARED_PATH: z.string().default(''),
-  AI_PROVIDER: z.enum(['ollama', 'disabled']).default('ollama'),
-  OLLAMA_BASE_URL: z.string().url().default('http://127.0.0.1:11434'),
-  OLLAMA_MODEL: z.string().default('llama3.2:3b'),
-  GEMINI_API_KEY: z.string().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
-  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(180000).default(45000),
-  AI_MAX_HISTORY: z.coerce.number().int().min(2).max(40).default(12),
-  WEATHER_LATITUDE: z.coerce.number().min(-90).max(90).default(3.5952),
-  WEATHER_LONGITUDE: z.coerce.number().min(-180).max(180).default(98.6722),
-  WEATHER_LOCATION: z.string().default('Medan'),
-  DATA_DIR: z.string().default('./data'),
-  ARCHIVE_THRESHOLD_BYTES: z.coerce.number().int().min(1024 * 1024).default(1024 ** 3),
-  WORKER_COUNT: z.coerce.number().int().min(1).max(16).default(Math.max(1, Math.min(4, os.availableParallelism?.() ?? os.cpus().length))),
-  CHECKPOINT_EVERY: z.coerce.number().int().min(10).max(10000).default(100),
-  ENABLE_SPEEDTEST: z.string().default('true'),
-  ENABLE_SYSTEMINFORMATION: z.string().default('true'),
-  AUTO_REACTION: z.string().default('false'),
-  DEFAULT_GROUP_MUTED: z.string().default('true'),
-  WELCOME_DEFAULT: z.string().default('true')
-}).passthrough();
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const localConfigUrl = new URL('../../config.local.js', import.meta.url);
 
-const parsed = envSchema.safeParse(process.env);
-if (!parsed.success) {
-  throw new Error('Invalid environment configuration: ' + parsed.error.issues.map(x => x.path.join('.') + ': ' + x.message).join('; '));
+let privateSettings = {};
+if (existsSync(fileURLToPath(localConfigUrl))) {
+  const localModule = await import(localConfigUrl.href);
+  privateSettings = localModule.default ?? {};
 }
-const raw = parsed.data;
-const isVercel =
-  ['1', 'true'].includes(String(raw.VERCEL ?? process.env.VERCEL ?? '').toLowerCase())
-  || String(raw.DEPLOYMENT_TARGET ?? '').toLowerCase() === 'vercel';
-const configuredPairingNumber = String(raw.PAIRING_NUMBER || '').replace(/\D/g, '');
-if (configuredPairingNumber && !/^\d{8,15}$/.test(configuredPairingNumber)) throw new Error('PAIRING_NUMBER must contain 8–15 digits in international format.');
-const bool = value => String(value).toLowerCase() === 'true';
-const resolve = value => path.resolve(value);
 
-export const config = Object.freeze({
-  botName: raw.BOT_NAME,
-  ownerName: raw.OWNER_NAME,
-  ownerNumbers: raw.OWNER_NUMBERS.split(',').map(x => x.replace(/\D/g, '')).filter(Boolean),
-  prefix: appSettings.prefixes[0],
-  prefixes: appSettings.prefixes,
-  timezone: raw.TIMEZONE,
-  deployment: { isVercel },
-  pairingNumber: configuredPairingNumber,
-  sessionIds: [...new Set(raw.SESSION_IDS.split(',').map(x => x.trim()).filter(Boolean))],
-  authDir: resolve(raw.AUTH_DIR),
-  host: raw.HOST,
-  port: raw.PORT,
-  publicBaseUrl: raw.PUBLIC_BASE_URL.replace(/\/$/, ''),
-  cloudflareTunnelMode: raw.CLOUDFLARE_TUNNEL,
-  cloudflaredPath: raw.CLOUDFLARED_PATH.trim(),
-  ai: { provider: raw.AI_PROVIDER, baseUrl: raw.OLLAMA_BASE_URL.replace(/\/$/, ''), model: raw.OLLAMA_MODEL, geminiApiKey: raw.GEMINI_API_KEY.trim(), geminiModel: raw.GEMINI_MODEL.trim(), timeoutMs: raw.AI_TIMEOUT_MS, maxHistory: raw.AI_MAX_HISTORY },
-  weather: { latitude: raw.WEATHER_LATITUDE, longitude: raw.WEATHER_LONGITUDE, location: raw.WEATHER_LOCATION },
-  dataDir: resolve(raw.DATA_DIR),
-  archiveThresholdBytes: raw.ARCHIVE_THRESHOLD_BYTES,
-  workerCount: raw.WORKER_COUNT,
-  checkpointEvery: raw.CHECKPOINT_EVERY,
-  speedtestEnabled: bool(raw.ENABLE_SPEEDTEST),
-  systemInformationEnabled: bool(raw.ENABLE_SYSTEMINFORMATION),
-  autoReactionDefault: bool(raw.AUTO_REACTION),
-  defaultGroupMuted: bool(raw.DEFAULT_GROUP_MUTED),
-  welcomeDefault: bool(raw.WELCOME_DEFAULT)
+const settings = {
+  ...appSettings,
+  ...privateSettings,
+  ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
+  weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
+  logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
+};
+
+const settingsSchema = z.object({
+  botName: z.string().min(1),
+  ownerName: z.string().min(1),
+  ownerNumbers: z.array(z.string().regex(/^\d{8,15}$/)).default([]),
+  pairingNumber: z.string().default(''),
+  prefixes: z.array(z.string().min(1)).min(1),
+  timezone: z.string().min(1),
+  sessionIds: z.array(z.string().min(1)).min(1),
+  authDir: z.string().min(1),
+  host: z.string().min(1),
+  port: z.number().int().min(1).max(65535),
+  publicBaseUrl: z.string().url(),
+  cloudflareTunnelMode: z.enum(['auto', 'true', 'false']),
+  cloudflaredPath: z.string(),
+  ai: z.object({
+    provider: z.enum(['ollama', 'disabled']),
+    baseUrl: z.string().url(),
+    model: z.string().min(1),
+    geminiModel: z.string().min(1),
+    timeoutMs: z.number().int().min(1000).max(180000),
+    maxHistory: z.number().int().min(2).max(40)
+  }),
+  weather: z.object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    location: z.string().min(1)
+  }),
+  dataDir: z.string().min(1),
+  archiveThresholdBytes: z.number().int().min(1024 * 1024),
+  workerCount: z.number().int().min(1).max(16),
+  checkpointEvery: z.number().int().min(10).max(10000),
+  speedtestEnabled: z.boolean(),
+  systemInformationEnabled: z.boolean(),
+  autoReactionDefault: z.boolean(),
+  defaultGroupMuted: z.boolean(),
+  welcomeDefault: z.boolean(),
+  logging: z.object({
+    level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
+    pretty: z.boolean(),
+    baileysLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+  })
 });
+
+const parsed = settingsSchema.safeParse(settings);
+if (!parsed.success) {
+  throw new Error('Invalid config.js/config.local.js: ' + parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+}
+
+const raw = parsed.data;
+const pairingNumber = String(raw.pairingNumber || '').replace(/\D/g, '');
+if (pairingNumber && !/^\d{8,15}$/.test(pairingNumber)) {
+  throw new Error('pairingNumber in config.local.js must contain 8–15 international digits.');
+}
+
+const isVercel =
+  ['1', 'true'].includes(String(process.env.VERCEL ?? '').toLowerCase())
+  || String(process.env.DEPLOYMENT_TARGET ?? '').toLowerCase() === 'vercel';
+const resolve = value => path.resolve(ROOT, value);
+const freeze = value => Object.freeze(value);
+
+export const config = freeze({
+  botName: raw.botName,
+  ownerName: raw.ownerName,
+  ownerNumbers: freeze(raw.ownerNumbers.map(value => value.replace(/\D/g, ''))),
+  prefix: raw.prefixes[0],
+  prefixes: freeze([...new Set(raw.prefixes)]),
+  timezone: raw.timezone,
+  deployment: freeze({ isVercel }),
+  pairingNumber,
+  sessionIds: freeze([...new Set(raw.sessionIds.map(value => value.trim()).filter(Boolean))]),
+  authDir: resolve(raw.authDir),
+  host: raw.host,
+  port: raw.port,
+  publicBaseUrl: raw.publicBaseUrl.replace(/\/$/, ''),
+  cloudflareTunnelMode: raw.cloudflareTunnelMode,
+  cloudflaredPath: raw.cloudflaredPath.trim(),
+  ai: freeze({
+    provider: raw.ai.provider,
+    baseUrl: raw.ai.baseUrl.replace(/\/$/, ''),
+    model: raw.ai.model,
+    // API keys are credentials; they are intentionally read only from .env/host secrets.
+    geminiApiKey: String(process.env.GEMINI_API_KEY ?? '').trim(),
+    geminiModel: raw.ai.geminiModel,
+    timeoutMs: raw.ai.timeoutMs,
+    maxHistory: raw.ai.maxHistory
+  }),
+  weather: freeze({ ...raw.weather }),
+  dataDir: resolve(raw.dataDir),
+  archiveThresholdBytes: raw.archiveThresholdBytes,
+  workerCount: raw.workerCount,
+  checkpointEvery: raw.checkpointEvery,
+  speedtestEnabled: raw.speedtestEnabled,
+  systemInformationEnabled: raw.systemInformationEnabled,
+  autoReactionDefault: raw.autoReactionDefault,
+  defaultGroupMuted: raw.defaultGroupMuted,
+  welcomeDefault: raw.welcomeDefault,
+  logging: freeze({ ...raw.logging })
+});
+
+if (!config.ownerNumbers.length) {
+  // A missing local owner number should not prevent the dashboard from starting.
+  console.warn('[CONFIG] ownerNumbers is empty. Set it in config.local.js before using owner-only commands.');
+}
