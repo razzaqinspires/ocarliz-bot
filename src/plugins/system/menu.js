@@ -1,9 +1,9 @@
 import { levelFromXp } from '../../services/user-service.js';
 import { getLocalClock } from '../../utils/text.js';
 
-const CATEGORY_ORDER = ['GAME', 'USER', 'SOCIAL', 'GROUP', 'SYSTEM', 'OWNER'];
-const CATEGORY_LABELS = { GAME: 'PERMAINAN', USER: 'AKUN & PROFIL', SOCIAL: 'SOSIAL & TEMAN', GROUP: 'MANAJEMEN GRUP', SYSTEM: 'SISTEM & INFORMASI', OWNER: 'KONTROL OWNER' };
-const CATEGORY_ICONS = { GAME: '🎮', USER: '👤', SOCIAL: '👥', GROUP: '⚙️', SYSTEM: '📡', OWNER: '🔐' };
+const CATEGORY_ORDER = ['GAME', 'USER', 'ACCESSIBILITY', 'SOCIAL', 'GROUP', 'SYSTEM', 'OWNER'];
+const CATEGORY_LABELS = { GAME: 'PERMAINAN', USER: 'AKUN & PROFIL', ACCESSIBILITY: 'AKSESIBILITAS', SOCIAL: 'SOSIAL & TEMAN', GROUP: 'MANAJEMEN GRUP', SYSTEM: 'SISTEM & INFORMASI', OWNER: 'KONTROL OWNER' };
+const CATEGORY_ICONS = { GAME: '🎮', USER: '👤', ACCESSIBILITY: '♿', SOCIAL: '👥', GROUP: '⚙️', SYSTEM: '📡', OWNER: '🔐' };
 
 export default {
   name: 'menu', aliases: ['help-menu'], category: 'SYSTEM', usage: '',
