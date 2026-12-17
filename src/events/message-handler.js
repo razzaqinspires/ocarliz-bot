@@ -348,7 +348,6 @@ export class MessageHandler {
     }
   }
 }
-)) return this.#ownerOperator(sock, message, serialized, user, group);
 
     if (serialized.isCommand || serialized.text.startsWith('cmd:') || serialized.text.startsWith('ttt:')) {
       return this.#dispatchCommand(sock, message, serialized, user, group);
