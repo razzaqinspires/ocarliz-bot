@@ -52,7 +52,6 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
               content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
             }]
           }],
-          messageId: undefined,
           ...options.messageOptions
         }
       );
