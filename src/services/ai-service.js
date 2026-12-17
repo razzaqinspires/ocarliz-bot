@@ -11,30 +11,13 @@ function cleanHistory(items) {
     .map(item => ({ role: item.role, content: safeText(item.content, 5000) }));
 }
 
-function extractText(module) {
-  if (typeof module?.chat === 'function') return module.chat.bind(module);
-  if (typeof module?.default?.chat === 'function') return module.default.chat.bind(module.default);
-  throw new Error('algochat-ai does not expose a compatible chat() function.');
-}
-
 export class AIService {
   constructor(config, databases, logger) {
     this.config = config;
     this.databases = databases;
     this.logger = logger;
-    this.algoChatPromise = null;
     this.providerState = { active: 'unknown', lastError: null, lastCheckedAt: 0 };
     this.userQueues = new Map();
-  }
-
-  async #algoChat() {
-    if (!this.algoChatPromise) {
-      this.algoChatPromise = import('algochat-ai').then(extractText).catch(error => {
-        this.algoChatPromise = null;
-        throw error;
-      });
-    }
-    return this.algoChatPromise;
   }
 
   async #withUserLock(userId, task) {
@@ -82,10 +65,34 @@ export class AIService {
   }
 
   async #callFallback(messages) {
-    const chat = await this.#algoChat();
-    const timeout = Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000));
-    const answer = await chat(messages, { timeout, debug: false });
-    if (typeof answer !== 'string' || !answer.trim()) throw new Error('AlgoChat returned an empty response.');
+    const apiKey = this.config.ai.geminiApiKey;
+    if (!apiKey) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEY.');
+    const model = this.config.ai.geminiModel || 'gemini-2.5-flash';
+    const system = messages.find(item => item.role === 'system')?.content || '';
+    const contents = messages
+      .filter(item => item.role === 'user' || item.role === 'assistant')
+      .map(item => ({
+        role: item.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: item.content }]
+      }));
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+      }),
+      signal: AbortSignal.timeout(Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)))
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      const reason = detail.error?.status || detail.error?.message || ('HTTP ' + response.status);
+      throw new Error('Gemini fallback failed: ' + safeText(reason, 180));
+    }
+    const result = await response.json();
+    const answer = result.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
+    if (!answer) throw new Error('Gemini fallback returned an empty response.');
     return answer;
   }
 
@@ -100,13 +107,13 @@ export class AIService {
       } catch (error) {
         primaryError = error;
         this.providerState = { active: 'fallback', lastError: safeText(error.message, 240), lastCheckedAt: Date.now() };
-        this.logger.warn({ err: error }, 'Ollama unavailable; switching to AlgoChat fallback');
+        this.logger.warn({ err: error }, 'Ollama unavailable; switching to Gemini fallback');
       }
     }
     try {
       const answer = await this.#callFallback(messages);
-      this.providerState = { active: 'algochat-ai', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
-      return { answer, provider: 'algochat-ai' };
+      this.providerState = { active: 'Gemini', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
+      return { answer, provider: 'gemini' };
     } catch (fallbackError) {
       this.providerState = { active: 'offline', lastError: safeText(fallbackError.message, 240), lastCheckedAt: Date.now() };
       if (primaryError) throw new AggregateError([primaryError, fallbackError], 'Ollama and AlgoChat fallback are unavailable.');
@@ -194,7 +201,7 @@ export class AIService {
     }
     try {
       await this.#algoChat();
-      return { available: true, provider: 'algochat-ai', active: this.providerState.active, model: 'gemini-3-flash-preview', fallback: 'ready' };
+      return { available: true, provider: 'algochat-ai', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'ready' };
     } catch (error) {
       return { ...fallback, active: 'offline', error: safeText(error.message, 180) };
     }
