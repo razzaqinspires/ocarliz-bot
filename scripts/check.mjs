@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
 const root = path.resolve('src');
-const files = [];
+const files = [path.resolve('config.js'), path.resolve('config.local.example.js')];
 async function walk(dir) {
   for (const item of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, item.name);
