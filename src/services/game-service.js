@@ -31,7 +31,7 @@ export function chooseAiMove(board) {
 }
 
 export class GameService {
-  constructor(databases, logger) { this.databases = databases; this.logger = logger; }
+  constructor(databases, logger) { this.databases = databases; this.logger = logger; this.locks = new Map(); }
   async create({ chatId, creatorId, opponentId = 'ai', bet = 0, mode = 'ai' }) {
     const db = this.databases.get('games');
     const current = db.get(chatId);
@@ -60,17 +60,27 @@ export class GameService {
     if (!game || !token || !game.webTokens) return null;
     return Object.entries(game.webTokens).find(([, value]) => value === token)?.[0] || null;
   }
-  async moveFromWeb(gameId, token, index) {
+  async moveFromWeb(gameId, token, index, expectedRevision = null) {
     const game = this.findById(gameId);
     if (!game) throw new Error('Sesi permainan tidak ditemukan.');
     const userId = this.authorizeWeb(game, token);
     if (!userId) throw new Error('Token pemain tidak valid.');
-    return this.move(game.chatId, userId, index);
+    return this.move(game.chatId, userId, index, expectedRevision);
   }
-  async move(chatId, userId, index) {
+  async move(chatId, userId, index, expectedRevision = null) {
+    const previous = this.locks.get(chatId) || Promise.resolve();
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    this.locks.set(chatId, gate);
+    await previous;
+    try { return await this.#moveUnlocked(chatId, userId, index, expectedRevision); }
+    finally { release(); if (this.locks.get(chatId) === gate) this.locks.delete(chatId); }
+  }
+  async #moveUnlocked(chatId, userId, index, expectedRevision = null) {
     const db = this.databases.get('games');
     const game = db.get(chatId);
     if (!game || game.status !== 'active') throw new Error('Tidak ada pertandingan aktif.');
+    if (expectedRevision !== null && Number(expectedRevision) !== Number(game.revision || 0)) throw new Error('Papan sudah berubah. Sinkronkan ulang sebelum memilih langkah.');
     if (!Number.isInteger(index) || index < 0 || index > 8) throw new Error('Posisi harus 1 sampai 9.');
     if (game.mode === 'pvp' && userId !== game.creatorId && userId !== game.opponentId) throw new Error('Anda bukan peserta pertandingan ini.');
     const expected = game.turn === 'X' ? game.creatorId : game.opponentId;
@@ -78,7 +88,8 @@ export class GameService {
     if (game.mode === 'ai' && userId !== game.creatorId) throw new Error('Hanya pemain yang boleh mengirim langkah.');
     if (game.board[index]) throw new Error('Kotak tersebut sudah terisi.');
     game.board[index] = game.turn;
-    game.lastMoveAt = Date.now();\n    game.revision = (game.revision || 0) + 1;
+    game.lastMoveAt = Date.now();
+    game.revision = (game.revision || 0) + 1;
     let result = getWinner(game.board);
     if (!result && game.mode === 'ai') {
       const aiIndex = chooseAiMove(game.board);
