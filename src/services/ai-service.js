@@ -226,7 +226,8 @@ export class AIService {
         }
       } catch {}
     }
-    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'tgpt → configured gemini' };\n    try { await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192 }); return { available: true, provider: 'tgpt', active: this.providerState.active, fallback: 'CLI ready' }; } catch {}
+    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'tgpt → configured gemini' };
+    try { await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192 }); return { available: true, provider: 'tgpt', active: this.providerState.active, fallback: 'CLI ready' }; } catch {}
     return { ...fallback, active: 'offline', error: 'GEMINI_API_KEY is not configured.' };
   }
 }
