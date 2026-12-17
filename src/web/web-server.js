@@ -154,6 +154,47 @@ export class WebServer {
       });
     });
     server.get('/api/leaderboard', (req, res) => res.json({ users: this.app.leaderboard.topUsers(20), commands: this.app.leaderboard.topCommands(20) }));
+    server.get('/api/game/:id/:token', (req, res) => {
+      const game = this.app.games.findById(req.params.id);
+      const playerId = this.app.games.authorizeWeb(game, req.params.token);
+      if (!game || !playerId) return res.status(404).json({ error: 'Sesi atau akses pemain tidak ditemukan.' });
+      const users = this.app.databases.get('users');
+      const creator = users.get(game.creatorId, {});
+      const opponent = users.get(game.opponentId, {});
+      res.json({
+        id: game.id, board: game.board, turn: game.turn, status: game.status,
+        mode: game.mode, bet: game.bet, winner: game.winner, revision: game.revision || 0,
+        player: playerId, playerMark: playerId === game.creatorId ? 'X' : 'O',
+        creator: creator.name || 'Player X', opponent: game.mode === 'ai' ? 'Ocarliz AI' : opponent.name || 'Player O',
+        lastMoveAt: game.lastMoveAt, createdAt: game.createdAt
+      });
+    });
+    server.post('/api/game/:id/:token/move', async (req, res) => {
+      const index = Number(req.body?.index);
+      if (!Number.isInteger(index) || index < 0 || index > 8) return res.status(400).json({ error: 'Pilih kotak 1 sampai 9.' });
+      try {
+        const game = await this.app.games.moveFromWeb(req.params.id, req.params.token, index);
+        const image = await this.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE MATCH' });
+        const turnName = game.status === 'finished' ? (game.winner === 'draw' ? 'DRAW' : 'WINNER: ' + game.winner) : 'NEXT TURN: ' + game.turn;
+        const caption = 'OCARLIZ BOT · TIC-TAC-TOE\\n' + game.board.map((mark, i) => (i + 1) + ': ' + (mark || '—')).join('  ') + '\\n' + turnName + ' · Revision ' + (game.revision || 0);
+        for (const sock of this.app.sockets || []) {
+          try {
+            await sock.sendMessage(game.chatId, { image, caption });
+            if (game.status === 'active') await sock.sendMessage(game.chatId, {
+              text: 'Pilih posisi kosong. Giliran: ' + game.turn,
+              footer: 'Ocarliz BOT · Web/WhatsApp synchronized',
+              title: 'TIC-TAC-TOE · MOVE',
+              buttonText: 'Pilih posisi',
+              sections: [{ title: 'Sembilan posisi', rows: game.board.map((mark, i) => ({ title: 'Posisi ' + (i + 1) + (mark ? ' · ' + mark : ' · Kosong'), rowId: 'ttt:move:' + i, description: mark ? 'Sudah terisi' : 'Pilih kotak ini' })).filter((row, i) => !game.board[i]) }]
+            });
+          } catch (error) { this.app.logger.warn({ err: error, gameId: game.id }, 'WhatsApp game update delivery failed'); }
+        }
+        res.json({ ok: true, revision: game.revision || 0, board: game.board, turn: game.turn, status: game.status, winner: game.winner });
+      } catch (error) {
+        const status = /giliran|bukan peserta|token tidak valid/i.test(error.message) ? 403 : 409;
+        res.status(status).json({ error: error.message });
+      }
+    });
     server.get('/api/game-leaderboard', (req, res) => {
       const users = this.app.databases.get('users').values().map(user => ({ name: user.name, wins: user.gameWins || 0, played: user.gamePlayed || 0 })).sort((a,b) => b.wins - a.wins).slice(0, 10);
       res.json({ users });
