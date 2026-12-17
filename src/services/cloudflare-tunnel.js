@@ -77,6 +77,7 @@ export class CloudflareTunnelService {
       const existing = (await readFile(tokenPath, 'utf8')).trim();
       if (/^[a-f0-9]{48}$/.test(existing)) {
         this.accessToken = existing;
+        this.accessPrefix = '/access/' + existing;
         return;
       }
       this.app.logger.warn('Dashboard access token file is invalid; generating a new private token');
@@ -89,8 +90,10 @@ export class CloudflareTunnelService {
       const raced = (await readFile(tokenPath, 'utf8')).trim();
       if (!/^[a-f0-9]{48}$/.test(raced)) throw new Error('Dashboard access token file could not be safely initialized.');
       this.accessToken = raced;
+      this.accessPrefix = '/access/' + raced;
     });
     this.accessToken ||= token;
+    this.accessPrefix = '/access/' + this.accessToken;
   }
 
   async #ensureBinary() {
