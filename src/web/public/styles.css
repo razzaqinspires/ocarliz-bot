@@ -39,3 +39,28 @@ body.command-detail-mode main{min-height:calc(100vh - 150px)}
 .web-game-cell.mark-o{color:#bba1ff;text-shadow:0 0 24px rgba(165,133,255,.5)}
 .game-session-page .command-meta-grid{margin-top:20px}
 @media(max-width:650px){.web-game-board{gap:7px;padding:9px;border-radius:17px}.web-game-cell{border-radius:12px}.game-session-page .command-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Ocarliz hybrid interface: local font stack, layered glass panels and floating assistant */
+@font-face{font-family:OcarlizSans;src:url('/assets/fonts/OcarlizSans-Regular.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:OcarlizSans;src:url('/assets/fonts/OcarlizSans-Bold.ttf') format('truetype');font-style:normal;font-weight:700 900;font-display:swap}
+body{font-family:OcarlizSans,Inter,ui-sans-serif,system-ui,sans-serif}
+.chat-launcher{position:fixed;right:26px;bottom:24px;z-index:80;display:flex;align-items:center;gap:11px;padding:14px 20px;border:1px solid rgba(93,212,255,.55);border-radius:999px;color:#f2fbff;background:linear-gradient(120deg,rgba(5,45,78,.96),rgba(38,32,91,.97));box-shadow:0 12px 48px rgba(0,0,0,.42),0 0 30px rgba(48,190,255,.18);font:800 12px OcarlizSans, sans-serif;letter-spacing:.12em;cursor:pointer;backdrop-filter:blur(18px)}
+.chat-launcher>span:nth-child(2){font-size:22px;color:#74e4ff}.chat-launcher-pulse{width:8px;height:8px;border-radius:50%;background:#43e0c0;box-shadow:0 0 12px #43e0c0}
+.chat-panel{position:fixed;right:24px;bottom:94px;z-index:90;width:min(520px,calc(100vw - 28px));height:min(690px,calc(100dvh - 130px));display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(89,198,255,.45);border-radius:24px;background:linear-gradient(150deg,rgba(4,17,39,.98),rgba(8,17,48,.98) 55%,rgba(24,18,62,.98));box-shadow:0 30px 100px rgba(0,0,0,.58),0 0 42px rgba(41,159,255,.16);backdrop-filter:blur(26px);opacity:0;visibility:hidden;transform:translateY(18px) scale(.97);transform-origin:bottom right;transition:opacity .2s,transform .2s,visibility .2s}
+.chat-panel.open{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.chat-panel-head{display:flex;align-items:center;gap:12px;padding:18px 18px;border-bottom:1px solid rgba(130,191,255,.16);background:linear-gradient(100deg,rgba(27,106,151,.25),rgba(106,74,180,.17))}
+.chat-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(140deg,#26c9ee,#7667ff);color:white;font-size:24px;box-shadow:0 0 22px rgba(52,188,255,.25)}
+.chat-panel-head>div:nth-child(2){display:grid;gap:3px}.chat-panel-head b{font-size:13px;letter-spacing:.12em}.chat-panel-head small{font-size:9px;color:#91b1d0;letter-spacing:.15em}
+.chat-provider{margin-left:auto;color:#65dfc3;font-size:9px;letter-spacing:.12em;border:1px solid rgba(101,223,195,.25);padding:7px 9px;border-radius:999px}
+.chat-close{width:36px;height:36px;border-radius:12px;border:1px solid rgba(159,194,231,.2);background:rgba(255,255,255,.06);color:#dceeff;font-size:26px;line-height:1;cursor:pointer}
+.chat-feed{flex:1;overflow:auto;display:flex;flex-direction:column;gap:13px;padding:20px;background-image:radial-gradient(circle at 90% 8%,rgba(42,127,211,.12),transparent 38%)}
+.chat-bubble{max-width:88%;padding:13px 15px;border:1px solid rgba(115,180,231,.17);border-radius:17px 17px 17px 5px;background:rgba(18,42,73,.86);color:#d9e9f9;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-bubble.user{align-self:flex-end;border-color:rgba(73,198,245,.28);border-radius:17px 17px 5px 17px;background:linear-gradient(135deg,rgba(14,91,133,.88),rgba(53,54,125,.9))}
+.chat-bubble.pending{color:#85cbe9}
+.chat-form{display:flex;align-items:flex-end;gap:10px;padding:13px 14px;border-top:1px solid rgba(130,191,255,.15);background:rgba(2,9,24,.76)}
+.chat-form textarea{flex:1;min-height:44px;max-height:130px;resize:vertical;border:1px solid rgba(116,180,232,.24);border-radius:14px;padding:12px 13px;background:rgba(11,29,55,.9);color:#f1f8ff;font:13px OcarlizSans,sans-serif;outline:none}
+.chat-form textarea:focus{border-color:#39c8f1;box-shadow:0 0 0 3px rgba(57,200,241,.1)}
+.chat-form button{width:46px;height:44px;border:0;border-radius:14px;background:linear-gradient(130deg,#24bde9,#7565ef);color:white;font-size:20px;cursor:pointer}
+.chat-form button:disabled{opacity:.45;cursor:wait}.chat-panel-foot{padding:0 16px 13px;background:rgba(2,9,24,.76);color:#718da9;font-size:10px}
+.antispam-page .command-detail-header h1{font-size:clamp(44px,8vw,72px)}
+@media(max-width:600px){.chat-launcher{right:15px;bottom:15px;padding:13px 16px}.chat-panel{right:8px;bottom:78px;width:calc(100vw - 16px);height:min(72dvh,650px);border-radius:20px}.chat-panel-head{padding:14px}.chat-feed{padding:14px}}
