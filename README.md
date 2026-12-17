@@ -220,3 +220,10 @@ OCARLIZ starts in `self` mode by default. In this mode, only the configured owne
 
 Mode changes are owner-only and persist in the `owner-config` database. Public mode does not bypass individual command permissions such as owner-only, admin-only, or group-only restrictions. Ebot is identified only from a `fromMe` private self-chat message whose JID matches the connected WhatsApp account; messages sent by the bot to groups or other contacts are not treated as ebot commands.
 
+
+
+## AI provider, fallback, and conversation memory
+
+OCARLIZ uses the configured local Ollama model as its primary provider. If Ollama is unavailable or the configured provider is disabled, the AI service can attempt the optional `algochat-ai` adapter when that package is installed and audited in the deployment environment. The package is intentionally not included in the default dependency lockfile pending a security review; do not install unverified builds on a device that stores WhatsApp sessions.
+
+Conversation history is persisted per sender in the `ai-history` database. A separate `ai-memory` database stores a compact long-term context, refreshed periodically from recent user statements. Memory is scoped to the sender ID, survives restarts, and is not shared between users. It is intended to retain stable preferences, project context, and explicit corrections; it must not be used to store passwords, tokens, or account secrets.
