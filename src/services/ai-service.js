@@ -126,7 +126,7 @@ export class AIService {
       } catch (error) {
         primaryError = error;
         this.providerState = { active: 'fallback', lastError: safeText(error.message, 240), lastCheckedAt: Date.now() };
-        this.logger.warn({ err: error }, 'Ollama unavailable; switching to Gemini fallback');
+        this.logger.warn({ err: error }, 'Ollama unavailable; trying tgpt CLI fallback');
       }
     }
     let tgptError = null;
@@ -209,25 +209,44 @@ export class AIService {
   }
 
   async health() {
-    const fallback = { available: false, provider: 'gemini', mode: 'fallback' };
-    if (this.config.ai.provider !== 'disabled') {
+    const providers = {
+      ollama: { available: false, configured: this.config.ai.provider !== 'disabled', model: this.config.ai.model },
+      tgpt: { available: false, configured: true, model: 'tgpt CLI' },
+      gemini: { available: false, configured: Boolean(this.config.ai.geminiApiKey), model: this.config.ai.geminiModel || 'gemini-2.5-flash' }
+    };
+
+    if (providers.ollama.configured) {
       try {
         const response = await fetch(`${this.config.ai.baseUrl}/api/tags`, { signal: AbortSignal.timeout(2500) });
         if (response.ok) {
           const data = await response.json();
-          return {
-            available: true,
-            provider: 'ollama',
-            active: this.providerState.active,
-            model: this.config.ai.model,
-            models: (data.models || []).map(item => item.name).slice(0, 8),
-            fallback: 'tgpt → gemini'
-          };
-        }
-      } catch {}
-    }
-    if (this.config.ai.geminiApiKey) return { available: true, provider: 'gemini', active: this.providerState.active, model: this.config.ai.geminiModel || 'gemini-2.5-flash', fallback: 'tgpt → configured gemini' };
-    try { await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192 }); return { available: true, provider: 'tgpt', active: this.providerState.active, fallback: 'CLI ready' }; } catch {}
-    return { ...fallback, active: 'offline', error: 'GEMINI_API_KEY is not configured.' };
+          providers.ollama.available = true;
+          providers.ollama.models = (data.models || []).map(item => item.name).slice(0, 8);
+        } else providers.ollama.error = 'HTTP ' + response.status;
+      } catch (error) { providers.ollama.error = safeText(error.message, 160); }
+    } else providers.ollama.error = 'Provider dinonaktifkan di konfigurasi.';
+
+    try {
+      const { stdout } = await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192, windowsHide: true });
+      providers.tgpt.available = true;
+      providers.tgpt.version = safeText(stdout, 100).trim() || 'installed';
+    } catch (error) { providers.tgpt.error = safeText(error.message, 160); }
+
+    if (providers.gemini.configured) {
+      providers.gemini.available = true;
+      providers.gemini.note = 'API key tersedia; ketersediaan endpoint diverifikasi saat permintaan.';
+    } else providers.gemini.error = 'GEMINI_API_KEY belum dikonfigurasi.';
+
+    const available = Object.values(providers).some(item => item.available);
+    return {
+      available,
+      provider: this.providerState.active === 'unknown' ? (providers.ollama.available ? 'ollama' : providers.tgpt.available ? 'tgpt' : providers.gemini.available ? 'gemini' : 'offline') : this.providerState.active,
+      active: this.providerState.active,
+      model: providers[this.providerState.active]?.model || null,
+      fallbackOrder: ['ollama', 'tgpt', 'gemini'],
+      providers,
+      lastError: this.providerState.lastError,
+      lastCheckedAt: this.providerState.lastCheckedAt
+    };
   }
 }
