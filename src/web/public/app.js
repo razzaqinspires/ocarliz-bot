@@ -15,7 +15,15 @@ async function loadDashboard(){
     const w=data.weather;const temp=document.createElement('div');temp.className='weather-temp';temp.textContent=`${w.temperature??'—'}°C`;const summary=document.createElement('p');summary.textContent=`${w.location||'Configured location'} · Feels like ${w.feelsLike??'—'}°C`;const weatherRows=document.createElement('div');weatherRows.className='data-list';$('#weather').replaceChildren(temp,summary,weatherRows);
     const weatherList=$('#weather .data-list');[['Humidity',`${w.humidity??'—'}%`],['Precipitation',`${w.precipitation??'—'} mm`],['Wind',`${w.windSpeed??'—'} km/h`],['Data time',w.time||'—']].forEach(x=>weatherList.append(row(...x)));
     const workers=$('#workers');workers.replaceChildren();[['Threads',s.workers.threads],['Busy',s.workers.busy],['Queue',s.workers.queued],['Groups cached',data.cache.entries],['Group cache hit rate',`${data.cache.hitRate}%`]].forEach(x=>workers.append(row(...x)));
-    const ai=$('#ai');ai.replaceChildren();[['Provider',data.ai.provider],['Available',data.ai.available?'Yes':'No'],['Model',data.ai.model||'—'],['Local models',(data.ai.models||[]).join(', ')||'—']].forEach(x=>ai.append(row(...x)));
+    const ai=$('#ai');ai.replaceChildren();
+    ai.append(row('Active provider',String(data.ai.active||data.ai.provider||'offline').toUpperCase()));
+    ai.append(row('Fallback order',(data.ai.fallbackOrder||['ollama','tgpt','gemini']).join(' → ')));
+    for(const [name,provider] of Object.entries(data.ai.providers||{})){
+      ai.append(row(name.toUpperCase(),provider.available?'ONLINE':'OFFLINE'));
+      if(provider.model)ai.append(row(name+' model',provider.model));
+      if(provider.error)ai.append(row(name+' detail',provider.error));
+      if(provider.models?.length)ai.append(row('Local models',provider.models.join(', ')));
+    }
   }catch(error){$('#connection').textContent='API OFFLINE';$('#metrics').textContent='Dashboard data is temporarily unavailable. Please refresh in a moment.';}
 }
 function renderCommands(filter=''){
