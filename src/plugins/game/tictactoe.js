@@ -1,4 +1,4 @@
-import { getWinner } from '../../services/game-service.js';
+import { sendCommandMessage } from '../../core/command-context.js';
 
 function boardText(board) {
   return board.map((mark, index) => `${index + 1}: ${mark || '·'}`).join('  ');
@@ -27,7 +27,7 @@ async function showBoard(ctx, game) {
     game.status === 'active' ? 'Pilih posisi melalui daftar 9 tombol atau lanjutkan di Web Arena.' : 'Buka Web Arena untuk melihat sesi pertandingan.'
   ].join('\n');
   await ctx.reply(caption, { image });
-  if (webUrl) await ctx.sock.sendMessage(ctx.senderId, { text: 'Akses pribadi Web Arena untuk pertandingan ini: ' + webUrl }).catch(() => {});
+  if (webUrl) await sendCommandMessage({ app: ctx.app, sock: ctx.sock, chatId: ctx.senderId, message: null, commandUrl: webUrl, text: 'Sesi Tic-Tac-Toe Anda siap dibuka. Akses ini bersifat pribadi dan hanya berlaku untuk akun peserta.', options: { urlButton: { text: 'Buka Web Arena', url: webUrl }, footer: 'OCARLIZ BOT · PRIVATE GAME ACCESS' } }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Private Web Arena CTA delivery failed'));
   if (game.status === 'active') {
     const rows = game.board.map((mark, index) => ({
       title: `Posisi ${index + 1}${mark ? ' · ' + mark : ' · Kosong'}`,
@@ -118,6 +118,13 @@ export default {
     }
 
     const mentioned = ctx.serialized.mentions[0];
+    const botJids = [ctx.sock.user?.id, ctx.sock.user?.lid, ctx.sock.user?.phoneNumber].filter(Boolean);
+    const normalizeJid = value => String(value || '').trim().toLowerCase();
+    const isBotTarget = Boolean(mentioned && botJids.some(jid => normalizeJid(jid) === normalizeJid(mentioned)
+      || normalizeJid(jid).split('@')[0] === normalizeJid(mentioned).split('@')[0]));
+    if (isBotTarget) {
+      return ctx.reply('Target yang Anda pilih adalah akun bot, bukan pemain manusia. Undangan PvP diblokir agar bot tidak saling mengirim undangan.\n\nPilih lawan komputer: .tictactoe ai\nMode AI akan langsung memulai pertandingan melawan Ocarliz.');
+    }
     if (!mentioned && action !== 'ai') {
       return ctx.reply('Pilih mode permainan:\n• Duel pengguna: .tictactoe @mention\n• Melawan AI: .tictactoe ai\nDuel pengguna menunggu konfirmasi lawan sebelum dimulai.');
     }
@@ -138,8 +145,11 @@ export default {
         mentions: [mentioned],
         quickReplies: [{ text: 'Terima duel', id: '.ttt accept' }, { text: 'Tolak duel', id: '.ttt decline' }]
       });
-      if (inviteUrl) await ctx.sock.sendMessage(mentioned, { text: 'Undangan Tic-Tac-Toe diterima di chat grup. Lihat undangan privat: ' + inviteUrl }).catch(() => {});
-      if (ctx.publicUrl) await ctx.sock.sendMessage(ctx.senderId, { text: 'Undangan dibuat. Web Arena pemain X: ' + ctx.publicUrl + '/play/' + game.id + '/' + creatorToken }).catch(() => {});
+      if (inviteUrl) await sendCommandMessage({ app: ctx.app, sock: ctx.sock, chatId: mentioned, message: null, commandUrl: inviteUrl, text: 'Anda menerima undangan Tic-Tac-Toe. Terima atau tolak undangan melalui chat grup asal. Tautan ini adalah akses Web Arena pribadi untuk pemain O.', options: { urlButton: { text: 'Buka Web Arena', url: inviteUrl }, footer: 'OCARLIZ BOT · PRIVATE GAME ACCESS' } }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Opponent Web Arena CTA delivery failed'));
+      if (ctx.publicUrl) {
+        const creatorUrl = ctx.publicUrl + '/play/' + game.id + '/' + creatorToken;
+        await sendCommandMessage({ app: ctx.app, sock: ctx.sock, chatId: ctx.senderId, message: null, commandUrl: creatorUrl, text: 'Undangan dibuat. Ini akses Web Arena pribadi Anda sebagai pemain X.', options: { urlButton: { text: 'Buka Web Arena', url: creatorUrl }, footer: 'OCARLIZ BOT · PRIVATE GAME ACCESS' } }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Creator Web Arena CTA delivery failed'));
+      }
       return;
     }
     return showBoard(ctx, game);
