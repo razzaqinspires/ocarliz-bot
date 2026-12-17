@@ -207,6 +207,10 @@ export class WebServer {
       if (!/^[a-f0-9]{64}$/.test(String(req.params.token || ''))) return res.status(404).end();
       res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     });
+    server.get('/play/:id/:token', (req, res) => {
+      if (!/^[a-z0-9-]{6,80}$/i.test(String(req.params.id || '')) || !/^[a-f0-9]{64}$/.test(String(req.params.token || ''))) return res.status(404).end();
+      res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    });
     server.get('/play', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
     this.server = await new Promise((resolve, reject) => {
