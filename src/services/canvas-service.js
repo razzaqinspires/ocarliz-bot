@@ -15,47 +15,72 @@ export class CanvasService {
     ctx.fillStyle = 'rgba(3, 9, 26, 0.26)'; ctx.fillRect(0, 0, width, height);
     return { canvas, ctx };
   }
-  async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE' }) {
+  async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', energy = 100, xp = 0, coins = 0, points = 0, rank = 'BRONZE', warnings = 0, uptime = '—' }) {
     const width = 1600, height = 900;
     const { canvas, ctx } = await this.#base(width, height);
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-    const rounded = (x, y, w, h, r, fill, stroke) => {
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+    const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, Number(value) || 0));
+    const round = (x,y,w,h,r,fill,stroke='rgba(99,190,255,.28)') => {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle=fill; ctx.fill();
+      if (stroke) { ctx.lineWidth=2; ctx.strokeStyle=stroke; ctx.stroke(); }
     };
-    const fit = (value, max, font) => {
-      ctx.font = font; let out = String(value ?? '');
-      while (out.length > 3 && ctx.measureText(out).width > max) out = out.slice(0, -2) + '…';
-      return out;
+    const text = (value,x,y,font='20px sans-serif',color='#eaf6ff',maxWidth=Infinity) => {
+      ctx.font=font; ctx.fillStyle=color;
+      let out=String(value ?? '—');
+      while(out.length>4 && ctx.measureText(out).width>maxWidth) out=out.slice(0,-2)+'…';
+      ctx.fillText(out,x,y);
     };
-    rounded(44, 34, 1512, 205, 28, 'rgba(3, 13, 32, .90)', 'rgba(91, 190, 255, .48)');
-    try { const logo = await loadImage(LOGO); ctx.drawImage(logo, 68, 70, 112, 112); } catch {}
-    ctx.fillStyle = '#70dcff'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('WHATSAPP AUTOMATION PLATFORM', 205, 78);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 54px sans-serif'; ctx.fillText('OCARLIZ BOT', 202, 142);
-    ctx.fillStyle = '#c5e4f8'; ctx.font = '23px sans-serif'; ctx.fillText(fit(`by ${owner}  •  Halo, ${name}`, 610, '23px sans-serif'), 205, 188);
-    ctx.fillStyle = '#79ddff'; ctx.font = 'bold 19px sans-serif'; ctx.fillText(`LEVEL ${level}  •  XP ${Math.round(progress)}%`, 850, 91);
-    rounded(850, 112, 630, 13, 7, 'rgba(255,255,255,.16)');
-    rounded(850, 112, 630 * Math.max(0, Math.min(100, progress)) / 100, 13, 7, '#37c9ff');
-    ctx.fillStyle = '#e0f3ff'; ctx.font = '20px sans-serif'; ctx.fillText(`● ${status}  •  ${total} PERINTAH  •  ${categoryCount} KATEGORI`, 850, 169);
-    ctx.fillText(fit(weather || 'Cuaca tidak tersedia', 630, '20px sans-serif'), 850, 204);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif'; ctx.fillText('DAFTAR PERINTAH', 60, 294);
-    ctx.fillStyle = '#a8cde5'; ctx.font = '17px sans-serif'; ctx.fillText('Daftar perintah berdasarkan kategori', 62, 322);
-    const cols = 3, gapX = 22, gapY = 18, cardW = 484, cardH = 238, gridX = 60, gridY = 350;
-    menuGroups.slice(0, 6).forEach((group, index) => {
-      const col = index % cols, row = Math.floor(index / cols), x = gridX + col * (cardW + gapX), y = gridY + row * (cardH + gapY);
-      rounded(x, y, cardW, cardH, 20, 'rgba(3, 14, 34, .93)', 'rgba(100, 190, 255, .38)');
-      ctx.fillStyle = '#70dcff'; ctx.font = 'bold 21px sans-serif';
-      ctx.fillText(fit(`${group.icon}  ${group.label}`, cardW - 42, 'bold 21px sans-serif'), x + 22, y + 39);
-      ctx.fillStyle = 'rgba(128, 206, 255, .32)'; ctx.fillRect(x + 22, y + 56, cardW - 44, 2);
-      const commands = group.commands || [], gap = commands.length > 5 ? 25 : 29;
-      commands.slice(0, 6).forEach((command, i) => {
-        const yy = y + 88 + i * gap;
-        ctx.fillStyle = '#68d9ff'; ctx.font = 'bold 19px sans-serif'; ctx.fillText('›', x + 25, yy);
-        ctx.fillStyle = '#f0f7ff'; ctx.font = '19px sans-serif'; ctx.fillText(fit(command, cardW - 88, '19px sans-serif'), x + 48, yy);
+    ctx.save();
+    const shade=ctx.createLinearGradient(0,0,width,height);
+    shade.addColorStop(0,'rgba(2,10,28,.76)'); shade.addColorStop(.55,'rgba(3,13,35,.58)'); shade.addColorStop(1,'rgba(4,8,29,.82)');
+    ctx.fillStyle=shade; ctx.fillRect(0,0,width,height);
+    // Fine technical grid and restrained orbital accents.
+    ctx.strokeStyle='rgba(72,170,255,.075)'; ctx.lineWidth=1;
+    for(let x=0;x<width;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
+    for(let y=0;y<height;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+    ctx.globalAlpha=.28; ctx.strokeStyle='#21bfff'; ctx.lineWidth=3;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(1390,165,145+i*28,62+i*22,-.45,0,Math.PI*2);ctx.stroke();}
+    ctx.globalAlpha=1;
+    // Header.
+    round(42,34,1516,188,28,'rgba(4,15,37,.94)','rgba(73,190,255,.62)');
+    try { const logo=await loadImage(LOGO); ctx.drawImage(logo,72,68,112,112); } catch {}
+    text('WHATSAPP AUTOMATION PLATFORM',220,82,'bold 19px sans-serif','#61d7ff');
+    text('OCARLIZ BOT',216,145,'bold 58px sans-serif','#ffffff');
+    text(`by ${owner}  •  Welcome, ${name}`,220,188,'23px sans-serif','#b8d5ef',560);
+    text(`LEVEL ${level}  /  ${rank}`,875,82,'bold 23px sans-serif','#8fe5ff');
+    round(875,103,600,14,7,'rgba(255,255,255,.15)',null);
+    round(875,103,600*clamp(progress)/100,14,7,'#32caff',null);
+    text(`XP ${Number(xp).toLocaleString('en-US')}  •  ${Math.round(clamp(progress))}% TO NEXT LEVEL`,875,151,'17px sans-serif','#c6e7fa');
+    text(`● ${status}   •   ${total} COMMANDS   •   ${categoryCount} CATEGORIES`,875,190,'bold 17px sans-serif','#a9e7ff');
+    // Compact player status rail.
+    const stats=[['ENERGY',clamp(energy).toFixed(1)+'%','#35d5c2'],['TOTAL XP',Number(xp).toLocaleString('en-US'),'#42c9ff'],['COINS',Number(coins).toLocaleString('en-US'),'#f6c96b'],['POINTS',Number(points).toLocaleString('en-US'),'#a78bfa'],['WARNINGS',String(warnings)+'/5','#ff879b']];
+    const sx=60, sy=252, sw=284, sh=92, sg=17;
+    stats.forEach((item,i)=>{const x=sx+i*(sw+sg);round(x,sy,sw,sh,17,'rgba(6,22,48,.91)','rgba(85,177,245,.32)');text(item[0],x+18,sy+29,'bold 13px sans-serif','#91aecb');text(item[1],x+18,sy+68,'bold 27px sans-serif',item[2],sw-34);});
+    // Command categories, adaptive rows and full readable command list.
+    text('COMMAND DIRECTORY',60,402,'bold 27px sans-serif','#ffffff');
+    text('Pilih kategori, lalu gunakan .help nama-command untuk dokumentasi lengkap.',62,431,'17px sans-serif','#a7c6e2');
+    const groups=menuGroups.slice(0,6), cols=3, gapX=18, gapY=16, cardW=480, cardH=190, gridX=60, gridY=455;
+    groups.forEach((group,index)=>{
+      const col=index%cols,row=Math.floor(index/cols),x=gridX+col*(cardW+gapX),y=gridY+row*(cardH+gapY);
+      round(x,y,cardW,cardH,19,'rgba(4,16,39,.94)','rgba(83,176,246,.38)');
+      text(`${group.icon||'◈'}  ${group.label}`,x+22,y+38,'bold 21px sans-serif','#70dcff',cardW-44);
+      ctx.fillStyle='rgba(103,194,255,.3)';ctx.fillRect(x+22,y+54,cardW-44,2);
+      const commands=group.commands||[];
+      const lineCount=Math.min(commands.length,5);
+      const colCount=lineCount>3?2:1;
+      const perCol=Math.ceil(lineCount/colCount);
+      commands.slice(0,10).forEach((command,i)=>{
+        const column=Math.floor(i/perCol),rowIndex=i%perCol;
+        text('›',x+24+column*220,y+87+rowIndex*27,'bold 19px sans-serif','#48d0ff');
+        text(command,x+47+column*220,y+87+rowIndex*27,'17px sans-serif','#e8f5ff',195);
       });
+      if(commands.length>10) text(`+${commands.length-10} MORE`,x+22,y+174,'bold 12px sans-serif','#8caecc');
+      else text(`${commands.length} COMMANDS`,x+cardW-142,y+174,'bold 11px sans-serif','#7398b8');
     });
-    ctx.fillStyle = '#b5d8ef'; ctx.font = '17px sans-serif'; ctx.fillText(`${time || ''}  •  OCARLIZ BOT  •  BY ARIFI RAZZAQ`, 62, 874);
+    // Footer telemetry.
+    text(`WEATHER  ${weather||'Unavailable'}`,60,884,'16px sans-serif','#a9cce7',520);
+    text(`UPTIME  ${uptime}`,640,884,'16px sans-serif','#a9cce7',300);
+    ctx.textAlign='right';text(`${time||''}  •  OCARLIZ BOT  •  SYSTEM READY`,1540,884,'16px sans-serif','#a9cce7',650);
+    ctx.restore();
     return canvas.toBuffer('image/png');
   }
   async profile({ name, level, progress, closeness, mood, energy, coins, points }) {
