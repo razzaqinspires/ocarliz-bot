@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import path from 'node:path';
+import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,11 @@ function cookieValue(header, name) {
 export class WebServer {
   constructor(app) { this.app = app; this.server = null; this.requests = new Map(); this.lastRateLimitSweep = 0; }
   #rateLimit(req, res, next) {
-    const ip = req.socket?.remoteAddress || 'unknown';
+    const remoteAddress = req.socket?.remoteAddress || 'unknown';
+    const forwardedAddress = isLoopbackRequest(req) && this.app.cloudflareTunnel?.enabled
+      ? String(req.headers['cf-connecting-ip'] || '').trim()
+      : '';
+    const ip = isIP(forwardedAddress) ? forwardedAddress : remoteAddress;
     const now = Date.now();
     if (now - this.lastRateLimitSweep > 60_000 || this.requests.size > 5_000) {
       for (const [key, value] of this.requests) if (now - value.start > 120_000) this.requests.delete(key);
