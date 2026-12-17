@@ -7,11 +7,20 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
   const send = async (content, options = {}) => {
     const text = typeof content === 'string' ? content : content.text;
     const caption = safeText(text || '', 3800);
-    if (options.image && options.urlButton?.url) {
+    if (options.image && (options.urlButton?.url || options.urlButtons?.length)) {
       const media = await prepareWAMessageMedia(
         { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
         { upload: sock.waUploadToServer }
       );
+      const urlButtons = (options.urlButtons || [options.urlButton]).filter(button => button?.url).slice(0, 3);
+      const buttons = urlButtons.map(button => ({
+        name: 'cta_url',
+        buttonParamsJson: JSON.stringify({
+          display_text: String(button.text || 'Buka tautan').slice(0, 20),
+          url: button.url,
+          merchant_url: button.merchantUrl || button.url
+        })
+      }));
       const interactiveMessage = proto.Message.InteractiveMessage.create({
         header: proto.Message.InteractiveMessage.Header.create({
           title: app.config.botName || 'OCARLIZ BOT',
@@ -20,34 +29,33 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
           imageMessage: media.imageMessage
         }),
         body: proto.Message.InteractiveMessage.Body.create({ text: caption }),
-        footer: proto.Message.InteractiveMessage.Footer.create({ text: 'OCARLIZ BOT • Dashboard' }),
+        footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || 'OCARLIZ BOT' }),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-          buttons: [{
-            name: 'cta_url',
-            buttonParamsJson: JSON.stringify({
-              display_text: String(options.urlButton.text || 'Buka Dashboard').slice(0, 20),
-              url: options.urlButton.url,
-              merchant_url: options.urlButton.url
-            })
-          }],
+          buttons,
           messageParamsJson: '{}',
           messageVersion: 1
         })
       });
-      const waMessage = generateWAMessageFromContent(
+      return sock.relayMessage(
         serialized.chatId,
-        { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 }, interactiveMessage },
-        { userJid: sock.user?.id }
+        {
+          messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+          interactiveMessage
+        },
+        {
+          additionalNodes: [{
+            tag: 'biz',
+            attrs: {},
+            content: [{
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
+            }]
+          }],
+          messageId: undefined,
+          ...options.messageOptions
+        }
       );
-      const additionalNodes = [
-        ...(serialized.chatId.endsWith('@g.us') ? [] : [{ tag: 'bot', attrs: { biz_bot: '1' } }]),
-        { tag: 'biz', attrs: {}, content: [{ tag: 'interactive', attrs: { type: 'native_flow', v: '1' }, content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }] }] }
-      ];
-      return sock.relayMessage(serialized.chatId, waMessage.message, {
-        messageId: waMessage.key.id,
-        additionalNodes,
-        ...options.messageOptions
-      });
     }
     if (options.image) return sock.sendMessage(serialized.chatId, {
       image: options.image, caption,
