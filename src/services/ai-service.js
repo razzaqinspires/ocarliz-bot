@@ -71,9 +71,9 @@ export class AIService {
   async #callTgpt(messages) {
     const system = messages.find(item => item.role === 'system')?.content || '';
     const transcript = messages.filter(item => item.role !== 'system').slice(-12)
-      .map(item => (item.role === 'assistant' ? 'Ocarliz' : 'Pengguna') + ': ' + safeText(item.content, 1800)).join('\\n');
-    const prompt = [system, 'Jawab pesan terakhir pengguna dengan mempertimbangkan percakapan berikut:', transcript].join('\\n\\n').slice(0, 12000);
-    const { stdout } = await execFileAsync('tgpt', [prompt], {
+      .map(item => (item.role === 'assistant' ? 'Ocarliz' : 'Pengguna') + ': ' + safeText(item.content, 1800)).join('\n');
+    const prompt = [system, 'Jawab pesan terakhir pengguna dengan mempertimbangkan percakapan berikut:', transcript].join('\n\n').slice(0, 12000);
+    const { stdout } = await execFileAsync('tgpt', ['-q', prompt], {
       timeout: Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)),
       maxBuffer: 1024 * 1024,
       windowsHide: true
@@ -135,6 +135,7 @@ export class AIService {
       this.providerState = { active: 'tgpt', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'tgpt' };
     } catch (error) {
+      if (error?.signal === 'SIGINT' || error?.code === 130) throw error;
       tgptError = error;
       this.logger.warn({ err: error }, 'tgpt CLI unavailable; switching to Gemini fallback');
     }
@@ -227,9 +228,9 @@ export class AIService {
     } else providers.ollama.error = 'Provider dinonaktifkan di konfigurasi.';
 
     try {
-      const { stdout } = await execFileAsync('tgpt', ['--version'], { timeout: 3000, maxBuffer: 8192, windowsHide: true });
-      providers.tgpt.available = true;
-      providers.tgpt.version = safeText(stdout, 100).trim() || 'installed';
+      const { stdout } = await execFileAsync('which', ['tgpt'], { timeout: 3000, maxBuffer: 8192, windowsHide: true });
+      providers.tgpt.available = Boolean(stdout.trim());
+      providers.tgpt.version = providers.tgpt.available ? 'CLI ditemukan di PATH' : 'CLI tidak ditemukan';
     } catch (error) { providers.tgpt.error = safeText(error.message, 160); }
 
     if (providers.gemini.configured) {
