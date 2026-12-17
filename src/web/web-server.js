@@ -126,6 +126,33 @@ export class WebServer {
         res.json({ system, ai, weather, commands: this.app.registry.list({ includeOwner: false }).length, groups: this.app.databases.get('group-metadata').size, users: this.app.databases.get('users').size, cache: this.app.groups.stats() });
       } catch (error) { this.app.logger.warn({ err: error }, 'Dashboard telemetry request failed'); res.status(503).json({ error: 'Dashboard telemetry temporarily unavailable' }); }
     });
+    server.get('/api/status/:token', async (req, res) => {
+      const token = String(req.params.token || '');
+      if (!/^[a-f0-9]{64}$/.test(token)) return res.status(404).json({ error: 'Status link tidak valid.' });
+      const links = this.app.databases.get('dashboard-links');
+      const link = links.get(token);
+      if (!link || link.expiresAt <= Date.now()) {
+        if (link) await links.delete(token);
+        return res.status(410).json({ error: 'Status link sudah kedaluwarsa. Jalankan .status kembali di WhatsApp.' });
+      }
+      const user = await this.app.users.getStatus(link.userId);
+      const level = user.levelInfo;
+      const wallet = this.app.databases.get('economy').get(link.userId, { coins: 0 });
+      const hits = Object.values(user.commandHits || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+      res.json({
+        profile: {
+          name: user.name || 'Pengguna', level: level.level, progress: level.progress,
+          xp: user.xp || 0, energy: user.energy || 0, coins: wallet.coins || 0,
+          points: user.points || 0, warnings: user.warnings || 0,
+          banned: Boolean(user.bannedUntil > Date.now()),
+          banRemaining: user.banRemaining, rank: this.app.rankForLevel(level.level),
+          aiCloseness: user.aiCloseness || 0, aiRelationshipLevel: user.aiRelationshipLevel || 1,
+          aiMood: user.aiMood || 'calm', totalMessages: user.totalMessages || 0,
+          commandHits: hits, updatedAt: user.lastSeenAt || user.createdAt
+        },
+        expiresAt: link.expiresAt
+      });
+    });
     server.get('/api/leaderboard', (req, res) => res.json({ users: this.app.leaderboard.topUsers(20), commands: this.app.leaderboard.topCommands(20) }));
     server.get('/api/game-leaderboard', (req, res) => {
       const users = this.app.databases.get('users').values().map(user => ({ name: user.name, wins: user.gameWins || 0, played: user.gamePlayed || 0 })).sort((a,b) => b.wins - a.wins).slice(0, 10);
@@ -133,6 +160,10 @@ export class WebServer {
     });
     server.get('/commands/:name', (req, res) => {
       if (!/^[a-z0-9-]{1,48}$/i.test(String(req.params.name || ''))) return res.status(404).end();
+      res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    });
+    server.get('/status/:token', (req, res) => {
+      if (!/^[a-f0-9]{64}$/.test(String(req.params.token || ''))) return res.status(404).end();
       res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
     });
     server.get('/play', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
