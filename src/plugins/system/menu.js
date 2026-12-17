@@ -42,6 +42,6 @@ export default {
       `💡 _${prefix}help [perintah]_ untuk detail`
     ].join('\n');
     const publicBaseUrl = ctx.app.publicBaseUrl;
-    await ctx.reply(body, { image, ...(publicBaseUrl ? { urlButton: { text: 'Buka Dashboard', url: `${publicBaseUrl}/commands/menu` } } : {}) });
+    await ctx.reply(body, { image, ...(publicBaseUrl ? { urlButton: { text: 'Buka Dashboard', url: `${publicBaseUrl}/` } } : {}) });
   }
 };
