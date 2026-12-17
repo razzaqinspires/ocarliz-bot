@@ -22,7 +22,10 @@ export default {
   async execute(ctx) {
     const action = String(ctx.args[0] || 'status').toLowerCase();
     const service = ctx.app.levelNotifications;
-    const current = service.getPreference(ctx.senderId);
+    let current = service.getPreference(ctx.senderId);
+    if (!current.permanent && current.mutedUntil && current.mutedUntil <= Date.now()) {
+      current = await service.setPreference(ctx.senderId, { enabled: true, mutedUntil: 0, permanent: false });
+    }
 
     if (action === 'mute' || action === 'off') {
       return ctx.sock.sendMessage(ctx.chatId, {
