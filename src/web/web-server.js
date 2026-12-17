@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
 const ACCESS_COOKIE = 'ocarliz_dashboard_access';
+const ASSETS_DIR = path.resolve(HERE, '../../assets');
+
+function isLoopbackRequest(req) {
+  const address = String(req.socket?.remoteAddress || '').toLowerCase();
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
 
 function cookieValue(header, name) {
   const entry = String(header || '').split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
@@ -14,10 +20,15 @@ function cookieValue(header, name) {
 }
 
 export class WebServer {
-  constructor(app) { this.app = app; this.server = null; this.requests = new Map(); }
+  constructor(app) { this.app = app; this.server = null; this.requests = new Map(); this.lastRateLimitSweep = 0; }
   #rateLimit(req, res, next) {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = req.socket?.remoteAddress || 'unknown';
     const now = Date.now();
+    if (now - this.lastRateLimitSweep > 60_000 || this.requests.size > 5_000) {
+      for (const [key, value] of this.requests) if (now - value.start > 120_000) this.requests.delete(key);
+      this.lastRateLimitSweep = now;
+    }
+    if (this.requests.size > 10_000 && !this.requests.has(ip)) return res.status(503).json({ error: 'Request capacity temporarily limited' });
     const entry = this.requests.get(ip) || { count: 0, start: now };
     if (now - entry.start > 60_000) { entry.count = 0; entry.start = now; }
     entry.count++;
@@ -26,10 +37,10 @@ export class WebServer {
     next();
   }
   #protectQuickTunnel(req, res, next) {
-    const hostname = String(req.hostname || '').toLowerCase();
-    if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1') return next();
     const tunnel = this.app.cloudflareTunnel;
-    if (!tunnel?.isReady) return next();
+    if (isLoopbackRequest(req)) return next();
+    if (!tunnel?.enabled) return next();
+    if (!tunnel.isReady || !tunnel.accessToken || !tunnel.accessPrefix) return res.status(503).type('text/plain').send('OCARLIZ dashboard is temporarily unavailable while its secure tunnel reconnects.');
 
     const prefix = tunnel.accessPrefix;
     const requestPath = req.path;
@@ -48,17 +59,24 @@ export class WebServer {
   async start() {
     const server = express();
     server.disable('x-powered-by');
-    server.set('trust proxy', 1);
+    server.set('trust proxy', false);
     server.use(helmet({ contentSecurityPolicy: { directives: {
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
       fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
     } } }));
+    server.use((req, res, next) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+      res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+      next();
+    });
     server.use((req, res, next) => this.#rateLimit(req, res, next));
     server.use((req, res, next) => this.#protectQuickTunnel(req, res, next));
     server.use(express.json({ limit: '32kb' }));
-    server.use('/assets', express.static(path.resolve('assets'), { maxAge: '1d', fallthrough: false }));
-    server.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+    server.use('/assets', express.static(ASSETS_DIR, { maxAge: '7d', immutable: true, fallthrough: false, dotfiles: 'deny', index: false }));
+    server.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h', dotfiles: 'deny', index: 'index.html' }));
 
+    server.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
     server.get('/api/health', (req, res) => res.json({
       ok: true,
       name: this.app.config.botName,
@@ -98,14 +116,17 @@ export class WebServer {
           this.app.weather.current().catch(error => ({ error: error.message, location: this.app.config.weather.location }))
         ]);
         res.json({ system, ai, weather, commands: this.app.registry.list({ includeOwner: false }).length, groups: this.app.databases.get('group-metadata').size, users: this.app.databases.get('users').size, cache: this.app.groups.stats() });
-      } catch (error) { res.status(503).json({ error: error.message }); }
+      } catch (error) { this.app.logger.warn({ err: error }, 'Dashboard telemetry request failed'); res.status(503).json({ error: 'Dashboard telemetry temporarily unavailable' }); }
     });
     server.get('/api/leaderboard', (req, res) => res.json({ users: this.app.leaderboard.topUsers(20), commands: this.app.leaderboard.topCommands(20) }));
     server.get('/api/game-leaderboard', (req, res) => {
       const users = this.app.databases.get('users').values().map(user => ({ name: user.name, wins: user.gameWins || 0, played: user.gamePlayed || 0 })).sort((a,b) => b.wins - a.wins).slice(0, 10);
       res.json({ users });
     });
-    server.get('/commands/:name', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+    server.get('/commands/:name', (req, res) => {
+      if (!/^[a-z0-9-]{1,48}$/i.test(String(req.params.name || ''))) return res.status(404).end();
+      res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+    });
     server.get('/play', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 
     this.server = await new Promise((resolve, reject) => {
