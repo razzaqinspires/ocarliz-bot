@@ -111,7 +111,11 @@ export default {
       const game = await ctx.app.games.move(ctx.chatId, ctx.senderId, position - 1);
       return showBoard(ctx, game);
     }
-    if (existing?.status === 'active' || existing?.status === 'pending') {\n      if (!ctx.serialized.isGroup && existing.mode !== 'ai') return ctx.reply('Duel ini hanya tersedia di grup asal.');\n      if (action !== 'ai' && !ctx.serialized.isGroup) return ctx.reply('Untuk memulai atau melanjutkan permainan AI di chat pribadi, gunakan .tictactoe ai.');\n      return showBoard(ctx, existing);\n    }
+    if (existing?.status === 'active' || existing?.status === 'pending') {
+      if (!ctx.serialized.isGroup && existing.mode !== 'ai') return ctx.reply('Duel ini hanya tersedia di grup asal.');
+      if (action !== 'ai' && !ctx.serialized.isGroup) return ctx.reply('Untuk memulai atau melanjutkan permainan AI di chat pribadi, gunakan .tictactoe ai.');
+      return showBoard(ctx, existing);
+    }
 
     const mentioned = ctx.serialized.mentions[0];
     if (!mentioned && action !== 'ai') {
