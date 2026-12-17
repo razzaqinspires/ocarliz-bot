@@ -17,3 +17,16 @@ test('extractQuickTunnelUrl accepts a trycloudflare URL from cloudflared output'
   );
   assert.equal(extractQuickTunnelUrl('connection established without a public URL'), null);
 });
+
+import { isLoopbackRequest } from '../src/web/web-server.js';
+
+test('local loopback requests bypass public tunnel access gate', () => {
+  assert.equal(isLoopbackRequest({ socket: { remoteAddress: '127.0.0.1' }, headers: {} }), true);
+});
+
+test('Cloudflare-proxied requests are not mistaken for local requests', () => {
+  assert.equal(isLoopbackRequest({
+    socket: { remoteAddress: '127.0.0.1' },
+    headers: { 'cf-connecting-ip': '203.0.113.10', 'cf-ray': 'test-ray' }
+  }), false);
+});
