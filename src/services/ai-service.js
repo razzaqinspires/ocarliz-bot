@@ -115,7 +115,7 @@ export class AIService {
   }
 
   async #refreshLongTermMemory(userId, userName, previousMemory, history) {
-    const turns = Math.floor(history.length / 2);
+    const turns = arguments[4] || 0;
     if (!turns || turns % MEMORY_UPDATE_INTERVAL !== 0) return previousMemory;
     const prompt = [
       'Perbarui memori jangka panjang pengguna berdasarkan percakapan terbaru.',
@@ -143,13 +143,13 @@ export class AIService {
   }
 
   async chat(userId, userName, message) {
-    if (this.config.ai.provider === 'disabled' && !this.config.ai.fallbackEnabled) return 'AI sedang dinonaktifkan oleh administrator.';
     return this.#withUserLock(userId, async () => {
       const historyDb = this.databases.get('ai-history');
       const memoryDb = this.databases.get('ai-memory');
       const history = cleanHistory(historyDb.get(userId, []));
       const memoryRecord = memoryDb.get(userId, { summary: '', updatedAt: 0, version: 1 });
       const memory = typeof memoryRecord?.summary === 'string' ? memoryRecord.summary : '';
+      const turnCount = Math.max(0, Number(memoryRecord?.turnCount) || 0) + 1;
       const userText = safeText(message, 5000);
       const messages = [
         { role: 'system', content: this.#systemPrompt(userName, memory) },
@@ -160,9 +160,11 @@ export class AIService {
       const answer = safeText(result.answer, 3500);
       const nextHistory = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, nextHistory);
-      const updatedMemory = await this.#refreshLongTermMemory(userId, userName, memory, nextHistory);
+      const updatedMemory = await this.#refreshLongTermMemory(userId, userName, memory, nextHistory, turnCount);
       if (updatedMemory !== memory) {
-        await memoryDb.set(userId, { summary: updatedMemory, updatedAt: Date.now(), version: 1 });
+        await memoryDb.set(userId, { summary: updatedMemory, updatedAt: Date.now(), turnCount, version: 1 });
+      } else {
+        await memoryDb.set(userId, { ...memoryRecord, turnCount, version: 1 });
       }
       return answer;
     });
