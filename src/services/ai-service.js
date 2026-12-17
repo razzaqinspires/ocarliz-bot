@@ -114,8 +114,8 @@ export class AIService {
     }
   }
 
-  async #refreshLongTermMemory(userId, userName, previousMemory, history) {
-    const turns = arguments[4] || 0;
+  async #refreshLongTermMemory(userId, userName, previousMemory, history, turnCount) {
+    const turns = turnCount;
     if (!turns || turns % MEMORY_UPDATE_INTERVAL !== 0) return previousMemory;
     const prompt = [
       'Perbarui memori jangka panjang pengguna berdasarkan percakapan terbaru.',
