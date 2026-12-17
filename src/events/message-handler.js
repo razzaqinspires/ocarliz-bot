@@ -65,7 +65,7 @@ export class MessageHandler {
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
 
-    const notify = text => sock.sendMessage(serialized.chatId, { text: `${text}\n\n🌐 ${this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)}` }, { quoted: message });
+    const notify = text => { const base = this.app.publicBaseUrl || this.app.config.publicBaseUrl; return sock.sendMessage(serialized.chatId, { text: `${text}\n\n🛡️ Pusat Anti-Spam: ${base}/antispam` }, { quoted: message }); };
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
     if (ban && !isStatusCommand) return;
