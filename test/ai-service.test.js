@@ -8,14 +8,14 @@ class MemoryDB {
   async set(key, value) { this.rows.set(key, structuredClone(value)); }
 }
 
-function makeService({ provider = 'disabled', apiKey = 'test-key' } = {}) {
+function makeService({ provider = 'disabled', apiKey = 'test-key', tgptEnabled = false, execFileAsync } = {}) {
   const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()]]);
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
-    provider, tgptEnabled: false, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
+    provider, tgptEnabled, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
     geminiApiKey: apiKey, geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
   } };
-  return { service: new AIService(config, { get: name => dbs.get(name) }, logger), dbs };
+  return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync }), dbs };
 }
 
 test('uses Gemini fallback when Ollama is disabled and stores conversation history', async t => {
@@ -72,4 +72,51 @@ test('refreshes and persists long-term memory every four user turns', async t =>
   assert.match(memory.summary, /OCARLIZ BOT/);
   assert.equal(dbs.get('ai-history').get('user-memory', []).length, 8);
   assert.equal(call, 5);
+});
+
+
+test('runs tgpt in non-interactive quiet whole-response mode after Ollama fails', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => { throw new Error('Ollama offline'); };
+  let invocation;
+  const { service } = makeService({
+    provider: 'ollama',
+    tgptEnabled: true,
+    apiKey: '',
+    execFileAsync: async (...args) => {
+      invocation = args;
+      return { stdout: 'Jawaban dari tgpt.' };
+    }
+  });
+
+  assert.equal(await service.chat('tgpt-user', 'Pengguna', 'Tes fallback'), 'Jawaban dari tgpt.');
+  assert.equal(invocation[0], 'tgpt');
+  assert.deepEqual(invocation[1].slice(0, 2), ['--quiet', '--whole']);
+  assert.match(invocation[1][2], /Tes fallback/);
+  assert.equal(service.providerState.active, 'tgpt');
+});
+
+test('tgpt exit code 130 is treated as provider failure and Gemini fallback continues', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async url => {
+    if (String(url).includes('127.0.0.1')) throw new Error('Ollama offline');
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Gemini mengambil alih.' }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { service } = makeService({
+    provider: 'ollama',
+    tgptEnabled: true,
+    execFileAsync: async () => {
+      const error = new Error('Command failed');
+      error.code = 130;
+      error.killed = true;
+      throw error;
+    }
+  });
+
+  assert.equal(await service.chat('tgpt-timeout', 'Pengguna', 'Tes'), 'Gemini mengambil alih.');
+  assert.equal(service.providerState.active, 'gemini');
 });
