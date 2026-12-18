@@ -8,12 +8,12 @@ class MemoryDB {
   async set(key, value) { this.rows.set(key, structuredClone(value)); }
 }
 
-function makeService({ provider = 'disabled', apiKey = 'test-key', apiKeys, tgptEnabled = false, execFileAsync } = {}) {
+function makeService({ provider = 'disabled', apiKeys = ['test-key'], tgptEnabled = false, execFileAsync } = {}) {
   const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()], ['ai-provider-state', new MemoryDB()]]);
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
     provider, tgptEnabled, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
-    geminiApiKey: apiKey, geminiApiKeys: apiKeys || [apiKey].filter(Boolean), geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
+    geminiApiKeys, geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
   } };
   return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync }), dbs };
 }
@@ -83,7 +83,7 @@ test('runs tgpt in non-interactive quiet whole-response mode after Ollama fails'
   const { service } = makeService({
     provider: 'ollama',
     tgptEnabled: true,
-    apiKey: '',
+    apiKeys: [],
     execFileAsync: async (...args) => {
       invocation = args;
       return { stdout: 'Jawaban dari tgpt.' };
@@ -137,7 +137,7 @@ test('rotates to the next Gemini API key when the current key reaches quota', as
       candidates: [{ content: { parts: [{ text: 'Berhasil dengan kunci kedua.' }] } }]
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const { service, dbs } = makeService({ apiKey: '', apiKeys: ['key-one', 'key-two'] });
+  const { service, dbs } = makeService({ apiKeys: ['key-one', 'key-two'] });
   assert.equal(await service.chat('rotation-user', 'Pengguna', 'Tes rotasi'), 'Berhasil dengan kunci kedua.');
   assert.deepEqual(used, ['key-one', 'key-two']);
   const checkpoint = dbs.get('ai-provider-state').get('gemini-key-rotation', {});
@@ -150,7 +150,7 @@ test('persists user prompt before provider generation so interrupted turns can r
   globalThis.fetch = async () => new Response(JSON.stringify({
     error: { status: 'UNAVAILABLE', message: 'provider offline' }
   }), { status: 503, headers: { 'content-type': 'application/json' } });
-  const { service, dbs } = makeService({ apiKey: 'key-one' });
+  const { service, dbs } = makeService({ apiKeys: ['key-one'] });
   await assert.rejects(service.chat('checkpoint-user', 'Pengguna', 'Simpan checkpoint ini'));
   const history = dbs.get('ai-history').get('checkpoint-user', []);
   assert.equal(history.at(-1).role, 'user');
