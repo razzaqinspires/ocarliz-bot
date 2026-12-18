@@ -23,7 +23,7 @@ export class MessageHandler {
     const key = String(chatId) + '|#|' + text;
     const now = Date.now();
     const live = (this.outboundEchoes.get(key) || []).filter(expiry => expiry > now);
-    live.push(now + 20000);
+    live.push(now + 8000);
     this.outboundEchoes.set(key, live);
     if (this.outboundEchoes.size > 2000) {
       for (const [entryKey, expiries] of this.outboundEchoes) {
