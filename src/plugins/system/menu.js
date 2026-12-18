@@ -41,15 +41,24 @@ export default {
       energy:profile.energy,xp:profile.xp,coins:wallet.coins||0,points:profile.points||0,
       rank,warnings:profile.warnings||0,uptime:telemetry?.bot?.uptime||'—'
     });
-    const body=[
-      '*'+String(ctx.app.config.botName||'OCARLIZ BOT').toUpperCase()+' — COMMAND CENTER*',
-      commands.length+' commands · '+categories.length+' categories · ONLINE',
-      'Energy '+profile.energy+'% · Lv.'+level.level+' '+rank+' · XP '+Number(profile.xp||0).toLocaleString('id-ID'),
+    const body = [
+      '*' + String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase() + ' — COMMAND CENTER*',
+      commands.length + ' perintah tersedia dalam ' + categories.length + ' kategori.',
       '',
-      ...menuGroups.map(group=>group.icon+' *'+group.label+'*\n'+group.commands.map(name=>'› '+name).join('  ·  ')),
+      '*PROFIL SINGKAT*',
+      'Level: ' + level.level + ' · ' + rank,
+      'Energy: ' + profile.energy + '%',
+      'Total XP: ' + Number(profile.xp || 0).toLocaleString('id-ID'),
       '',
-      'Gunakan '+prefix+'help [perintah] untuk detail command.'
-    ].join('\n');
+      '*DAFTAR PERINTAH*',
+      '',
+      ...menuGroups.flatMap(group => [
+        group.icon + ' *' + group.label + '*',
+        ...group.commands.map(name => '› ' + name),
+        ''
+      ]),
+      'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.'
+    ].join('\\n');
     const base=ctx.publicUrl||ctx.app.publicBaseUrl;
     await ctx.reply(body,{
       image,
