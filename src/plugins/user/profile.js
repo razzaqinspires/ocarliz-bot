@@ -8,6 +8,7 @@ export default {
     const level=levelFromXp(ctx.user.xp||0);
     const wallet=ctx.app.databases.get('economy').get(ctx.senderId,{coins:0});
     const commandHits=Object.values(ctx.user.commandHits||{}).reduce((a,b)=>a+b,0);
+    const premium = ctx.app.premium.getStatus(ctx.senderId);
     const image=await ctx.app.canvas.profile({
       name:ctx.user.name||ctx.senderName,level:level.level,progress:level.progress,
       closeness:ctx.user.aiCloseness||0,mood:ctx.user.aiMood||'calm',energy:ctx.user.energy,
@@ -38,9 +39,14 @@ export default {
       'Relationship level: ' + (ctx.user.aiRelationshipLevel || 1),
       'Mood: ' + (ctx.user.aiMood || 'calm'),
       '',
+      '*PREMIUM MEMBERSHIP*',
+      'Status: ' + (premium.active ? 'PREMIUM' : 'FREE'),
+      'Sisa waktu: ' + (premium.active ? premium.remainingLabel : '—'),
+      'Berakhir: ' + (premium.active ? new Date(premium.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—'),
+      '',
       '*ACCOUNT SAFETY*',
       'Warnings: ' + (ctx.user.warnings || 0) + ' / 5'
     ].join('\n');
-    await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY'});
+    await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY',quickReplies:[{text:'Premium plans',id:'.premium'},{text:'Refresh profile',id:'.profile'}]});
   }
 };
