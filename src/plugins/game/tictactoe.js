@@ -325,8 +325,8 @@ export default {
       const opponentToken = await ctx.app.games.issueWebToken(game, mentioned);
       const inviteUrl = ctx.publicUrl ? ctx.publicUrl + '/play/' + game.id + '/' + opponentToken : null;
       await ctx.reply(
-        '@' + mentioned.split('@')[0] + ', undangan pertandingan Tic-Tac-Toe dari ' + ctx.senderName + '.\\n'
-        + 'Taruhan: ' + bet.toLocaleString('id-ID') + ' coin.\\n'
+        '@' + mentioned.split('@')[0] + ', undangan pertandingan Tic-Tac-Toe dari ' + ctx.senderName + '.\n'
+        + 'Taruhan: ' + bet.toLocaleString('id-ID') + ' coin.\n'
         + 'Konfirmasi undangan melalui tombol berikut atau perintah di grup ini.',
         {
           mentions: [mentioned],
