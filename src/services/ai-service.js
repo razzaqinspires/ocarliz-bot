@@ -1,6 +1,7 @@
 import { safeText } from '../utils/text.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createHash } from 'node:crypto';
 
 const execFileAsync = promisify(execFile);
 
@@ -22,6 +23,7 @@ export class AIService {
     this.databases = databases;
     this.logger = logger;
     this.providerState = { active: 'unknown', lastError: null, lastCheckedAt: 0 };
+    this.providerDb = databases.get('ai-provider-state');
     this.userQueues = new Map();
   }
 
@@ -98,9 +100,14 @@ export class AIService {
     return answer;
   }
 
-  async #callFallback(messages) {
-    const apiKey = this.config.ai.geminiApiKey;
-    if (!apiKey) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEY.');
+  #geminiKeyPool() {
+    const configured = this.config.ai.geminiApiKeys?.length
+      ? this.config.ai.geminiApiKeys
+      : [this.config.ai.geminiApiKey].filter(Boolean);
+    return [...new Map(configured.map(key => [createHash('sha256').update(key).digest('hex').slice(0, 16), key])).entries()];
+  }
+
+  async #callGeminiWithKey(messages, apiKey) {
     const model = this.config.ai.geminiModel || 'gemini-2.5-flash';
     const system = messages.find(item => item.role === 'system')?.content || '';
     const contents = messages
@@ -122,12 +129,61 @@ export class AIService {
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       const reason = detail.error?.status || detail.error?.message || ('HTTP ' + response.status);
-      throw new Error('Gemini fallback failed: ' + safeText(reason, 180));
+      const error = new Error('Gemini HTTP ' + response.status + ': ' + safeText(reason, 160));
+      error.status = response.status;
+      error.providerStatus = detail.error?.status || '';
+      throw error;
     }
     const result = await response.json();
     const answer = result.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
-    if (!answer) throw new Error('Gemini fallback returned an empty response.');
+    if (!answer) throw new Error('Gemini returned an empty response.');
     return answer;
+  }
+
+  async #callFallback(messages) {
+    const pool = this.#geminiKeyPool();
+    if (!pool.length) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEY or GEMINI_API_KEYS.');
+    const state = this.providerDb.get('gemini-key-rotation', { nextIndex: 0, keys: {} });
+    const now = Date.now();
+    const startIndex = Math.max(0, Number(state.nextIndex) || 0) % pool.length;
+    const errors = [];
+    for (let offset = 0; offset < pool.length; offset++) {
+      const index = (startIndex + offset) % pool.length;
+      const [fingerprint, apiKey] = pool[index];
+      const keyState = state.keys?.[fingerprint] || {};
+      if (keyState.disabled || Number(keyState.cooldownUntil) > now) continue;
+      try {
+        const answer = await this.#callGeminiWithKey(messages, apiKey);
+        state.nextIndex = (index + 1) % pool.length;
+        state.keys ||= {};
+        state.keys[fingerprint] = { lastSuccessAt: now, cooldownUntil: 0, disabled: false };
+        await this.providerDb.set('gemini-key-rotation', state);
+        this.providerState = { active: 'gemini', lastError: errors.length ? errors.at(-1) : null, lastCheckedAt: now };
+        return answer;
+      } catch (error) {
+        const status = Number(error.status) || 0;
+        const permanent = status === 400 || status === 401 || status === 403;
+        const limited = status === 429 || /RESOURCE_EXHAUSTED|QUOTA_EXCEEDED/i.test(error.providerStatus || error.message);
+        state.keys ||= {};
+        state.keys[fingerprint] = {
+          disabled: permanent,
+          cooldownUntil: limited ? now + 15 * 60 * 1000 : 0,
+          lastFailureAt: now,
+          lastStatus: status || null
+        };
+        errors.push('key ' + (index + 1) + ': ' + safeText(error.message, 150));
+        this.logger.warn({ keyIndex: index + 1, status: status || 'network', cooldown: limited ? '15m' : permanent ? 'until key/config changes' : 'none' }, 'Gemini key failed; rotating to next key');
+      }
+    }
+    state.nextIndex = (startIndex + 1) % pool.length;
+    await this.providerDb.set('gemini-key-rotation', state);
+    const usable = pool.some(([fingerprint]) => {
+      const item = state.keys?.[fingerprint] || {};
+      return !item.disabled && Number(item.cooldownUntil || 0) <= Date.now();
+    });
+    throw new Error(usable
+      ? 'All Gemini keys failed for this request: ' + errors.join(' | ')
+      : 'All Gemini API keys are disabled or rate-limited. Check quota/credentials; rate-limited keys will be retried after cooldown.');
   }
 
   async #generate(messages) {
@@ -205,9 +261,11 @@ export class AIService {
         ...history.slice(-this.config.ai.maxHistory * 2),
         { role: 'user', content: userText }
       ];
+      const checkpointHistory = [...history, { role: 'user', content: userText }].slice(-MAX_HISTORY_MESSAGES);
+      await historyDb.set(userId, checkpointHistory);
       const result = await this.#generate(messages);
       const answer = safeText(result.answer, 3500);
-      const nextHistory = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
+      const nextHistory = [...checkpointHistory, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, nextHistory);
       try {
         const updatedMemory = await this.#refreshLongTermMemory(userId, userName, memory, nextHistory, turnCount);
@@ -267,6 +325,7 @@ export class AIService {
       active: this.providerState.active,
       model: providers[this.providerState.active]?.model || null,
       fallbackOrder: ['ollama', 'tgpt', 'gemini'],
+      geminiKeyPoolSize: this.#geminiKeyPool().length,
       providers,
       lastError: this.providerState.lastError,
       lastCheckedAt: this.providerState.lastCheckedAt
