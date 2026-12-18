@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl } from '../src/services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -15,15 +15,20 @@ test('public mode allows users and owner but always blocks ebot', () => {
   assert.equal(canAccessInMode({ mode: 'public', isEbot: true, ebotEnabled: true }), false);
 });
 
-test('only fromMe self-chat messages from the bot account are ebot messages', () => {
+test('fromMe private messages are authored by the bot, not the remote chat peer', () => {
   const sock = { user: { id: '6281234567890:4@s.whatsapp.net', lid: '123456789012345@lid' } };
-  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '6281234567890@s.whatsapp.net' } }, sock), true);
-  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '123456789012345@lid' } }, sock), true);
-  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '6289999999999@s.whatsapp.net' } }, sock), false);
-  assert.equal(isEbotSelfMessage({ key: { fromMe: false, remoteJid: '6281234567890@s.whatsapp.net' } }, sock), false);
-  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '1234567890-123@g.us' } }, sock), false);
+  const outgoingToPeer = { key: { fromMe: true, remoteJid: '6289999999999@s.whatsapp.net', remoteJidAlt: '999888777666@lid' } };
+  const incomingFromPeer = { key: { fromMe: false, remoteJid: '999888777666@lid', remoteJidAlt: '6289999999999@s.whatsapp.net' } };
+  assert.equal(isEbotSelfMessage(outgoingToPeer), true);
+  assert.equal(isEbotSelfMessage(incomingFromPeer), false);
+  assert.deepEqual(resolveBotIdentity(sock), {
+    senderId: '123456789012345@lid',
+    senderLid: '123456789012345@lid',
+    senderPn: '6281234567890@s.whatsapp.net',
+    senderAlternate: '6281234567890@s.whatsapp.net'
+  });
+  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '120363012345678901@g.us' } }), false);
 });
-
 
 test('Ebot group messages are recognized only when sent by the connected bot account', () => {
   const ownGroupMessage = { key: { fromMe: true, remoteJid: '120363012345678901@g.us' } };
