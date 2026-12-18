@@ -16,8 +16,9 @@ function cleanHistory(items) {
 }
 
 export class AIService {
-  constructor(config, databases, logger) {
+  constructor(config, databases, logger, dependencies = {}) {
     this.config = config;
+    this.execFileAsync = dependencies.execFileAsync || execFileAsync;
     this.databases = databases;
     this.logger = logger;
     this.providerState = { active: 'unknown', lastError: null, lastCheckedAt: 0 };
@@ -77,7 +78,7 @@ export class AIService {
     try {
       // tgpt's quiet + whole flags make it suitable for a non-interactive bot process.
       // Keep the prompt as one argv item; execFile does not invoke a shell.
-      ({ stdout } = await execFileAsync('tgpt', ['--quiet', '--whole', prompt], {
+      ({ stdout } = await this.execFileAsync('tgpt', ['--quiet', '--whole', prompt], {
         timeout: Math.max(30000, Math.min(this.config.ai.timeoutMs || 60000, 60000)),
         maxBuffer: 1024 * 1024,
         windowsHide: true,
