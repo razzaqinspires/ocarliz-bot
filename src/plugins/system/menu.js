@@ -58,7 +58,7 @@ export default {
         ''
       ]),
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.'
-    ].join('\\n');
+    ].join('\n');
     const base=ctx.publicUrl||ctx.app.publicBaseUrl;
     await ctx.reply(body,{
       image,
