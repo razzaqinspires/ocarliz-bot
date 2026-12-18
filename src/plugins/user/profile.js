@@ -15,16 +15,32 @@ export default {
       rank:ctx.app.rankForLevel(level.level),warnings:ctx.user.warnings||0,
       commandHits,messages:ctx.user.totalMessages||0,relationship:ctx.user.aiRelationshipLevel||1
     });
-    const body=[
-      '*'+(ctx.user.name||ctx.senderName)+' — PROFILE*',
-      'Rank: '+ctx.app.rankForLevel(level.level)+' · Level '+level.level,
-      'XP: '+Number(ctx.user.xp||0).toLocaleString('id-ID')+' ('+level.progress+'%)',
-      'Energy: '+ctx.user.energy+'%',
-      'Coins: '+(wallet.coins||0)+' · Points: '+(ctx.user.points||0),
-      'Command hits: '+commandHits+' · Messages: '+(ctx.user.totalMessages||0),
-      'AI closeness: '+(ctx.user.aiCloseness||0)+' · Relationship Lv.'+(ctx.user.aiRelationshipLevel||1),
-      'AI mood: '+(ctx.user.aiMood||'calm')+' · Warnings: '+(ctx.user.warnings||0)+'/5'
-    ].join('\n');
+    const body = [
+      '*' + (ctx.user.name || ctx.senderName) + ' — PROFILE*',
+      '',
+      '*PROGRESSION*',
+      'Rank: ' + ctx.app.rankForLevel(level.level),
+      'Level: ' + level.level,
+      'XP: ' + Number(ctx.user.xp || 0).toLocaleString('id-ID'),
+      'Progress: ' + level.progress + '% menuju level berikutnya',
+      '',
+      '*RESOURCES*',
+      'Energy: ' + ctx.user.energy + '%',
+      'Coins: ' + Number(wallet.coins || 0).toLocaleString('id-ID'),
+      'Points: ' + Number(ctx.user.points || 0).toLocaleString('id-ID'),
+      '',
+      '*ACTIVITY*',
+      'Command usage: ' + commandHits,
+      'Messages: ' + Number(ctx.user.totalMessages || 0).toLocaleString('id-ID'),
+      '',
+      '*AI RELATIONSHIP*',
+      'Closeness: ' + (ctx.user.aiCloseness || 0),
+      'Relationship level: ' + (ctx.user.aiRelationshipLevel || 1),
+      'Mood: ' + (ctx.user.aiMood || 'calm'),
+      '',
+      '*ACCOUNT SAFETY*',
+      'Warnings: ' + (ctx.user.warnings || 0) + ' / 5'
+    ].join('\\n');
     await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY'});
   }
 };
