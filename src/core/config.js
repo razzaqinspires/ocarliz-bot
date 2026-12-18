@@ -41,7 +41,10 @@ const settingsSchema = z.object({
     tgptEnabled: z.boolean().default(true),
     baseUrl: z.string().url(),
     model: z.string().min(1),
+    premiumModel: z.string().default(''),
+    premiumContextTokens: z.number().int().min(4096).max(131072).default(32768),
     geminiModel: z.string().min(1),
+    geminiPremiumModel: z.string().min(1).default('gemini-2.5-pro'),
     timeoutMs: z.number().int().min(1000).max(180000),
     maxHistory: z.number().int().min(2).max(40)
   }),
@@ -104,9 +107,12 @@ export const config = freeze({
     tgptEnabled: raw.ai.tgptEnabled,
     baseUrl: raw.ai.baseUrl.replace(/\/$/, ''),
     model: raw.ai.model,
+    premiumModel: raw.ai.premiumModel.trim(),
+    premiumContextTokens: raw.ai.premiumContextTokens,
     // API keys are credentials; read only from GEMINI_API_KEYS / host secrets.
     geminiApiKeys: [...new Set(String(process.env.GEMINI_API_KEYS ?? '').split(/[\s,;]+/).map(value => value.trim()).filter(Boolean))],
     geminiModel: raw.ai.geminiModel,
+    geminiPremiumModel: raw.ai.geminiPremiumModel,
     timeoutMs: raw.ai.timeoutMs,
     maxHistory: raw.ai.maxHistory
   }),
