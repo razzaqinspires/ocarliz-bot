@@ -121,7 +121,9 @@ export class AIService {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { temperature: profile.premium ? 0.4 : 0.7, maxOutputTokens: profile.premium ? 8192 : 2048 }
+        generationConfig: profile.premium
+          ? { temperature: 1, maxOutputTokens: 12288, thinkingConfig: { thinkingBudget: 16384 } }
+          : { temperature: 0.7, maxOutputTokens: 2048 }
       }),
       signal: AbortSignal.timeout(Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)))
     });
