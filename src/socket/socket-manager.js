@@ -118,7 +118,8 @@ export class SocketManager {
     };
     const rawRelayMessage = sock.relayMessage.bind(sock);
     sock.relayMessage = async (jid, content, options) => {
-      const echoKey = this.messageHandler.rememberBotOutput(jid, content);
+      const echoKey = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock)
+        ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try { return await rawRelayMessage(jid, content, options); }
       catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
     };
