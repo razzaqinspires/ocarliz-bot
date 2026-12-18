@@ -40,7 +40,7 @@ export default {
       '',
       '*ACCOUNT SAFETY*',
       'Warnings: ' + (ctx.user.warnings || 0) + ' / 5'
-    ].join('\\n');
+    ].join('\n');
     await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY'});
   }
 };
