@@ -286,7 +286,7 @@ export default {
 
     const mentioned = ctx.serialized.mentions[0] || null;
     const botJids = [ctx.sock.user?.id, ctx.sock.user?.lid, ctx.sock.user?.phoneNumber].filter(Boolean);
-    const normalizeJid = value => String(value || '').trim().toLowerCase().replace(/:\\d+@/, '@');
+    const normalizeJid = value => String(value || '').trim().toLowerCase().replace(/:\d+@/, '@');
     const isBotTarget = Boolean(mentioned && botJids.some(jid => normalizeJid(jid) === normalizeJid(mentioned)
       || normalizeJid(jid).split('@')[0] === normalizeJid(mentioned).split('@')[0]));
     if (isBotTarget) {
@@ -298,7 +298,7 @@ export default {
 
     const mode = action === 'ai' ? 'ai' : 'pvp';
     if (mode === 'pvp' && !mentioned) return modePrompt(ctx);
-    const betArg = ctx.args.find((value, index) => index > 0 && /^\\d+$/.test(value));
+    const betArg = ctx.args.find((value, index) => index > 0 && /^\d+$/.test(value));
     const bet = Number(betArg || 0);
     if (!Number.isInteger(bet) || bet < 0 || bet > 100000) {
       return ctx.reply('Nilai taruhan harus berupa bilangan bulat antara 0 sampai 100.000 coin.');
