@@ -78,9 +78,9 @@ export class MessageHandler {
   }
   async handleMessage(sock, message) {
     if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
+    if (this.#isDuplicate(message.key?.id)) return;
     if (this.consumeBotOutputEcho(message)) return;
     const isEbot = isEbotSelfMessage(message, sock);
-    if (this.#isDuplicate(message.key?.id)) return;
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
     const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
     // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
