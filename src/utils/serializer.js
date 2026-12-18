@@ -22,12 +22,13 @@ export function extractText(message = {}) {
   const button = content.buttonsResponseMessage?.selectedButtonId;
   const template = content.templateButtonReplyMessage?.selectedId;
   const list = content.listResponseMessage?.singleSelectReply?.selectedRowId;
+  const interactiveBody = content.interactiveMessage?.body?.text;
   const interactive = content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
   let nativeId = '';
   if (interactive) {
     try { nativeId = JSON.parse(interactive)?.id || JSON.parse(interactive)?.row_id || ''; } catch { /* ignore malformed interactive payload */ }
   }
-  return String(conversation || extended || imageCaption || videoCaption || documentCaption || button || template || list || nativeId || '').trim();
+  return String(conversation || extended || imageCaption || videoCaption || documentCaption || button || template || list || interactiveBody || nativeId || '').trim();
 }
 
 export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' } = {}) {
@@ -41,12 +42,38 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
   const isCommand = Boolean(prefixUsed);
   const commandBody = isCommand ? text.slice(prefixUsed.length).trim() : '';
   const [command = '', ...args] = commandBody.split(/\s+/).filter(Boolean);
-  const context = unwrap(message.message).extendedTextMessage?.contextInfo
-    || unwrap(message.message).imageMessage?.contextInfo
-    || unwrap(message.message).videoMessage?.contextInfo
-    || {};
+  const content = unwrap(message.message);
+  const context = [
+    content.extendedTextMessage?.contextInfo,
+    content.imageMessage?.contextInfo,
+    content.videoMessage?.contextInfo,
+    content.documentMessage?.contextInfo,
+    content.buttonsResponseMessage?.contextInfo,
+    content.templateButtonReplyMessage?.contextInfo,
+    content.listResponseMessage?.contextInfo,
+    content.interactiveResponseMessage?.contextInfo
+  ].find(Boolean) || {};
   const mentioned = (context.mentionedJid || []).filter(Boolean);
-  const quoted = context.quotedMessage ? { text: extractText({ message: context.quotedMessage }), stanzaId: context.stanzaId, participant: context.participant } : null;
+  const quotedRaw = context.quotedMessage || null;
+  const quotedContent = quotedRaw ? unwrap(quotedRaw) : null;
+  const quotedType = quotedContent
+    ? Object.keys(quotedContent).find(key => key.endsWith('Message') && key !== 'messageContextInfo') || 'conversation'
+    : null;
+  const quotedSender = context.participant || context.remoteJid || null;
+  const quoted = quotedRaw ? {
+    text: extractText({ message: quotedRaw }),
+    stanzaId: context.stanzaId || null,
+    participant: context.participant || null,
+    senderId: quotedSender,
+    remoteJid: context.remoteJid || identity.chatId,
+    chatId: identity.chatId,
+    type: quotedType,
+    mtype: quotedType,
+    msg: quotedContent?.[quotedType] ?? quotedContent?.conversation ?? null,
+    message: quotedRaw,
+    raw: quotedRaw,
+    key: { remoteJid: identity.chatId, id: context.stanzaId || null, participant: context.participant || undefined }
+  } : null;
   const senderPnNumber = jidNumber(identity.senderId);
   return {
     raw: message,
