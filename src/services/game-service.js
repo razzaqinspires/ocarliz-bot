@@ -1,4 +1,12 @@
 import { randomBytes } from 'node:crypto';
+
+function createSessionId() {
+  return `${Date.now()}-${randomBytes(6).toString('hex')}`;
+}
+
+function isOpaqueSessionId(value) {
+  return typeof value === 'string' && /^\\d+-[a-f0-9]{12}$/.test(value);
+}
 const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 
 export function getWinner(board) {
@@ -37,7 +45,7 @@ export class GameService {
     const current = db.get(chatId);
     if (current && ['active', 'pending'].includes(current.status)) throw new Error('Masih ada pertandingan aktif atau undangan yang menunggu di chat ini.');
     if (bet < 0 || bet > 100000) throw new Error('Taruhan harus di antara 0 sampai 100000 koin.');
-    const game = { id: `${Date.now()}-${randomBytes(6).toString('hex')}`, chatId, creatorId, opponentId, mode, bet, board: Array(9).fill(null), turn: 'X', status: 'active', createdAt: Date.now(), lastMoveAt: Date.now(), winner: null, revision: 0, webTokens: { [creatorId]: randomBytes(32).toString('hex') } };
+    const game = { id: createSessionId(), chatId, creatorId, opponentId, mode, bet, board: Array(9).fill(null), turn: 'X', status: 'active', createdAt: Date.now(), lastMoveAt: Date.now(), winner: null, revision: 0, webTokens: { [creatorId]: randomBytes(32).toString('hex') } };
     await db.set(chatId, game);
     if (bet > 0) {
       const economy = this.databases.get('economy');
@@ -51,6 +59,12 @@ export class GameService {
   findById(gameId) { return this.databases.get('games').values().find(game => game.id === gameId) || null; }
   async issueWebToken(game, userId) {
     if (!game || ![game.creatorId, game.opponentId].includes(userId)) throw new Error('User bukan peserta pertandingan.');
+    // Older releases embedded creatorId.slice(-5), which could expose an @lid suffix.
+    // Rotate legacy IDs and their web tokens before issuing a new arena URL.
+    if (!isOpaqueSessionId(game.id)) {
+      game.id = createSessionId();
+      game.webTokens = {};
+    }
     game.webTokens ||= {};
     if (!game.webTokens[userId]) game.webTokens[userId] = randomBytes(32).toString('hex');
     await this.databases.get('games').set(game.chatId, game);
