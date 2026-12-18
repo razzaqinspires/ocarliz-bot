@@ -105,6 +105,22 @@ export class SocketManager {
       retryRequestDelayMs: 250
     });
     sock.__ocarlizSessionId = sessionId;
+
+    // Register outbound text before delivery so SELF-chat echoes cannot be
+    // mistaken for fresh owner prompts or commands.
+    const rawSendMessage = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (jid, content, options) => {
+      const echoKey = this.messageHandler.rememberBotOutput(jid, content);
+      try { return await rawSendMessage(jid, content, options); }
+      catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
+    };
+    const rawRelayMessage = sock.relayMessage.bind(sock);
+    sock.relayMessage = async (jid, content, options) => {
+      const echoKey = this.messageHandler.rememberBotOutput(jid, content);
+      try { return await rawRelayMessage(jid, content, options); }
+      catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
+    };
+
     this.sockets.set(sessionId, sock);
     this.app.sockets = [...this.sockets.values()];
 
