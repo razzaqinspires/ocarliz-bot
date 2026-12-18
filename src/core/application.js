@@ -13,6 +13,7 @@ import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
 import { CanvasService } from '../services/canvas-service.js';
 import { GameService } from '../services/game-service.js';
+import { PremiumService } from '../services/premium-service.js';
 import { LevelNotificationService } from '../services/level-notification-service.js';
 import { GroupService } from '../services/group-service.js';
 import { ModerationService } from '../services/moderation-service.js';
@@ -70,6 +71,7 @@ export class OcarlizApplication {
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
     this.games = new GameService(this.databases, this.logger);
+    this.premium = new PremiumService(this.databases, this.logger);
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
