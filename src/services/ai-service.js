@@ -285,7 +285,7 @@ export class AIService {
     const providers = {
       ollama: { available: false, configured: this.config.ai.provider !== 'disabled', model: this.config.ai.model },
       tgpt: { available: false, configured: Boolean(this.config.ai.tgptEnabled), model: 'tgpt CLI' },
-      gemini: { available: false, configured: Boolean(this.config.ai.geminiApiKey), model: this.config.ai.geminiModel || 'gemini-2.5-flash' }
+      gemini: { available: false, configured: this.#geminiKeyPool().length > 0, keyPoolSize: this.#geminiKeyPool().length, model: this.config.ai.geminiModel || 'gemini-2.5-flash' }
     };
 
     if (providers.ollama.configured) {
