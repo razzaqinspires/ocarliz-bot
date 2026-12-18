@@ -12,8 +12,10 @@ export function jidNumber(value) {
   return value.slice(0, -PN_SUFFIX.length).replace(/\D/g, '') || null;
 }
 
-// Baileys v7 uses the primary JID (often @lid) for addressing.
-// Alternates such as participantAlt/remoteJidAlt are metadata, not a guaranteed reverse lookup.
+// Baileys v7 separates routing identity from the alternate phone-number identity.
+// Keep remoteJid as the transport chat ID (it may be @lid); capture remoteJidAlt/
+// participantAlt as senderPn when WhatsApp supplies a PN. PN aliases are optional,
+// and a LID remains a valid canonical identity when no alternate is available.
 export function resolveMessageIdentity(key = {}) {
   if (isGroupJid(key.remoteJid)) {
     const primary = normalizeJid(key.participant || key.participantPn || key.participantAlt || '');
