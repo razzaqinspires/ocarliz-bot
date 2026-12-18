@@ -111,7 +111,7 @@ export class PremiumService {
   async chooseMethod(id, userId, code) {
     const order = this.getOrder(id);
     if (!order || order.userId !== userId) throw new Error('Invoice tidak ditemukan untuk akun Anda.');
-    if (!['awaiting_payment', 'payment_submitted'].includes(order.status)) throw new Error('Invoice tidak lagi menerima pembayaran.');
+    if (order.status !== 'awaiting_payment') throw new Error('Invoice tidak lagi menerima pembayaran.');
     const method = this.settings().methods.find(item => item.code === cleanMethod(code) && item.enabled !== false);
     if (!method) throw new Error('Metode pembayaran tidak tersedia. Periksa .premium untuk daftar terbaru.');
     order.paymentMethod = method.code;
