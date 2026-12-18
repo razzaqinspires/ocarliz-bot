@@ -87,15 +87,27 @@ export class GameService {
     if (game.mode === 'pvp' && userId !== expected) throw new Error('Belum giliran Anda.');
     if (game.mode === 'ai' && userId !== game.creatorId) throw new Error('Hanya pemain yang boleh mengirim langkah.');
     if (game.board[index]) throw new Error('Kotak tersebut sudah terisi.');
+    if (game.mode === 'ai' && game.turn !== 'X') throw new Error('Giliran pemain tidak sinkron. Muat ulang papan sebelum melanjutkan.');
     game.board[index] = game.turn;
+    game.lastPlayerMoveIndex = index;
     game.lastMoveAt = Date.now();
     game.revision = (game.revision || 0) + 1;
     let result = getWinner(game.board);
     if (!result && game.mode === 'ai') {
       const aiIndex = chooseAiMove(game.board);
-      if (aiIndex !== undefined) game.board[aiIndex] = 'O';
+      if (Number.isInteger(aiIndex) && aiIndex >= 0 && aiIndex <= 8 && !game.board[aiIndex]) {
+        game.board[aiIndex] = 'O';
+        game.lastAiMoveIndex = aiIndex;
+        game.lastMoveAt = Date.now();
+        game.revision = (game.revision || 0) + 1;
+      }
       result = getWinner(game.board);
-    } else if (!result) game.turn = game.turn === 'X' ? 'O' : 'X';
+      // In AI mode the human always owns X; the engine replies once as O,
+      // then returns control to X for the next player action.
+      game.turn = 'X';
+    } else if (!result) {
+      game.turn = game.turn === 'X' ? 'O' : 'X';
+    }
     if (result) {
       game.status = 'finished';
       game.winner = result;
