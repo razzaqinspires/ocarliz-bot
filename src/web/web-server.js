@@ -190,19 +190,41 @@ export class WebServer {
       if (!Number.isInteger(index) || index < 0 || index > 8) return res.status(400).json({ error: 'Pilih kotak 1 sampai 9.' });
       try {
         const game = await this.app.games.moveFromWeb(req.params.id, req.params.token, index, req.body?.expectedRevision ?? null);
-        const image = await this.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE MATCH' });
-        const turnName = game.status === 'finished' ? (game.winner === 'draw' ? 'DRAW' : 'WINNER: ' + game.winner) : 'NEXT TURN: ' + game.turn;
-        const caption = 'OCARLIZ BOT · TIC-TAC-TOE\n' + game.board.map((mark, i) => (i + 1) + ': ' + (mark || '—')).join('  ') + '\n' + turnName + ' · Revision ' + (game.revision || 0);
+        const image = await this.app.canvas.ticTacToe({ board: game.board, turn: game.turn, title: game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE TIC-TAC-TOE', mode: game.mode, revision: game.revision || 0 });
+        const turnName = game.status === 'finished'
+          ? (game.winner === 'draw' ? 'Pertandingan berakhir seri' : 'Pemenang: ' + game.winner)
+          : game.mode === 'ai' ? 'Giliran Anda (X)' : 'Giliran pemain ' + game.turn;
+        const boardRows = [0, 3, 6].map(start => game.board.slice(start, start + 3).map((mark, offset) => (start + offset + 1) + ':' + (mark || '·')).join('   ')).join('\\n');
+        const caption = [
+          '*OCARLIZ GAME ARENA*',
+          '*TIC-TAC-TOE · ' + (game.mode === 'ai' ? 'MODE AI' : 'DUEL PEMAIN') + '*',
+          '',
+          '*STATUS SESI*',
+          (game.status === 'active' ? 'BERLANGSUNG' : 'SELESAI') + ' · ' + turnName,
+          'Revisi papan: ' + (game.revision || 0),
+          '',
+          '*PAPAN PERMAINAN*',
+          boardRows,
+          '',
+          game.status === 'active' ? 'Pilih posisi kosong melalui daftar atau balas pesan papan ini dengan angka 1–9.' : 'Pertandingan telah selesai.'
+        ].join('\\n');
         for (const sock of this.app.sockets || []) {
           try {
-            await sock.sendMessage(game.chatId, { image, caption });
-            if (game.status === 'active') await sock.sendMessage(game.chatId, {
-              text: 'Pilih posisi kosong. Giliran: ' + game.turn,
-              footer: 'Ocarliz BOT · Web/WhatsApp synchronized',
-              title: 'TIC-TAC-TOE · MOVE',
-              buttonText: 'Pilih posisi',
-              sections: [{ title: 'Sembilan posisi', rows: game.board.map((mark, i) => ({ title: 'Posisi ' + (i + 1) + (mark ? ' · ' + mark : ' · Kosong'), rowId: 'ttt:move:' + i, description: mark ? 'Sudah terisi' : 'Pilih kotak ini' })).filter((row, i) => !game.board[i]) }]
-            });
+            const boardMessage = await sock.sendMessage(game.chatId, { image, caption });
+            game.boardMessageId = boardMessage?.key?.id || null;
+            game.boardMessageChatId = game.chatId;
+            game.moveListMessageId = null;
+            if (game.status === 'active') {
+              const listMessage = await sock.sendMessage(game.chatId, {
+                text: 'Giliran: ' + turnName + '\\nPilih posisi kosong atau balas pesan papan dengan angka 1–9.',
+                footer: 'OCARLIZ BOT · WHATSAPP GAME CONTROL',
+                title: 'PILIH LANGKAH TIC-TAC-TOE',
+                buttonText: 'Pilih posisi',
+                sections: [{ title: 'Posisi yang tersedia', rows: game.board.map((mark, i) => ({ title: 'Posisi ' + (i + 1) + (mark ? ' · ' + mark : ' · Kosong'), rowId: 'ttt:move:' + i, description: mark ? 'Sudah terisi' : 'Pilih kotak ini' })).filter((row, i) => !game.board[i]) }]
+              }, { quoted: boardMessage });
+              game.moveListMessageId = listMessage?.key?.id || null;
+            }
+            await this.app.databases.get('games').set(game.chatId, game);
           } catch (error) { this.app.logger.warn({ err: error, gameId: game.id }, 'WhatsApp game update delivery failed'); }
         }
         res.json({ ok: true, revision: game.revision || 0, board: game.board, turn: game.turn, status: game.status, winner: game.winner });
