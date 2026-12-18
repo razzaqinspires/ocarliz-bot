@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { acquireInstanceLock } from '../src/core/instance-lock.js';
+import { acquireInstanceLock, isProcessRunning } from '../src/core/instance-lock.js';
 
 test('instance lock rejects a second live process and can be released', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'ocarliz-lock-'));
@@ -35,5 +35,25 @@ test('instance lock reclaims a lock owned by a dead process', async () => {
     await release();
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('instance lock checks ps when Android denies kill permission', async () => {
+  const pid = 2147483646;
+  const originalKill = process.kill;
+  process.kill = function mockedKill(targetPid, signal) {
+    if (targetPid === pid && signal === 0) {
+      const error = new Error('Operation not permitted');
+      error.code = 'EPERM';
+      throw error;
+    }
+    return originalKill.call(process, targetPid, signal);
+  };
+
+  try {
+    assert.equal(await isProcessRunning(pid), false);
+  } finally {
+    process.kill = originalKill;
   }
 });
