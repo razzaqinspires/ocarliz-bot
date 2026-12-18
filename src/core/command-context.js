@@ -102,9 +102,34 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     text: content,
     options
   });
+  const quotedRaw = serialized.quoted?.raw || serialized.quoted?.message || null;
+  const quotedMessage = quotedRaw ? {
+    key: serialized.quoted.key || { remoteJid: serialized.chatId, id: serialized.quoted.stanzaId },
+    message: quotedRaw
+  } : null;
+  const quoted = quotedMessage ? {
+    ...quotedMessage,
+    id: serialized.quoted.stanzaId,
+    sender: serialized.quoted.senderId || serialized.quoted.participant || null,
+    chat: serialized.quoted.chatId || serialized.chatId,
+    text: serialized.quoted.text || '',
+    type: serialized.quoted.type || null,
+    mtype: serialized.quoted.mtype || serialized.quoted.type || null,
+    msg: serialized.quoted.msg || null,
+    fakeObj: quotedMessage
+  } : null;
+  const m = {
+    ...message,
+    chat: serialized.chatId,
+    sender: serialized.senderId,
+    pushName: serialized.pushName,
+    text: serialized.text,
+    quoted,
+    reply: (text, options) => send(String(text ?? ''), options)
+  };
 
   return {
-    app, sock, message, serialized, plugin, user, group, isOwner, isAdmin,
+    app, sock, message, serialized, plugin, user, group, isOwner, isAdmin, m,
     chatId: serialized.chatId, senderId: serialized.senderId, senderName: serialized.pushName,
     args: serialized.args, query: serialized.query, prefix: serialized.prefixUsed || app.config.prefix, prefixes: app.config.prefixes,
     reply: (text, options) => send(text, options),
