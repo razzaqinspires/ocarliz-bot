@@ -73,11 +73,25 @@ export class AIService {
     const transcript = messages.filter(item => item.role !== 'system').slice(-12)
       .map(item => (item.role === 'assistant' ? 'Ocarliz' : 'Pengguna') + ': ' + safeText(item.content, 1800)).join('\n');
     const prompt = [system, 'Jawab pesan terakhir pengguna dengan mempertimbangkan percakapan berikut:', transcript].join('\n\n').slice(0, 12000);
-    const { stdout } = await execFileAsync('tgpt', [prompt], {
-      timeout: Math.max(90000, Math.min(this.config.ai.timeoutMs, 120000)),
-      maxBuffer: 1024 * 1024,
-      windowsHide: true
-    });
+    let stdout = '';
+    try {
+      // tgpt's quiet + whole flags make it suitable for a non-interactive bot process.
+      // Keep the prompt as one argv item; execFile does not invoke a shell.
+      ({ stdout } = await execFileAsync('tgpt', ['--quiet', '--whole', prompt], {
+        timeout: Math.max(30000, Math.min(this.config.ai.timeoutMs || 60000, 60000)),
+        maxBuffer: 1024 * 1024,
+        windowsHide: true,
+        env: process.env
+      }));
+    } catch (error) {
+      // Do not propagate execFile's "cmd" field: it contains the full prompt and chat history.
+      const reason = error?.signal
+        ? 'signal ' + error.signal
+        : Number.isInteger(error?.code)
+          ? 'exit code ' + error.code
+          : safeText(error?.message || 'unknown process error', 160);
+      throw new Error('tgpt CLI failed (' + reason + ').');
+    }
     const answer = safeText(stdout, 5000).trim();
     if (!answer) throw new Error('tgpt returned an empty response.');
     return answer;
@@ -135,7 +149,6 @@ export class AIService {
       this.providerState = { active: 'tgpt', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'tgpt' };
     } catch (error) {
-      if (error?.signal === 'SIGINT' || error?.code === 130) throw error;
       tgptError = error;
       this.logger.warn({ err: error }, 'tgpt CLI unavailable; switching to Gemini fallback');
     }
