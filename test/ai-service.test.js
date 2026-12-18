@@ -172,6 +172,8 @@ test('premium reasoning uses four advanced stages, Gemini Pro routing, and persi
   assert.equal(answer, 'Stage result 4');
   assert.equal(requests.length, 4);
   assert.ok(requests.every(item => item.url.includes('/gemini-2.5-pro:generateContent')));
+  assert.equal(requests[0].body.generationConfig.thinkingConfig.thinkingBudget, 16384);
+  assert.equal(requests[0].body.generationConfig.maxOutputTokens, 12288);
   assert.match(requests[0].body.systemInstruction.parts[0].text, /SYSTEM DECOMPOSITION/);
   assert.match(requests[1].body.systemInstruction.parts[0].text, /ENGINEERING DESIGN/);
   assert.match(requests[2].body.systemInstruction.parts[0].text, /RED TEAM/);
