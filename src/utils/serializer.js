@@ -59,7 +59,7 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
   const quotedType = quotedContent
     ? Object.keys(quotedContent).find(key => key.endsWith('Message') && key !== 'messageContextInfo') || 'conversation'
     : null;
-  const quotedSender = context.participant || context.remoteJid || null;
+  const quotedSender = context.participant || context.remoteJid || (!isGroup ? identity.chatId : null);
   const quoted = quotedRaw ? {
     text: extractText({ message: quotedRaw }),
     stanzaId: context.stanzaId || null,
