@@ -9,7 +9,11 @@ export default {
   name: 'menu', aliases: ['help-menu'], category: 'SYSTEM', usage: '',
   description: 'Menampilkan direktori perintah Ocarliz BOT dengan command cards landscape.', capabilities: ['render'], complexity: 2,
   async execute(ctx) {
-    const commands = ctx.app.registry.list({ includeOwner: Boolean(ctx.isOwner) }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
+    const ownerConfig = ctx.app.databases.get('owner-config').get('global', {});
+    const hiddenCommands = Array.isArray(ownerConfig.hiddenCommands) ? ownerConfig.hiddenCommands : [];
+    const commands = ctx.app.registry.list({ includeOwner: Boolean(ctx.isOwner) })
+      .filter(command => !hiddenCommands.includes(command.name))
+      .sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     const prefix = ctx.prefix || ctx.app.config.prefix || '.';
     const grouped = new Map();
     for (const command of commands) {
