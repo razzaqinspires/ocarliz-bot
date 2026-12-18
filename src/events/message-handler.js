@@ -1,4 +1,4 @@
-import { serializeMessage } from '../utils/serializer.js';
+import { serializeMessage, extractText } from '../utils/serializer.js';
 import { createRequire } from 'node:module';
 import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
@@ -16,7 +16,42 @@ function editDistance(a, b) {
 }
 
 export class MessageHandler {
-  constructor(app) { this.app = app; this.seen = new Map(); }
+  constructor(app) { this.app = app; this.seen = new Map(); this.outboundEchoes = new Map(); }
+  rememberBotOutput(chatId, content) {
+    const text = String(content?.text || content?.caption || content?.interactiveMessage?.body?.text || content?.extendedTextMessage?.text || content?.conversation || '').trim();
+    if (!chatId || !text) return null;
+    const key = String(chatId) + '|#|' + text;
+    const now = Date.now();
+    const live = (this.outboundEchoes.get(key) || []).filter(expiry => expiry > now);
+    live.push(now + 20000);
+    this.outboundEchoes.set(key, live);
+    if (this.outboundEchoes.size > 2000) {
+      for (const [entryKey, expiries] of this.outboundEchoes) {
+        const fresh = expiries.filter(expiry => expiry > now);
+        if (fresh.length) this.outboundEchoes.set(entryKey, fresh);
+        else this.outboundEchoes.delete(entryKey);
+        if (this.outboundEchoes.size <= 1500) break;
+      }
+    }
+    return key;
+  }
+  forgetBotOutput(key) { if (key) this.outboundEchoes.delete(key); }
+  consumeBotOutputEcho(message) {
+    if (!message?.key?.fromMe) return false;
+    const chatId = message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt;
+    const text = extractText(message);
+    if (!chatId || !text) return false;
+    const key = String(chatId) + '|#|' + text;
+    const entries = this.outboundEchoes.get(key);
+    if (!entries?.length) return false;
+    const now = Date.now();
+    const live = entries.filter(expiry => expiry > now);
+    if (!live.length) { this.outboundEchoes.delete(key); return false; }
+    live.shift();
+    if (live.length) this.outboundEchoes.set(key, live);
+    else this.outboundEchoes.delete(key);
+    return true;
+  }
   #isDuplicate(messageId) {
     if (!messageId) return false;
     const now = Date.now();
@@ -43,6 +78,7 @@ export class MessageHandler {
   }
   async handleMessage(sock, message) {
     if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
+    if (this.consumeBotOutputEcho(message)) return;
     const isEbot = isEbotSelfMessage(message, sock);
     if (this.#isDuplicate(message.key?.id)) return;
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
@@ -95,6 +131,18 @@ export class MessageHandler {
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
     if (serialized.text.startsWith(String.fromCharCode(36))) return this.#ownerOperator(sock, message, serialized, user, group);
+
+    const activeGame = this.app.games.get(serialized.chatId);
+    const quotedGameMessage = Boolean(serialized.quoted?.stanzaId
+      && [activeGame?.boardMessageId, activeGame?.moveListMessageId].filter(Boolean).includes(serialized.quoted.stanzaId));
+    if (!serialized.isCommand && activeGame?.status === 'active' && quotedGameMessage && /^[1-9]$/.test(serialized.text.trim())) {
+      serialized.command = 'tictactoe';
+      serialized.args = [serialized.text.trim()];
+      serialized.query = serialized.text.trim();
+      serialized.isCommand = true;
+      serialized.prefixUsed = 'reply';
+      return this.#dispatchCommand(sock, message, serialized, user, group);
+    }
 
     if (serialized.isCommand || serialized.text.startsWith('cmd:') || serialized.text.startsWith('ttt:')) {
       return this.#dispatchCommand(sock, message, serialized, user, group);
