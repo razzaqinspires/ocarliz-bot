@@ -170,7 +170,7 @@ export default {
   async execute(ctx) {
     let action = String(ctx.args[0] || '').toLowerCase();
     const gamesDb = ctx.app.databases.get('games');
-    const existing = ctx.app.games.get(ctx.chatId);
+    let existing = ctx.app.games.get(ctx.chatId);
 
     if (action === 'status') {
       if (!existing || !['active', 'pending'].includes(existing.status)) {
@@ -185,6 +185,7 @@ export default {
           return ctx.reply('Sesi yang sedang berjalan tidak dapat diganti. Selesaikan atau batalkan duel pemain terlebih dahulu.');
         }
         await gamesDb.delete(ctx.chatId);
+        existing = null;
       }
       action = 'ai';
     }
