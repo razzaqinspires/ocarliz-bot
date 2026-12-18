@@ -57,7 +57,7 @@ export class AIService {
         model: profile.premium ? (this.config.ai.premiumModel || this.config.ai.model) : this.config.ai.model,
         messages,
         stream: false,
-        options: { temperature: 0.7, num_ctx: this.config.ai.contextTokens || 8192 }
+        options: { temperature: profile.premium ? 0.35 : 0.7, num_ctx: profile.premium ? (this.config.ai.premiumContextTokens || 16384) : (this.config.ai.contextTokens || 8192) }
       }),
       signal: AbortSignal.timeout(this.config.ai.timeoutMs)
     });
@@ -121,7 +121,7 @@ export class AIService {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+        generationConfig: { temperature: profile.premium ? 0.4 : 0.7, maxOutputTokens: profile.premium ? 8192 : 2048 }
       }),
       signal: AbortSignal.timeout(Math.max(15000, Math.min(this.config.ai.timeoutMs, 90000)))
     });
@@ -186,7 +186,7 @@ export class AIService {
   }
 
   async #generate(messages, profile = {}) {
-    const primaryEnabled = this.config.ai.provider !== 'disabled';
+    const primaryEnabled = this.config.ai.provider !== 'disabled' && (!profile.premium || Boolean(this.config.ai.premiumModel));
     let primaryError = null;
     if (primaryEnabled) {
       try {
@@ -200,7 +200,7 @@ export class AIService {
       }
     }
     let tgptError = null;
-    if (this.config.ai.tgptEnabled) try {
+    if (!profile.premium && this.config.ai.tgptEnabled) try {
       const answer = await this.#callTgpt(messages);
       this.providerState = { active: 'tgpt', lastError: primaryError ? safeText(primaryError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'tgpt' };
