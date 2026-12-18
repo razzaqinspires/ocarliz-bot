@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { ProtectedEventBus } from '../core/event-bus.js';
 import { MessageHandler } from '../events/message-handler.js';
 import { GroupEventHandler } from '../events/group-handler.js';
+import { isEbotSelfMessage } from '../services/access-mode.js';
 
 export class SocketManager {
   constructor(app) {
@@ -110,7 +111,8 @@ export class SocketManager {
     // mistaken for fresh owner prompts or commands.
     const rawSendMessage = sock.sendMessage.bind(sock);
     sock.sendMessage = async (jid, content, options) => {
-      const echoKey = this.messageHandler.rememberBotOutput(jid, content);
+      const echoKey = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock)
+        ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try { return await rawSendMessage(jid, content, options); }
       catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
     };
