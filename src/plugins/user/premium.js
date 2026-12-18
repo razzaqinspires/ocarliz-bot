@@ -1,0 +1,140 @@
+import { PremiumService } from '../../services/premium-service.js';
+
+function methodRows(orderId, methods) {
+  return methods.map(method => ({
+    title: method.code === 'BANK' ? 'Transfer Bank' : method.code,
+    description: method.accountName ? 'Atas nama ' + method.accountName : 'Pembayaran ' + method.code,
+    id: '.premium pay ' + orderId + ' ' + method.code
+  }));
+}
+
+export default {
+  name: 'premium',
+  aliases: ['vip', 'membership'],
+  category: 'USER',
+  usage: '[status|buy <hari>|custom <hari>|pay <invoice> <metode>|paid <invoice> <referensi>]',
+  description: 'Pusat membership premium: paket fleksibel, diskon durasi, pembayaran, dan status langganan.',
+  capabilities: ['database-heavy'],
+  complexity: 3,
+  async execute(ctx) {
+    const action = String(ctx.args[0] || 'home').toLowerCase();
+    const service = ctx.app.premium;
+    const status = service.getStatus(ctx.senderId);
+
+    if (action === 'status') {
+      return ctx.reply([
+        '*OCARLIZ PREMIUM · MEMBERSHIP STATUS*',
+        'Status: ' + (status.active ? 'AKTIF' : 'FREE'),
+        'Sisa waktu: ' + status.remainingLabel,
+        'Berakhir: ' + (status.active ? new Date(status.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—'),
+        '',
+        'Perpanjangan akan ditambahkan setelah masa aktif saat ini.'
+      ].join('\n'), { quickReplies: [{ text: 'Lihat paket premium', id: '.premium' }, { text: 'Profil saya', id: '.profile' }] });
+    }
+
+    if (action === 'pay') {
+      try {
+        const { order, method } = await service.chooseMethod(ctx.args[1], ctx.senderId, ctx.args[2]);
+        const account = method.code === 'BANK'
+          ? ['Bank: ' + method.bankName, 'Nomor rekening: ' + method.accountNumber]
+          : ['Nomor tujuan: ' + method.accountNumber];
+        return ctx.reply([
+          '*INSTRUKSI PEMBAYARAN PREMIUM*',
+          'Invoice: ' + order.id,
+          'Metode: ' + method.code,
+          ...account,
+          'Penerima: ' + method.accountName,
+          '',
+          'Total: ' + PremiumService.money(order.quote.total),
+          'Catatan: transfer tepat sesuai nominal.',
+          '',
+          'Setelah membayar, kirim:',
+          '.premium paid ' + order.id + ' NOMOR_REFERENSI',
+          '',
+          'Premium aktif setelah owner memverifikasi pembayaran.'
+        ].join('\n'), { quickReplies: [{ text: 'Kirim referensi pembayaran', id: '.premium paid ' + order.id + ' REF-ISI-MANUAL' }] });
+      } catch (error) { return ctx.reply(error.message); }
+    }
+
+    if (action === 'paid') {
+      try {
+        const order = await service.submitReference(ctx.args[1], ctx.senderId, ctx.args.slice(2).join(' '));
+        return ctx.reply('Referensi pembayaran untuk invoice *' + order.id + '* telah dikirim. Status: menunggu verifikasi owner. Simpan invoice ini untuk pelacakan.');
+      } catch (error) { return ctx.reply(error.message); }
+    }
+
+    if (action === 'buy' || action === 'custom') {
+      try {
+        const days = Number(ctx.args[1]);
+        const { order, methods } = await service.createOrder(ctx.senderId, ctx.senderName, days);
+        const q = order.quote;
+        return ctx.reply([
+          '*OCARLIZ PREMIUM · INVOICE*',
+          'Invoice: ' + order.id,
+          'Durasi: ' + q.days + ' hari',
+          'Harga dasar: ' + PremiumService.money(q.subtotal),
+          'Diskon durasi: ' + q.discountPercent + '% (−' + PremiumService.money(q.discount) + ')',
+          'Biaya layanan: ' + q.feePercent + '% (' + PremiumService.money(q.fee) + ')',
+          '*TOTAL: ' + PremiumService.money(q.total) + '*',
+          '',
+          'Pilih metode pembayaran di tombol berikut.',
+          'Invoice berlaku 24 jam.'
+        ].join('\n'), {
+          nativeButtons: [{ name: 'single_select', buttonParamsJson: JSON.stringify({
+            title: 'Pilih pembayaran',
+            sections: [{ title: 'Metode tersedia', rows: methodRows(order.id, methods) }]
+          }) }],
+          footer: 'OCARLIZ PREMIUM · SECURE CHECKOUT'
+        });
+      } catch (error) { return ctx.reply(error.message); }
+    }
+
+    if (action === 'approve' || action === 'reject') {
+      if (!ctx.isOwner) return ctx.reply('Perintah verifikasi hanya dapat digunakan owner.');
+      try {
+        const order = await service.reviewOrder(ctx.args[1], ctx.senderId, action === 'approve');
+        return ctx.reply(action === 'approve'
+          ? 'Invoice ' + order.id + ' disetujui. Premium pengguna aktif sampai ' + new Date(order.premiumUntil).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + '.'
+          : 'Invoice ' + order.id + ' ditolak. Premium tidak diaktifkan.');
+      } catch (error) { return ctx.reply(error.message); }
+    }
+
+    if (action === 'pending') {
+      if (!ctx.isOwner) return ctx.reply('Daftar invoice hanya dapat dilihat owner.');
+      const rows = service.listPending();
+      return ctx.reply(['*PREMIUM · PENDING ORDERS*', '', ...(rows.length ? rows.map(item =>
+        item.id + ' · ' + item.userName + ' · ' + item.days + ' hari · ' + PremiumService.money(item.quote.total) + ' · ' + item.status
+      ) : ['Tidak ada invoice tertunda.']), '', 'Verifikasi: .premium approve ID atau .premium reject ID'].join('\n'));
+    }
+
+    const settings = service.settings();
+    const quote7 = service.quote(7);
+    const quote30 = service.quote(30);
+    const quote90 = service.quote(90);
+    const quote365 = service.quote(365);
+    return ctx.reply([
+      '*OCARLIZ PREMIUM*',
+      'Membership berbayar dengan aktivasi setelah verifikasi owner.',
+      '',
+      'Status akun: ' + (status.active ? 'PREMIUM · ' + status.remainingLabel : 'FREE'),
+      'Harga dasar: ' + PremiumService.money(settings.dailyRate) + '/hari',
+      '',
+      '*PILIH DURASI*',
+      '7 hari · ' + PremiumService.money(quote7.total),
+      '30 hari · ' + PremiumService.money(quote30.total) + ' (diskon ' + quote30.discountPercent + '%)',
+      '90 hari · ' + PremiumService.money(quote90.total) + ' (diskon ' + quote90.discountPercent + '%)',
+      '365 hari · ' + PremiumService.money(quote365.total) + ' (diskon ' + quote365.discountPercent + '%)',
+      '',
+      'Paket khusus: .premium custom JUMLAH_HARI',
+      'Contoh: .premium custom 45',
+      'Status langganan: .premium status'
+    ].join('\n'), {
+      quickReplies: [
+        { text: '7 hari', id: '.premium buy 7' },
+        { text: '30 hari', id: '.premium buy 30' },
+        { text: '90 hari', id: '.premium buy 90' }
+      ],
+      footer: 'OCARLIZ PREMIUM · MEMBERSHIP'
+    });
+  }
+};
