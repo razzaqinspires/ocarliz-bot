@@ -112,7 +112,8 @@ export class MessageHandler {
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
     if (ban && !isStatusCommand) return;
-    if (!serialized.isGroup && !isStatusCommand) {
+    const globalControls = this.app.databases.get('owner-config').get('global', {});
+    if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
       if (spam.blocked) return;
     }
@@ -178,6 +179,11 @@ export class MessageHandler {
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
     const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const governance = this.app.databases.get('owner-config').get('global', {});
+    const disabledCommands = Array.isArray(governance.disabledCommands) ? governance.disabledCommands : [];
+    if (!isOwner && disabledCommands.includes(plugin.name)) {
+      return this.#reply(sock, serialized.chatId, message, 'Perintah ini sedang dinonaktifkan oleh owner.', plugin.name);
+    }
     const isEbotMuteControl = Boolean(serialized.isEbotGroupControl
       && plugin.name === 'mute'
       && args.length === 1
@@ -192,14 +198,16 @@ export class MessageHandler {
     if (plugin.adminOnly && !isAdmin) return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
     // While muted, only an exact .mute on/off from the owner or validated Ebot may pass.
     if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) return;
-    if (serialized.isGroup && group?.antiSpam && !isOwner) {
+    if (serialized.isGroup && group?.antiSpam && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkGroupCommandSpam(serialized.chatId, serialized.senderId, text => this.#reply(sock, serialized.chatId, message, text, plugin.name), serialized.prefixUsed || this.app.config.prefix);
       if (spam.blocked) return;
     }
 
     await this.app.leaderboard.hit(plugin.name, serialized.senderId);
     const policy = await this.app.policyManager.ensureCommandPolicy(plugin);
-    const canRun = await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
+    const canRun = isOwner || governance.cooldown === false
+      ? true
+      : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
     if (!canRun) return;
 
     const ownerConfig = this.app.databases.get('owner-config').get('global', { autoReaction: this.app.config.autoReactionDefault, antiTypo: true });
@@ -209,7 +217,9 @@ export class MessageHandler {
     let energyDecision = null;
     try {
       const previousLevel = levelFromXp(user.xp || 0).level;
-      const energy = await this.app.energy.apply(serialized.senderId, 'command', serialized.text, plugin);
+      const energy = governance.energy === false
+        ? { allowed: true, decision: { energyCost: 0 }, available: user.energy || 0, user }
+        : await this.app.energy.apply(serialized.senderId, 'command', serialized.text, plugin);
       energyDecision = energy.decision;
       if (!energy.allowed) {
         await this.#reply(sock, serialized.chatId, message, `Energi tidak cukup (${energy.available.toFixed(1)}%). Perintah ini membutuhkan sekitar ${energy.decision.energyCost}%.`, plugin.name);
@@ -233,12 +243,17 @@ export class MessageHandler {
 
   async #handleAI(sock, message, serialized, user, prompt) {
     if (!prompt?.trim()) return;
-    const energy = await this.app.energy.preview(serialized.senderId, 'ai', prompt, { capabilities: ['ai'] });
+    const governance = this.app.databases.get('owner-config').get('global', {});
+    const energy = governance.energy === false
+      ? { allowed: true, decision: { energyCost: 0 }, available: user.energy || 0 }
+      : await this.app.energy.preview(serialized.senderId, 'ai', prompt, { capabilities: ['ai'] });
     if (!energy.allowed) return sock.sendMessage(serialized.chatId, { text: `Energi Anda belum cukup (${energy.available.toFixed(1)}%).` }, { quoted: message });
     try {
       const previousLevel = levelFromXp(user.xp || 0).level;
       const answer = await this.app.ai.chat(serialized.senderId, serialized.pushName, prompt);
-      const committed = await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
+      const committed = governance.energy === false
+        ? { energy: user.energy || 0 }
+        : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
       const aiTurn = await this.app.policyManager.evaluateAiTurn(prompt);
       const updated = await this.app.users.addXp(serialized.senderId, aiTurn.xpBonus, 'ai-quality');
       const currentLevel = levelFromXp(updated.xp || 0).level;
