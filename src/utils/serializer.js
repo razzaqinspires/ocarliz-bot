@@ -74,7 +74,7 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
     raw: quotedRaw,
     key: { remoteJid: identity.chatId, id: context.stanzaId || null, participant: context.participant || undefined }
   } : null;
-  const senderPnNumber = jidNumber(identity.senderId);
+  const senderPnNumber = jidNumber(identity.senderPn || identity.senderId);
   return {
     raw: message,
     key: message.key,
