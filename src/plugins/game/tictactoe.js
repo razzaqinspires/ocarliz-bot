@@ -16,117 +16,65 @@ async function showBoard(ctx, game) {
   const creator = playerName(ctx, game.creatorId, 'Player X');
   const opponent = game.mode === 'ai' ? 'Ocarliz AI' : playerName(ctx, game.opponentId, 'Player O');
   const image = await ctx.app.canvas.ticTacToe({
-    board: game.board,
-    turn: game.turn,
+    board: game.board, turn: game.turn,
     title: game.status === 'pending' ? 'MATCH INVITATION' : game.status === 'finished' ? 'MATCH FINISHED' : 'LIVE TIC-TAC-TOE',
-    mode: game.mode,
-    creator,
-    opponent,
-    status: game.status,
-    revision: game.revision || 0
+    mode: game.mode, creator, opponent, status: game.status, revision: game.revision || 0
   });
-
   const token = await ctx.app.games.issueWebToken(game, ctx.senderId);
   const webUrl = ctx.publicUrl ? ctx.publicUrl + '/play/' + game.id + '/' + token : null;
   const isAi = game.mode === 'ai';
-  const turnLabel = game.status === 'pending'
-    ? 'Menunggu konfirmasi Player O'
-    : game.status === 'finished'
-      ? (game.winner === 'draw' ? 'Pertandingan berakhir seri' : 'Pemenang: ' + (game.winner === 'X' ? creator : opponent))
-      : isAi
-        ? 'Giliran Anda (X)'
-        : 'Giliran ' + (game.turn === 'X' ? creator + ' (X)' : opponent + ' (O)');
-
+  const turnLabel = game.status === 'pending' ? 'Menunggu konfirmasi Player O'
+    : game.status === 'finished' ? (game.winner === 'draw' ? 'Pertandingan berakhir seri' : 'Pemenang: ' + (game.winner === 'X' ? creator : opponent))
+    : isAi ? 'Giliran Anda (X)' : 'Giliran ' + (game.turn === 'X' ? creator + ' (X)' : opponent + ' (O)');
   const lastAction = isAi && Number.isInteger(game.lastPlayerMoveIndex)
     ? 'Langkah terakhir: Anda memilih posisi ' + (game.lastPlayerMoveIndex + 1)
-      + (Number.isInteger(game.lastAiMoveIndex) ? '; Ocarliz AI merespons di posisi ' + (game.lastAiMoveIndex + 1) : '')
-    : null;
+      + (Number.isInteger(game.lastAiMoveIndex) ? '; Ocarliz AI merespons di posisi ' + (game.lastAiMoveIndex + 1) : '') : null;
   const statusLabel = game.status === 'active' ? 'Berlangsung' : game.status === 'pending' ? 'Menunggu konfirmasi' : 'Selesai';
   const caption = [
-    '*OCARLIZ GAME ARENA*',
-    '*TIC-TAC-TOE | ' + (isAi ? 'TANTANGAN AI' : 'DUEL PEMAIN') + '*',
-    '',
-    '*STATUS PERTANDINGAN*',
-    statusLabel + ' · ' + turnLabel,
-    'Taruhan: ' + (Number(game.bet || 0) > 0 ? Number(game.bet).toLocaleString('id-ID') + ' coin' : 'Tanpa taruhan'),
-    '',
-    '*PEMAIN*',
-    'X · ' + creator,
-    'O · ' + opponent,
-    '',
-    '*PAPAN SAAT INI*',
-    boardText(game.board),
-    ...(lastAction ? ['', lastAction] : []),
-    '',
+    '*OCARLIZ GAME ARENA*', '*TIC-TAC-TOE | ' + (isAi ? 'TANTANGAN AI' : 'DUEL PEMAIN') + '*', '',
+    '*STATUS PERTANDINGAN*', statusLabel + ' · ' + turnLabel,
+    'Taruhan: ' + (Number(game.bet || 0) > 0 ? Number(game.bet).toLocaleString('id-ID') + ' coin' : 'Tanpa taruhan'), '',
+    '*PEMAIN*', 'X · ' + creator, 'O · ' + opponent, '', '*PAPAN SAAT INI*', boardText(game.board),
+    ...(lastAction ? ['', lastAction] : []), '',
     game.status === 'active'
-      ? (isAi
-        ? 'Giliran Anda. Pilih kotak kosong melalui daftar posisi, buka Web Arena, atau balas gambar papan ini dengan angka 1–9. AI akan merespons satu kali setelah langkah valid.'
-        : 'Pemain yang mendapat giliran dapat memilih kotak kosong melalui daftar, Web Arena, atau membalas gambar papan ini dengan angka 1–9.')
-      : game.status === 'pending'
-        ? 'Menunggu Player O menerima atau menolak undangan pertandingan.'
-        : 'Pertandingan telah berakhir. Gunakan *Mulai ulang* untuk bermain kembali.'
+      ? 'Pilih kotak kosong melalui tombol *Pilih posisi*, buka Web Arena, atau reply angka 1–9 pada pesan ini.'
+      : game.status === 'pending' ? 'Menunggu Player O menerima atau menolak undangan pertandingan.'
+      : 'Pertandingan telah berakhir. Gunakan tombol *Main lagi* untuk memulai sesi baru.'
   ].join('\n');
 
-  const boardMessage = await ctx.sock.sendMessage(ctx.chatId, {
-    image,
-    caption
-  }, { quoted: ctx.message });
-  game.boardMessageId = boardMessage?.key?.id || null;
-  game.boardMessageChatId = ctx.chatId;
+  game.boardMessageId = null;
   game.moveListMessageId = null;
+  game.boardMessageChatId = ctx.chatId;
   game.updatedAt = Date.now();
   await ctx.app.databases.get('games').set(game.chatId, game);
 
-  // Keep the Web Arena CTA in the same conversation as the board (group or private).
-  const ctaChatId = ctx.chatId;
-  const quickReplies = isAi
-    ? (game.status === 'active'
-      ? [
-          { text: 'Lihat papan', id: '.tictactoe status' },
-          { text: 'Mulai ulang', id: '.tictactoe new' }
-        ]
-      : [
-          { text: 'Main lagi vs AI', id: '.tictactoe new' },
-          { text: 'Leaderboard', id: '.tictactoe leaderboard' }
-        ])
-    : [
-        { text: 'Leaderboard', id: '.tictactoe leaderboard' },
-        { text: 'Buka instruksi', id: '.tictactoe' }
-      ];
-
-  await sendCommandMessage({
-    app: ctx.app,
-    sock: ctx.sock,
-    chatId: ctaChatId,
-    message: null,
-    commandUrl: webUrl || ctx.commandUrl,
-    text: webUrl
-      ? 'Buka Web Arena untuk melanjutkan pertandingan. Papan dan progres tersinkron dengan sesi WhatsApp.'
-      : 'Web Arena belum tersedia. Lanjutkan permainan melalui daftar posisi atau reply angka 1–9.',
-    options: {
-      ...(webUrl ? { urlButton: { text: 'Buka Web Arena', url: webUrl } } : { cta: false }),
-      quickReplies,
-      footer: 'OCARLIZ BOT · GAME SESSION'
-    }
-  }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Game Arena CTA delivery failed'));
-
+  const nativeButtons = [];
   if (game.status === 'active') {
     const rows = game.board.map((mark, index) => ({
       title: 'Posisi ' + (index + 1) + (mark ? ' · ' + mark : ' · Kosong'),
-      rowId: 'ttt:move:' + index,
-      description: mark ? 'Posisi sudah terisi' : 'Pilih kotak ini'
+      description: mark ? 'Sudah terisi' : 'Pilih kotak ini',
+      id: '.tictactoe move ' + (index + 1)
     })).filter((row, index) => !game.board[index]);
-
-    const listMessage = await ctx.sock.sendMessage(ctx.chatId, {
-      text: '*KONTROL LANGKAH*\n' + turnLabel + '\nPilih posisi yang masih kosong. Anda juga dapat membalas gambar papan dengan angka 1–9.',
-      footer: 'OCARLIZ GAME ARENA',
-      title: 'PILIH POSISI',
-      buttonText: 'Pilih posisi',
-      sections: [{ title: 'Posisi yang tersedia', rows }]
-    }, { quoted: boardMessage || ctx.message });
-    game.moveListMessageId = listMessage?.key?.id || null;
-    await ctx.app.databases.get('games').set(game.chatId, game);
+    nativeButtons.push({ name: 'single_select', buttonParamsJson: JSON.stringify({
+      title: 'Pilih posisi', sections: [{ title: 'Kotak yang tersedia', rows }]
+    }) });
   }
+  if (webUrl) nativeButtons.push({ name: 'cta_url', buttonParamsJson: JSON.stringify({
+    display_text: 'Buka Web Arena', url: webUrl, merchant_url: webUrl
+  }) });
+  nativeButtons.push({ name: 'quick_reply', buttonParamsJson: JSON.stringify({
+    display_text: game.status === 'finished' ? 'Main lagi' : 'Lihat papan',
+    id: game.status === 'finished' ? '.tictactoe new' : '.tictactoe status'
+  }) });
+  if (game.status === 'active') nativeButtons.push({ name: 'quick_reply', buttonParamsJson: JSON.stringify({
+    display_text: 'Menyerah', id: '.tictactoe resign'
+  }) });
+
+  return sendCommandMessage({
+    app: ctx.app, sock: ctx.sock, chatId: ctx.chatId, message: ctx.message,
+    commandUrl: webUrl || ctx.commandUrl, text: caption,
+    options: { image, nativeButtons, cta: false, footer: 'OCARLIZ BOT · GAME SESSION' }
+  });
 }
 
 function modePrompt(ctx) {
