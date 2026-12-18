@@ -194,7 +194,7 @@ export class WebServer {
         const turnName = game.status === 'finished'
           ? (game.winner === 'draw' ? 'Pertandingan berakhir seri' : 'Pemenang: ' + game.winner)
           : game.mode === 'ai' ? 'Giliran Anda (X)' : 'Giliran pemain ' + game.turn;
-        const boardRows = [0, 3, 6].map(start => game.board.slice(start, start + 3).map((mark, offset) => (start + offset + 1) + ':' + (mark || '·')).join('   ')).join('\\n');
+        const boardRows = [0, 3, 6].map(start => game.board.slice(start, start + 3).map((mark, offset) => (start + offset + 1) + ':' + (mark || '·')).join('   ')).join('\n');
         const caption = [
           '*OCARLIZ GAME ARENA*',
           '*TIC-TAC-TOE · ' + (game.mode === 'ai' ? 'MODE AI' : 'DUEL PEMAIN') + '*',
@@ -207,7 +207,7 @@ export class WebServer {
           boardRows,
           '',
           game.status === 'active' ? 'Pilih posisi kosong melalui daftar atau balas pesan papan ini dengan angka 1–9.' : 'Pertandingan telah selesai.'
-        ].join('\\n');
+        ].join('\n');
         for (const sock of this.app.sockets || []) {
           try {
             const boardMessage = await sock.sendMessage(game.chatId, { image, caption });
@@ -216,7 +216,7 @@ export class WebServer {
             game.moveListMessageId = null;
             if (game.status === 'active') {
               const listMessage = await sock.sendMessage(game.chatId, {
-                text: 'Giliran: ' + turnName + '\\nPilih posisi kosong atau balas pesan papan dengan angka 1–9.',
+                text: 'Giliran: ' + turnName + '\nPilih posisi kosong atau balas pesan papan dengan angka 1–9.',
                 footer: 'OCARLIZ BOT · WHATSAPP GAME CONTROL',
                 title: 'PILIH LANGKAH TIC-TAC-TOE',
                 buttonText: 'Pilih posisi',
