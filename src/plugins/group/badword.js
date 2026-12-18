@@ -1,9 +1,27 @@
 export default {
-  name: 'badword', aliases: ['antibadword', 'anti-kasar'], category: 'GROUP', usage: '[on|off]', description: 'Menghapus pesan berisi daftar kata kasar dan menerapkan lima tahap warning.', groupOnly: true, ownerOnly: true, capabilities: ['database-heavy'], complexity: 1,
+  name: 'badword', aliases: ['antibadword', 'anti-kasar'], category: 'GROUP',
+  usage: '[on|off|list|add <kata>|remove <kata>|reset]',
+  description: 'Mengelola moderasi kata kasar grup dengan lima tahap warning.',
+  groupOnly: true, ownerOnly: true, capabilities: ['database-heavy'], complexity: 1,
   async execute(ctx) {
-    const value = (ctx.args[0] || '').toLowerCase();
-    if (!['on', 'off'].includes(value)) return ctx.reply('Gunakan .badword on atau .badword off.', { quickReplies: [{ text: 'Aktifkan', id: '.badword on' }, { text: 'Nonaktifkan', id: '.badword off' }] });
-    ctx.group.antiBadWord = value === 'on'; await ctx.app.groups.save(ctx.group);
-    await ctx.reply(`Anti-badword ${value === 'on' ? 'aktif' : 'nonaktif'} di grup ini.`, { quickReplies: [{ text: 'Aktifkan', id: '.badword on' }, { text: 'Nonaktifkan', id: '.badword off' }] });
+    const action = String(ctx.args[0] || 'status').toLowerCase();
+    if (action === 'on' || action === 'off') {
+      ctx.group.antiBadWord = action === 'on'; await ctx.app.groups.save(ctx.group);
+      return ctx.reply('Anti-badword ' + (ctx.group.antiBadWord ? 'aktif' : 'nonaktif') + ' di grup ini.');
+    }
+    const defaults = ['anjing', 'bangsat', 'kontol', 'memek', 'bajingan'];
+    const words = Array.isArray(ctx.group.badWords) ? [...ctx.group.badWords] : defaults;
+    if (action === 'list' || action === 'status') return ctx.reply('*DAFTAR BADWORD*\\n' + (words.length ? words.join(', ') : '(kosong)') + '\\nStatus: ' + (ctx.group.antiBadWord ? 'ON' : 'OFF'));
+    const word = ctx.args.slice(1).join(' ').trim().toLowerCase();
+    if (action === 'add' && word) { if (!words.includes(word)) words.push(word); }
+    else if (action === 'remove' && word) {
+      ctx.group.badWords = words.filter(item => item !== word); await ctx.app.groups.save(ctx.group);
+      return ctx.reply('Kata "' + word + '" dihapus dari daftar.');
+    } else if (action === 'reset') {
+      ctx.group.badWords = defaults; await ctx.app.groups.save(ctx.group);
+      return ctx.reply('Daftar badword dikembalikan ke daftar bawaan.');
+    } else return ctx.reply('Gunakan .badword on/off/list/add <kata>/remove <kata>/reset.');
+    ctx.group.badWords = words; await ctx.app.groups.save(ctx.group);
+    return ctx.reply('Kata "' + word + '" ditambahkan.');
   }
 };
