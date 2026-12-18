@@ -105,7 +105,7 @@ export const config = freeze({
     baseUrl: raw.ai.baseUrl.replace(/\/$/, ''),
     model: raw.ai.model,
     // API keys are credentials; read only from GEMINI_API_KEYS / host secrets.
-    geminiApiKeys: [...new Set(String(process.env.GEMINI_API_KEYS ?? '').split(/[\\s,;]+/).map(value => value.trim()).filter(Boolean))],
+    geminiApiKeys: [...new Set(String(process.env.GEMINI_API_KEYS ?? '').split(/[\s,;]+/).map(value => value.trim()).filter(Boolean))],
     geminiModel: raw.ai.geminiModel,
     timeoutMs: raw.ai.timeoutMs,
     maxHistory: raw.ai.maxHistory
