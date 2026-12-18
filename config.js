@@ -33,7 +33,11 @@ export default Object.freeze({
     tgptEnabled: true,
     baseUrl: 'http://127.0.0.1:11434',
     model: 'llama3.2:3b',
+    // Optional dedicated local model for Premium AI; empty uses Gemini Pro.
+    premiumModel: '',
+    premiumContextTokens: 32768,
     geminiModel: 'gemini-2.5-flash',
+    geminiPremiumModel: 'gemini-2.5-pro',
     timeoutMs: 45000,
     maxHistory: 12
   }),
