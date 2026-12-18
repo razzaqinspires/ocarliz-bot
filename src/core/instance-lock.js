@@ -30,7 +30,7 @@ export async function isProcessRunning(pid) {
       else throw new Error('Cannot safely verify process PID ' + pid + ': ' + probeError.message);
     }
 
-    const command = String(stdout || '').trim().split(/[\\s/]+/).pop();
+    const command = String(stdout || '').trim().split(/[\s/]+/).pop();
     return command === 'node' || command === 'nodejs';
   }
 }
