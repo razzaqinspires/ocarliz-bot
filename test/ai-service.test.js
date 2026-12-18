@@ -13,7 +13,7 @@ function makeService({ provider = 'disabled', apiKeys = ['test-key'], tgptEnable
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
     provider, tgptEnabled, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
-    geminiApiKeys, geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
+    geminiApiKeys: apiKeys, geminiModel: 'gemini-2.5-flash', geminiPremiumModel: 'gemini-2.5-pro', timeoutMs: 1000, maxHistory: 12
   } };
   return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync }), dbs };
 }
@@ -155,4 +155,28 @@ test('persists user prompt before provider generation so interrupted turns can r
   const history = dbs.get('ai-history').get('checkpoint-user', []);
   assert.equal(history.at(-1).role, 'user');
   assert.equal(history.at(-1).content, 'Simpan checkpoint ini');
+});
+
+test('premium reasoning uses four advanced stages, Gemini Pro routing, and persists final transcript', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url: String(url), body: JSON.parse(options.body) });
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Stage result ' + requests.length }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { service, dbs } = makeService({ provider: 'disabled', apiKeys: ['premium-key'] });
+  const answer = await service.chatPremium('premium-user', 'Pengguna', 'Rancang pabrik sensor modular');
+  assert.equal(answer, 'Stage result 4');
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every(item => item.url.includes('/gemini-2.5-pro:generateContent')));
+  assert.match(requests[0].body.systemInstruction.parts[0].text, /SYSTEM DECOMPOSITION/);
+  assert.match(requests[1].body.systemInstruction.parts[0].text, /ENGINEERING DESIGN/);
+  assert.match(requests[2].body.systemInstruction.parts[0].text, /RED TEAM/);
+  assert.match(requests[3].body.systemInstruction.parts[0].text, /VERIFIED SYNTHESIS/);
+  assert.deepEqual(dbs.get('ai-history').get('premium-user', []).map(item => item.role), ['user', 'assistant']);
+  assert.equal(dbs.get('ai-memory').get('premium-user', {}).turnCount, 1);
+  assert.equal(service.providerState.premiumStages, 4);
 });
