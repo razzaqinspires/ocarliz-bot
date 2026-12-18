@@ -321,41 +321,41 @@ export default {
     if (mode === 'pvp') {
       game.status = 'pending';
       await gamesDb.set(ctx.chatId, game);
+      const creatorToken = await ctx.app.games.issueWebToken(game, ctx.senderId);
       const opponentToken = await ctx.app.games.issueWebToken(game, mentioned);
       const inviteUrl = ctx.publicUrl ? ctx.publicUrl + '/play/' + game.id + '/' + opponentToken : null;
       await ctx.reply(
-        '@' + mentioned.split('@')[0] + ', undangan pertandingan Tic-Tac-Toe dari ' + ctx.senderName + '.\n'
-        + 'Taruhan: ' + bet.toLocaleString('id-ID') + ' coin.\n'
-        + 'Pilih Terima Duel atau Tolak Duel untuk memberikan konfirmasi.',
+        '@' + mentioned.split('@')[0] + ', undangan pertandingan Tic-Tac-Toe dari ' + ctx.senderName + '.\\n'
+        + 'Taruhan: ' + bet.toLocaleString('id-ID') + ' coin.\\n'
+        + 'Konfirmasi undangan melalui tombol berikut atau perintah di grup ini.',
         {
           mentions: [mentioned],
+          ...(inviteUrl ? { urlButton: { text: 'Buka Web Arena', url: inviteUrl } } : {}),
           quickReplies: [
             { text: 'Terima duel', id: '.ttt accept' },
             { text: 'Tolak duel', id: '.ttt decline' }
-          ]
+          ],
+          footer: 'OCARLIZ BOT · GAME INVITATION'
         }
       );
-      if (inviteUrl) {
+      if (ctx.publicUrl) {
+        const creatorUrl = ctx.publicUrl + '/play/' + game.id + '/' + creatorToken;
         await sendCommandMessage({
           app: ctx.app,
           sock: ctx.sock,
-          chatId: mentioned,
+          chatId: ctx.senderId,
           message: null,
-          commandUrl: inviteUrl,
-          text: 'Undangan Tic-Tac-Toe menunggu konfirmasi di grup asal. Tautan ini adalah akses Web Arena pribadi untuk Player O.',
+          commandUrl: creatorUrl,
+          text: 'Undangan duel telah dibuat. Ini adalah tautan Web Arena pribadi Anda sebagai Player X.',
           options: {
-            urlButton: { text: 'Buka Web Arena', url: inviteUrl },
-            quickReplies: [
-              { text: 'Terima duel', id: '.ttt accept' },
-              { text: 'Tolak duel', id: '.ttt decline' }
-            ],
-            footer: 'OCARLIZ BOT · GAME INVITATION'
+            urlButton: { text: 'Buka Web Arena', url: creatorUrl },
+            quickReplies: [{ text: 'Leaderboard', id: '.ttt leaderboard' }],
+            footer: 'OCARLIZ BOT · PRIVATE GAME ACCESS'
           }
-        }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Opponent Web Arena CTA delivery failed'));
+        }).catch(error => ctx.app.logger.warn({ err: error, gameId: game.id }, 'Creator Web Arena CTA delivery failed'));
       }
       return;
     }
-
     return showBoard(ctx, game);
   }
 };
