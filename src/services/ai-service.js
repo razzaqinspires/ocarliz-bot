@@ -280,6 +280,52 @@ export class AIService {
     });
   }
 
+  async chatPremium(userId, userName, message) {
+    return this.#withUserLock(userId, async () => {
+      const historyDb = this.databases.get('ai-history');
+      const memoryDb = this.databases.get('ai-memory');
+      const history = cleanHistory(historyDb.get(userId, []));
+      const memoryRecord = memoryDb.get(userId, { summary: '', updatedAt: 0, turnCount: 0, version: 1 });
+      const memory = typeof memoryRecord?.summary === 'string' ? memoryRecord.summary : '';
+      const userText = safeText(message, 5000);
+      const context = [
+        'Nama pengguna: ' + safeText(userName, 80),
+        'Memori relevan: ' + (memory || '(belum ada)'),
+        'Riwayat relevan:\n' + history.slice(-12).map(item => item.role.toUpperCase() + ': ' + item.content).join('\n'),
+        'Permintaan utama:\n' + userText
+      ].join('\n\n');
+      const framework = [
+        'Anda menjalankan OCARLIZ PREMIUM REASONING, mode analisis teknis tingkat lanjut.',
+        'Kerjakan analisis secara internal dan jangan mengungkap chain-of-thought privat, token pemikiran tersembunyi, atau monolog langkah demi langkah.',
+        'Berikan hasil yang dapat diaudit: asumsi eksplisit, fakta vs estimasi, keputusan, alasan ringkas, trade-off, risiko, dan cara verifikasi.',
+        'Untuk manufaktur/rekayasa: definisikan kebutuhan, fungsi produk, arsitektur sistem, material/proses bila relevan, toleransi dan kualitas, BOM tingkat konsep, alur produksi, keselamatan, biaya, pengujian, pemeliharaan, serta skalabilitas.',
+        'Untuk pemrograman/sistem: petakan requirement, modul, kontrak antarmodul, alur data, state, error path, keamanan, observability, test plan, deployment, dan rollback.',
+        'Untuk analisis umum: pecah masalah menjadi submasalah, uji asumsi dan alternatif, cari kontradiksi, nilai dampak dan ketidakpastian, lalu berikan rekomendasi yang terukur.',
+        'Jangan mengarang data, standar, hasil pengujian, harga, atau spesifikasi. Jika input kurang, nyatakan asumsi dan data yang perlu dikonfirmasi.',
+        'Jawab dalam bahasa pengguna dengan struktur yang sesuai kompleksitas. Jangan membuat jawaban panjang jika masalahnya sederhana.'
+      ].join('\n');
+      const plan = await this.#generate([
+        { role: 'system', content: framework + '\nTahap 1: buat peta masalah, requirement, batasan, asumsi, dan kriteria keberhasilan. Jangan menulis jawaban final.' },
+        { role: 'user', content: context }
+      ]);
+      const review = await this.#generate([
+        { role: 'system', content: framework + '\nTahap 2: bertindak sebagai reviewer independen. Temukan celah, kontradiksi, risiko, dependensi yang hilang, alternatif, dan cara menguji rancangan. Jangan mengulang jawaban final.' },
+        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) }
+      ]);
+      const final = await this.#generate([
+        { role: 'system', content: framework + '\nTahap 3: sintesis jawaban final berdasarkan peta analisis dan hasil review. Perbaiki kelemahan yang ditemukan. Berikan keputusan dan langkah implementasi/verifikasi yang konkret. Jangan tampilkan catatan internal atau chain-of-thought.' },
+        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) + '\n\nHASIL REVIEW:\n' + safeText(review.answer, 9000) }
+      ]);
+      const answer = safeText(final.answer, 6500);
+      const checkpoint = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
+      await historyDb.set(userId, checkpoint);
+      const turnCount = Math.max(0, Number(memoryRecord?.turnCount) || 0) + 1;
+      await memoryDb.set(userId, { ...memoryRecord, turnCount, version: 1 });
+      this.providerState = { ...this.providerState, premiumPipeline: 'plan-review-synthesis', lastCheckedAt: Date.now() };
+      return answer;
+    });
+  }
+
   async health() {
     const providers = {
       ollama: { available: false, configured: this.config.ai.provider !== 'disabled', model: this.config.ai.model },
