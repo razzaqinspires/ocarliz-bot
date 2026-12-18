@@ -8,17 +8,18 @@ function asJid(value) {
   return digits ? digits + '@s.whatsapp.net' : '';
 }
 
-export function isEbotSelfMessage(message, sock) {
-  if (!message?.key?.fromMe) return false;
-  const remoteJids = [message.key.remoteJid, message.key.remoteJidPn, message.key.remoteJidAlt]
-    .map(asJid)
-    .filter(Boolean);
-  if (!remoteJids.length || remoteJids.some(isGroupJid)) return false;
+export function resolveBotIdentity(sock) {
+  const candidates = [sock?.user?.lid, sock?.user?.id, sock?.user?.phoneNumber].map(asJid).filter(Boolean);
+  const lid = candidates.find(value => value.endsWith('@lid')) || null;
+  const pn = candidates.find(value => value.endsWith('@s.whatsapp.net')) || null;
+  return { senderId: lid || pn || '', senderLid: lid, senderPn: pn, senderAlternate: pn || lid };
+}
 
-  const botJids = [sock?.user?.lid, sock?.user?.id, sock?.user?.phoneNumber]
-    .map(asJid)
-    .filter(Boolean);
-  return remoteJids.some(remoteJid => botJids.includes(remoteJid));
+export function isEbotSelfMessage(message) {
+  // In a private fromMe message, remoteJid is the recipient/chat, not the author.
+  if (!message?.key?.fromMe) return false;
+  const chatJid = asJid(message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt);
+  return Boolean(chatJid && !isGroupJid(chatJid));
 }
 
 export function isEbotGroupMessage(message) {
