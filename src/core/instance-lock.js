@@ -1,14 +1,37 @@
 import { open, mkdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-function isProcessRunning(pid) {
+const execFileAsync = promisify(execFile);
+
+/**
+ * On Android, kill(pid, 0) can return EPERM for PIDs hidden from Termux.
+ * In that case, inspect the PID through the same `ps` view as the shell.
+ */
+export async function isProcessRunning(pid) {
   if (!Number.isInteger(pid) || pid < 1) return false;
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return error.code !== 'ESRCH';
+    if (error.code === 'ESRCH') return false;
+    if (error.code !== 'EPERM') throw error;
+
+    let stdout;
+    try {
+      ({ stdout } = await execFileAsync('ps', ['-p', String(pid), '-o', 'comm='], {
+        timeout: 3000,
+        maxBuffer: 1024
+      }));
+    } catch (probeError) {
+      if (typeof probeError.stdout === 'string') stdout = probeError.stdout;
+      else throw new Error('Cannot safely verify process PID ' + pid + ': ' + probeError.message);
+    }
+
+    const command = String(stdout || '').trim().split(/[\\s/]+/).pop();
+    return command === 'node' || command === 'nodejs';
   }
 }
 
@@ -57,7 +80,7 @@ export async function acquireInstanceLock(dataDir) {
         throw new Error('OCARLIZ instance lock exists but is unreadable. Verify no bot process is running before removing data/.ocarliz.lock.');
       }
 
-      if (isProcessRunning(owner.pid)) {
+      if (await isProcessRunning(owner.pid)) {
         throw new Error(`Another OCARLIZ BOT instance is already running (PID ${owner.pid}). Stop it before starting another instance.`);
       }
 
