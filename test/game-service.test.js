@@ -71,3 +71,40 @@ test('AI match rejects a move from a different account', async () => {
     /Hanya pemain/
   );
 });
+
+
+test('new game IDs are opaque and never contain the creator JID', async () => {
+  const games = createService();
+  const creatorId = '123456789012345@lid';
+  const game = await games.create({
+    chatId: '123456789012345@lid',
+    creatorId,
+    opponentId: 'ai',
+    mode: 'ai',
+    bet: 0
+  });
+
+  assert.match(game.id, /^\\d+-[a-f0-9]{12}$/);
+  assert.doesNotMatch(game.id, /@|lid|s\\.whatsapp\\.net/i);
+});
+
+test('issuing a web token migrates legacy LID-leaking session IDs', async () => {
+  const games = createService();
+  const creatorId = '123456789012345@lid';
+  const game = await games.create({
+    chatId: creatorId,
+    creatorId,
+    opponentId: 'ai',
+    mode: 'ai',
+    bet: 0
+  });
+  const legacyToken = 'legacy-token';
+  game.id = '1797505461160-9@lid';
+  game.webTokens = { [creatorId]: legacyToken };
+  await games.databases.get('games').set(game.chatId, game);
+
+  const token = await games.issueWebToken(game, creatorId);
+  assert.match(game.id, /^\\d+-[a-f0-9]{12}$/);
+  assert.notEqual(game.id, '1797505461160-9@lid');
+  assert.notEqual(token, legacyToken);
+});
