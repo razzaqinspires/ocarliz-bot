@@ -70,11 +70,14 @@ async function showBoard(ctx, game) {
     display_text: 'Menyerah', id: '.tictactoe resign'
   }) });
 
-  return sendCommandMessage({
+  const sent = await sendCommandMessage({
     app: ctx.app, sock: ctx.sock, chatId: ctx.chatId, message: ctx.message,
     commandUrl: webUrl || ctx.commandUrl, text: caption,
     options: { image, nativeButtons, cta: false, footer: 'OCARLIZ BOT · GAME SESSION' }
   });
+  game.boardMessageId = typeof sent === 'string' ? sent : sent?.key?.id || null;
+  await ctx.app.databases.get('games').set(game.chatId, game);
+  return sent;
 }
 
 function modePrompt(ctx) {
