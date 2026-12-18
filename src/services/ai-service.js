@@ -49,12 +49,12 @@ export class AIService {
     ].join('\n');
   }
 
-  async #callOllama(messages) {
+  async #callOllama(messages, profile = {}) {
     const response = await fetch(`${this.config.ai.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: this.config.ai.model,
+        model: profile.premium ? (this.config.ai.premiumModel || this.config.ai.model) : this.config.ai.model,
         messages,
         stream: false,
         options: { temperature: 0.7, num_ctx: this.config.ai.contextTokens || 8192 }
@@ -106,8 +106,8 @@ export class AIService {
       .map(key => [createHash('sha256').update(key.trim()).digest('hex').slice(0, 16), key.trim()])).entries()];
   }
 
-  async #callGeminiWithKey(messages, apiKey) {
-    const model = this.config.ai.geminiModel || 'gemini-2.5-flash';
+  async #callGeminiWithKey(messages, apiKey, profile = {}) {
+    const model = profile.premium ? (this.config.ai.geminiPremiumModel || 'gemini-2.5-pro') : (this.config.ai.geminiModel || 'gemini-2.5-flash');
     const system = messages.find(item => item.role === 'system')?.content || '';
     const contents = messages
       .filter(item => item.role === 'user' || item.role === 'assistant')
@@ -139,7 +139,7 @@ export class AIService {
     return answer;
   }
 
-  async #callFallback(messages) {
+  async #callFallback(messages, profile = {}) {
     const pool = this.#geminiKeyPool();
     if (!pool.length) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEYS.');
     const state = this.providerDb.get('gemini-key-rotation', { nextIndex: 0, keys: {} });
@@ -152,7 +152,7 @@ export class AIService {
       const keyState = state.keys?.[fingerprint] || {};
       if (keyState.disabled || Number(keyState.cooldownUntil) > now) continue;
       try {
-        const answer = await this.#callGeminiWithKey(messages, apiKey);
+        const answer = await this.#callGeminiWithKey(messages, apiKey, profile);
         state.nextIndex = (index + 1) % pool.length;
         state.keys ||= {};
         state.keys[fingerprint] = { lastSuccessAt: now, cooldownUntil: 0, disabled: false };
@@ -185,12 +185,12 @@ export class AIService {
       : 'All Gemini API keys are disabled or rate-limited. Check quota/credentials; rate-limited keys will be retried after cooldown.');
   }
 
-  async #generate(messages) {
+  async #generate(messages, profile = {}) {
     const primaryEnabled = this.config.ai.provider !== 'disabled';
     let primaryError = null;
     if (primaryEnabled) {
       try {
-        const answer = await this.#callOllama(messages);
+        const answer = await this.#callOllama(messages, profile);
         this.providerState = { active: 'ollama', lastError: null, lastCheckedAt: Date.now() };
         return { answer, provider: 'ollama' };
       } catch (error) {
@@ -209,7 +209,7 @@ export class AIService {
       this.logger.warn({ err: error }, 'tgpt CLI unavailable; switching to Gemini fallback');
     }
     try {
-      const answer = await this.#callFallback(messages);
+      const answer = await this.#callFallback(messages, profile);
       this.providerState = { active: 'gemini', lastError: tgptError ? safeText(tgptError.message, 240) : null, lastCheckedAt: Date.now() };
       return { answer, provider: 'gemini' };
     } catch (fallbackError) {
@@ -307,15 +307,15 @@ export class AIService {
       const plan = await this.#generate([
         { role: 'system', content: framework + '\nTahap 1: buat peta masalah, requirement, batasan, asumsi, dan kriteria keberhasilan. Jangan menulis jawaban final.' },
         { role: 'user', content: context }
-      ]);
+      ], { premium: true });
       const review = await this.#generate([
         { role: 'system', content: framework + '\nTahap 2: bertindak sebagai reviewer independen. Temukan celah, kontradiksi, risiko, dependensi yang hilang, alternatif, dan cara menguji rancangan. Jangan mengulang jawaban final.' },
         { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) }
-      ]);
+      ], { premium: true });
       const final = await this.#generate([
         { role: 'system', content: framework + '\nTahap 3: sintesis jawaban final berdasarkan peta analisis dan hasil review. Perbaiki kelemahan yang ditemukan. Berikan keputusan dan langkah implementasi/verifikasi yang konkret. Jangan tampilkan catatan internal atau chain-of-thought.' },
         { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) + '\n\nHASIL REVIEW:\n' + safeText(review.answer, 9000) }
-      ]);
+      ], { premium: true });
       const answer = safeText(final.answer, 6500);
       const checkpoint = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, checkpoint);
