@@ -82,11 +82,11 @@ async function showBoard(ctx, game) {
   const quickReplies = isAi
     ? (game.status === 'active'
       ? [
-          { text: 'Perbarui papan', id: '.tictactoe ai' },
-          { text: 'Akhiri sesi', id: '.tictactoe resign' }
+          { text: 'Lihat papan', id: '.tictactoe status' },
+          { text: 'Mulai ulang', id: '.tictactoe new' }
         ]
       : [
-          { text: 'Main lagi vs AI', id: '.tictactoe ai' },
+          { text: 'Main lagi vs AI', id: '.tictactoe new' },
           { text: 'Leaderboard', id: '.tictactoe leaderboard' }
         ])
     : [
@@ -163,14 +163,31 @@ export default {
   name: 'tictactoe',
   aliases: ['ttt', 'xo'],
   category: 'GAME',
-  usage: '[ai|@mention|accept|decline|resign|leaderboard|1-9]',
+  usage: '[ai|new|status|@mention|accept|decline|resign|leaderboard|1-9]',
   description: 'Tic-Tac-Toe lintas platform dengan AI minimax lokal, duel terkonfirmasi, Web Arena, daftar posisi, dan kontrol melalui reply angka 1–9.',
   capabilities: ['render', 'database-heavy', 'web-sync'],
   complexity: 4,
   async execute(ctx) {
-    const action = String(ctx.args[0] || '').toLowerCase();
+    let action = String(ctx.args[0] || '').toLowerCase();
     const gamesDb = ctx.app.databases.get('games');
     const existing = ctx.app.games.get(ctx.chatId);
+
+    if (action === 'status') {
+      if (!existing || !['active', 'pending'].includes(existing.status)) {
+        return ctx.reply('Tidak ada sesi Tic-Tac-Toe aktif pada chat ini.', { quickReplies: [{ text: 'Bermain vs AI', id: '.tictactoe ai' }] });
+      }
+      return showBoard(ctx, existing);
+    }
+
+    if (action === 'new') {
+      if (existing && ['active', 'pending'].includes(existing.status)) {
+        if (existing.mode !== 'ai' || existing.creatorId !== ctx.senderId) {
+          return ctx.reply('Sesi yang sedang berjalan tidak dapat diganti. Selesaikan atau batalkan duel pemain terlebih dahulu.');
+        }
+        await gamesDb.delete(ctx.chatId);
+      }
+      action = 'ai';
+    }
 
     if (action === 'leaderboard') {
       const winners = ctx.app.databases.get('users').values()
