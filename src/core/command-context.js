@@ -24,7 +24,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     url: commandUrl
   }]).filter(button => button?.url && validHttpUrl(button.url)).slice(0, 1);
   const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text).slice(0, urlButtons.length ? 2 : 3);
+  const nativeButtons = (options.nativeButtons || []).filter(button => button?.name && button?.buttonParamsJson).slice(0, 3);
   const buttons = [
+    ...nativeButtons,
     ...urlButtons.map(button => ({
       name: 'cta_url',
       buttonParamsJson: JSON.stringify({
