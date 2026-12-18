@@ -10,7 +10,7 @@ const execFileAsync = promisify(execFile);
  * On Android, kill(pid, 0) can return EPERM for PIDs hidden from Termux.
  * In that case, inspect the PID through the same `ps` view as the shell.
  */
-export async function isProcessRunning(pid) {
+export async function isProcessRunning(pid, startedAt) {
   if (!Number.isInteger(pid) || pid < 1) return false;
   try {
     process.kill(pid, 0);
@@ -21,7 +21,7 @@ export async function isProcessRunning(pid) {
 
     let stdout;
     try {
-      ({ stdout } = await execFileAsync('ps', ['-p', String(pid), '-o', 'comm='], {
+      ({ stdout } = await execFileAsync('ps', ['-p', String(pid), '-o', 'etimes=,comm='], {
         timeout: 3000,
         maxBuffer: 1024
       }));
@@ -80,7 +80,7 @@ export async function acquireInstanceLock(dataDir) {
         throw new Error('OCARLIZ instance lock exists but is unreadable. Verify no bot process is running before removing data/.ocarliz.lock.');
       }
 
-      if (await isProcessRunning(owner.pid)) {
+      if (await isProcessRunning(owner.pid, owner.startedAt)) {
         throw new Error(`Another OCARLIZ BOT instance is already running (PID ${owner.pid}). Stop it before starting another instance.`);
       }
 
