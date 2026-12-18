@@ -30,8 +30,15 @@ export async function isProcessRunning(pid, startedAt) {
       else throw new Error('Cannot safely verify process PID ' + pid + ': ' + probeError.message);
     }
 
-    const command = String(stdout || '').trim().split(/[\s/]+/).pop();
-    return command === 'node' || command === 'nodejs';
+    const fields = String(stdout || '').trim().split(/\s+/);
+    if (fields.length < 2) return false;
+    const elapsedSeconds = Number(fields[0]);
+    const command = fields[1].split('/').pop();
+    const lockStartedAt = Date.parse(startedAt);
+    if (!Number.isFinite(elapsedSeconds) || !Number.isFinite(lockStartedAt)) return false;
+    const lockAgeSeconds = Math.max(0, (Date.now() - lockStartedAt) / 1000);
+    const sameProcessLifetime = Math.abs(elapsedSeconds - lockAgeSeconds) <= 120;
+    return sameProcessLifetime && (command === 'node' || command === 'nodejs');
   }
 }
 
