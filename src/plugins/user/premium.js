@@ -59,7 +59,11 @@ export default {
     if (action === 'paid') {
       try {
         const order = await service.submitReference(ctx.args[1], ctx.senderId, ctx.args.slice(2).join(' '));
-        return ctx.reply('Referensi pembayaran untuk invoice *' + order.id + '* telah dikirim. Status: menunggu verifikasi owner. Simpan invoice ini untuk pelacakan.');
+        const ownerNumbers = ctx.app.config.ownerNumbers || [];
+        await Promise.allSettled(ownerNumbers.map(number => ctx.sock.sendMessage(number + '@s.whatsapp.net', {
+          text: '*OCARLIZ PREMIUM · PAYMENT REVIEW*\\nInvoice: ' + order.id + '\\nPengguna: ' + order.userName + '\\nDurasi: ' + order.days + ' hari\\nMetode: ' + order.paymentMethod + '\\nTotal: ' + PremiumService.money(order.quote.total) + '\\nReferensi: ' + order.paymentReference + '\\n\\nVerifikasi: .premium approve ' + order.id + ' atau .premium reject ' + order.id
+        })));
+        return ctx.reply('Referensi pembayaran untuk invoice *' + order.id + '* telah dikirim. Owner sudah diberi notifikasi. Status: menunggu verifikasi. Simpan invoice ini untuk pelacakan.');
       } catch (error) { return ctx.reply(error.message); }
     }
 
@@ -93,6 +97,10 @@ export default {
       if (!ctx.isOwner) return ctx.reply('Perintah verifikasi hanya dapat digunakan owner.');
       try {
         const order = await service.reviewOrder(ctx.args[1], ctx.senderId, action === 'approve');
+        await ctx.sock.sendMessage(order.userId, { text: action === 'approve'
+          ? 'Pembayaran premium invoice ' + order.id + ' telah diverifikasi. Membership aktif sampai ' + new Date(order.premiumUntil).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + '.'
+          : 'Pembayaran premium invoice ' + order.id + ' ditolak. Hubungi owner jika Anda memerlukan pemeriksaan ulang.'
+        }).catch(error => ctx.app.logger.warn({ err: error, orderId: order.id }, 'Premium review notification failed'));
         return ctx.reply(action === 'approve'
           ? 'Invoice ' + order.id + ' disetujui. Premium pengguna aktif sampai ' + new Date(order.premiumUntil).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + '.'
           : 'Invoice ' + order.id + ' ditolak. Premium tidak diaktifkan.');
