@@ -279,7 +279,7 @@ export default {
       return ctx.reply('Sesi masih aktif. Pilih posisi 1–9, balas pesan papan dengan angka, atau gunakan .tictactoe resign.');
     }
 
-    if (action && action !== 'ai' && !/^[1-9]$/.test(action)) {
+    if (action && action !== 'ai' && !/^[1-9]$/.test(action) && !ctx.serialized.mentions[0]) {
       return modePrompt(ctx);
     }
     if (action !== 'ai' && !ctx.serialized.isGroup) return modePrompt(ctx);
