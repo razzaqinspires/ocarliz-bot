@@ -11,8 +11,9 @@ export default {
   async execute(ctx) {
     const ownerConfig = ctx.app.databases.get('owner-config').get('global', {});
     const hiddenCommands = Array.isArray(ownerConfig.hiddenCommands) ? ownerConfig.hiddenCommands : [];
-    const commands = ctx.app.registry.list({ includeOwner: Boolean(ctx.isOwner) })
-      .filter(command => !hiddenCommands.includes(command.name))
+    const visibleCommands = Array.isArray(ownerConfig.visibleCommands) ? ownerConfig.visibleCommands : [];
+    const commands = ctx.app.registry.list({ includeHidden: true, includeOwner: Boolean(ctx.isOwner) })
+      .filter(command => !hiddenCommands.includes(command.name) && (!command.hidden || visibleCommands.includes(command.name)))
       .sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     const prefix = ctx.prefix || ctx.app.config.prefix || '.';
     const grouped = new Map();
