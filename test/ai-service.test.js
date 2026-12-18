@@ -8,12 +8,12 @@ class MemoryDB {
   async set(key, value) { this.rows.set(key, structuredClone(value)); }
 }
 
-function makeService({ provider = 'disabled', apiKey = 'test-key', tgptEnabled = false, execFileAsync } = {}) {
-  const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()]]);
+function makeService({ provider = 'disabled', apiKey = 'test-key', apiKeys, tgptEnabled = false, execFileAsync } = {}) {
+  const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()], ['ai-provider-state', new MemoryDB()]]);
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
     provider, tgptEnabled, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
-    geminiApiKey: apiKey, geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
+    geminiApiKey: apiKey, geminiApiKeys: apiKeys || [apiKey].filter(Boolean), geminiModel: 'gemini-2.5-flash', timeoutMs: 1000, maxHistory: 12
   } };
   return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync }), dbs };
 }
@@ -119,4 +119,40 @@ test('tgpt exit code 130 is treated as provider failure and Gemini fallback cont
 
   assert.equal(await service.chat('tgpt-timeout', 'Pengguna', 'Tes'), 'Gemini mengambil alih.');
   assert.equal(service.providerState.active, 'gemini');
+});
+
+
+test('rotates to the next Gemini API key when the current key reaches quota', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const used = [];
+  globalThis.fetch = async (url, options) => {
+    used.push(options.headers['x-goog-api-key']);
+    if (used.length === 1) {
+      return new Response(JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', message: 'quota exceeded' } }), {
+        status: 429, headers: { 'content-type': 'application/json' }
+      });
+    }
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Berhasil dengan kunci kedua.' }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { service, dbs } = makeService({ apiKey: '', apiKeys: ['key-one', 'key-two'] });
+  assert.equal(await service.chat('rotation-user', 'Pengguna', 'Tes rotasi'), 'Berhasil dengan kunci kedua.');
+  assert.deepEqual(used, ['key-one', 'key-two']);
+  const checkpoint = dbs.get('ai-provider-state').get('gemini-key-rotation', {});
+  assert.ok(Object.values(checkpoint.keys).some(item => item.cooldownUntil > Date.now()));
+});
+
+test('persists user prompt before provider generation so interrupted turns can resume from history', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    error: { status: 'UNAVAILABLE', message: 'provider offline' }
+  }), { status: 503, headers: { 'content-type': 'application/json' } });
+  const { service, dbs } = makeService({ apiKey: 'key-one' });
+  await assert.rejects(service.chat('checkpoint-user', 'Pengguna', 'Simpan checkpoint ini'));
+  const history = dbs.get('ai-history').get('checkpoint-user', []);
+  assert.equal(history.at(-1).role, 'user');
+  assert.equal(history.at(-1).content, 'Simpan checkpoint ini');
 });
