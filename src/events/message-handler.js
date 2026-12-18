@@ -4,7 +4,7 @@ import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -80,7 +80,7 @@ export class MessageHandler {
     if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
     if (this.#isDuplicate(message.key?.id)) return;
     if (this.consumeBotOutputEcho(message)) return;
-    const isEbot = isEbotSelfMessage(message, sock);
+    const isEbot = isEbotSelfMessage(message);
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
     const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
     // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
@@ -88,8 +88,11 @@ export class MessageHandler {
     if (isEbot || isEbotGroupControl) {
       serialized.isEbot = true;
       if (isEbotGroupControl) serialized.isEbotGroupControl = true;
-      serialized.senderId = sock.user?.lid || sock.user?.id || sock.user?.phoneNumber || serialized.senderId;
-      serialized.senderPn = sock.user?.phoneNumber || sock.user?.id || serialized.senderPn;
+      const botIdentity = resolveBotIdentity(sock);
+      serialized.senderId = botIdentity.senderId || serialized.senderId;
+      serialized.senderPn = botIdentity.senderPn || serialized.senderPn;
+      serialized.senderLid = botIdentity.senderLid || serialized.senderLid;
+      serialized.senderAlternate = botIdentity.senderAlternate || serialized.senderAlternate;
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
