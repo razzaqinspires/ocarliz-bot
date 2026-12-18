@@ -65,7 +65,7 @@ async function showBoard(ctx, game) {
       : game.status === 'pending'
         ? 'Menunggu Player O menerima atau menolak undangan pertandingan.'
         : 'Pertandingan telah berakhir. Gunakan *Mulai ulang* untuk bermain kembali.'
-  ].join('\\n');
+  ].join('\n');
 
   const boardMessage = await ctx.sock.sendMessage(ctx.chatId, {
     image,
@@ -77,7 +77,8 @@ async function showBoard(ctx, game) {
   game.updatedAt = Date.now();
   await ctx.app.databases.get('games').set(game.chatId, game);
 
-  // Keep the Web Arena CTA in the same conversation as the board (group or private).\n  const ctaChatId = ctx.chatId;
+  // Keep the Web Arena CTA in the same conversation as the board (group or private).
+  const ctaChatId = ctx.chatId;
   const quickReplies = isAi
     ? (game.status === 'active'
       ? [
@@ -100,8 +101,8 @@ async function showBoard(ctx, game) {
     message: null,
     commandUrl: webUrl || ctx.commandUrl,
     text: webUrl
-      ? 'Web Arena tersedia untuk sesi ini. Papan WhatsApp dan Web Arena memakai data pertandingan yang sama.'
-      : 'Web Arena belum dikonfigurasi. Anda tetap dapat bermain melalui daftar posisi atau balasan angka 1–9.',
+      ? 'Buka Web Arena untuk melanjutkan pertandingan. Papan dan progres tersinkron dengan sesi WhatsApp.'
+      : 'Web Arena belum tersedia. Lanjutkan permainan melalui daftar posisi atau reply angka 1–9.',
     options: {
       ...(webUrl ? { urlButton: { text: 'Buka Web Arena', url: webUrl } } : { cta: false }),
       quickReplies,
@@ -117,7 +118,7 @@ async function showBoard(ctx, game) {
     })).filter((row, index) => !game.board[index]);
 
     const listMessage = await ctx.sock.sendMessage(ctx.chatId, {
-      text: 'Giliran: ' + turnLabel + '\nPilih satu posisi kosong. Anda juga dapat membalas pesan papan dengan angka 1–9.',
+      text: '*KONTROL LANGKAH*\n' + turnLabel + '\nPilih posisi yang masih kosong. Anda juga dapat membalas gambar papan dengan angka 1–9.',
       footer: 'OCARLIZ GAME ARENA',
       title: 'PILIH POSISI',
       buttonText: 'Pilih posisi',
