@@ -295,33 +295,52 @@ export class AIService {
         'Permintaan utama:\n' + userText
       ].join('\n\n');
       const framework = [
-        'Anda menjalankan OCARLIZ PREMIUM REASONING, mode analisis teknis tingkat lanjut.',
-        'Kerjakan analisis secara internal dan jangan mengungkap chain-of-thought privat, token pemikiran tersembunyi, atau monolog langkah demi langkah.',
-        'Berikan hasil yang dapat diaudit: asumsi eksplisit, fakta vs estimasi, keputusan, alasan ringkas, trade-off, risiko, dan cara verifikasi.',
-        'Untuk manufaktur/rekayasa: definisikan kebutuhan, fungsi produk, arsitektur sistem, material/proses bila relevan, toleransi dan kualitas, BOM tingkat konsep, alur produksi, keselamatan, biaya, pengujian, pemeliharaan, serta skalabilitas.',
-        'Untuk pemrograman/sistem: petakan requirement, modul, kontrak antarmodul, alur data, state, error path, keamanan, observability, test plan, deployment, dan rollback.',
-        'Untuk analisis umum: pecah masalah menjadi submasalah, uji asumsi dan alternatif, cari kontradiksi, nilai dampak dan ketidakpastian, lalu berikan rekomendasi yang terukur.',
-        'Jangan mengarang data, standar, hasil pengujian, harga, atau spesifikasi. Jika input kurang, nyatakan asumsi dan data yang perlu dikonfirmasi.',
-        'Jawab dalam bahasa pengguna dengan struktur yang sesuai kompleksitas. Jangan membuat jawaban panjang jika masalahnya sederhana.'
+        'Anda menjalankan OCARLIZ PREMIUM REASONING, sistem analisis dan rekayasa tingkat lanjut.',
+        'Lakukan penalaran secara internal. Jangan tampilkan chain-of-thought privat atau monolog pemikiran tersembunyi.',
+        'Keluarkan hasil yang dapat diaudit: kebutuhan, asumsi, fakta vs estimasi, keputusan, alasan ringkas, trade-off, risiko, dan metode verifikasi.',
+        'Untuk manufaktur/rekayasa, periksa: kebutuhan pengguna, fungsi dan spesifikasi produk, arsitektur, pemilihan material, proses manufaktur, toleransi/GD&T bila relevan, BOM konseptual, routing proses, kapasitas, yield, quality control, keselamatan, biaya, validasi, pemeliharaan, dan skalabilitas.',
+        'Untuk sistem perangkat lunak, periksa: requirement, batas modul, kontrak API, model data, alur state, konkurensi, keamanan, privasi, observability, kegagalan parsial, test strategy, deployment, backup, dan rollback.',
+        'Untuk analisis ilmiah/strategis, pisahkan observasi, hipotesis, model, bukti, ketidakpastian, dan kesimpulan. Jangan menyamakan korelasi dengan sebab-akibat.',
+        'Jangan mengarang angka, standar, hasil uji, kutipan, harga, atau spesifikasi. Nyatakan data yang belum tersedia dan jangan menyebut rancangan sebagai tervalidasi sebelum diuji.',
+        'Jika tugas berisiko tinggi, tandai kebutuhan pemeriksaan profesional, standar yang berlaku, dan pengujian fisik sebelum implementasi.',
+        'Gunakan bahasa pengguna. Kedalaman jawaban harus mengikuti kompleksitas masalah.'
       ].join('\n');
-      const plan = await this.#generate([
-        { role: 'system', content: framework + '\nTahap 1: buat peta masalah, requirement, batasan, asumsi, dan kriteria keberhasilan. Jangan menulis jawaban final.' },
+
+      // Stage 1: formalize the problem and establish measurable acceptance criteria.
+      const decomposition = await this.#generate([
+        { role: 'system', content: framework + '\nTAHAP 1 — SYSTEM DECOMPOSITION. Ubah permintaan menjadi problem statement, requirement fungsional/nonfungsional, batasan, asumsi eksplisit, dependensi, unknowns, dan acceptance criteria yang terukur. Untuk manufaktur, pecah menjadi subsistem dan alur proses. Jangan menulis jawaban final.' },
         { role: 'user', content: context }
       ], { premium: true });
-      const review = await this.#generate([
-        { role: 'system', content: framework + '\nTahap 2: bertindak sebagai reviewer independen. Temukan celah, kontradiksi, risiko, dependensi yang hilang, alternatif, dan cara menguji rancangan. Jangan mengulang jawaban final.' },
-        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) }
+
+      // Stage 2: create a concrete design with traceability to the requirements.
+      const design = await this.#generate([
+        { role: 'system', content: framework + '\nTAHAP 2 — ENGINEERING DESIGN. Buat rancangan teknis yang menautkan setiap keputusan ke requirement. Berikan opsi alternatif, alasan pemilihan, antarmuka antarbagian, urutan implementasi, estimasi yang diberi label, dan parameter yang harus ditentukan. Jangan menganggap asumsi sebagai fakta.' },
+        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nDEKOMPOSISI:\n' + safeText(decomposition.answer, 10000) }
       ], { premium: true });
+
+      // Stage 3: independent adversarial review; try to falsify the proposed design.
+      const audit = await this.#generate([
+        { role: 'system', content: framework + '\nTAHAP 3 — INDEPENDENT DESIGN REVIEW / RED TEAM. Jangan membela rancangan sebelumnya. Cari mode kegagalan, single point of failure, kontradiksi, asumsi rapuh, bottleneck, risiko keselamatan, risiko biaya, security/privacy issue, masalah manufacturability/maintainability, dan kondisi yang membuat rancangan gagal. Susun mitigasi dan tes falsifikasi. Beri status tiap temuan: kritis/tinggi/sedang/rendah. Jika data kurang, tandai.' },
+        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nDEKOMPOSISI:\n' + safeText(decomposition.answer, 8000) + '\n\nRANCANGAN:\n' + safeText(design.answer, 10000) }
+      ], { premium: true });
+
+      // Stage 4: resolve review findings and produce an actionable, auditable answer.
       const final = await this.#generate([
-        { role: 'system', content: framework + '\nTahap 3: sintesis jawaban final berdasarkan peta analisis dan hasil review. Perbaiki kelemahan yang ditemukan. Berikan keputusan dan langkah implementasi/verifikasi yang konkret. Jangan tampilkan catatan internal atau chain-of-thought.' },
-        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nPETA ANALISIS:\n' + safeText(plan.answer, 9000) + '\n\nHASIL REVIEW:\n' + safeText(review.answer, 9000) }
+        { role: 'system', content: framework + '\nTAHAP 4 — VERIFIED SYNTHESIS. Sintesis rancangan final dengan menyelesaikan temuan audit. Strukturkan sesuai kebutuhan: ringkasan keputusan, requirement, arsitektur/desain, tabel spesifikasi atau BOM bila relevan, alur kerja, risiko dan mitigasi, estimasi beserta dasar/asumsinya, acceptance criteria, test/validation plan, serta langkah berikutnya. Bedakan fakta, asumsi, estimasi, dan hal yang belum terverifikasi. Jika audit menemukan blocker, jangan menyembunyikannya; berikan keputusan bersyarat atau minta data yang diperlukan.' },
+        { role: 'user', content: 'KONTEKS:\n' + context + '\n\nDEKOMPOSISI:\n' + safeText(decomposition.answer, 7000) + '\n\nDESAIN TEKNIS:\n' + safeText(design.answer, 9000) + '\n\nAUDIT INDEPENDEN:\n' + safeText(audit.answer, 9000) }
       ], { premium: true });
-      const answer = safeText(final.answer, 6500);
+
+      const answer = safeText(final.answer, 9000);
       const checkpoint = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, checkpoint);
       const turnCount = Math.max(0, Number(memoryRecord?.turnCount) || 0) + 1;
       await memoryDb.set(userId, { ...memoryRecord, turnCount, version: 1 });
-      this.providerState = { ...this.providerState, premiumPipeline: 'plan-review-synthesis', lastCheckedAt: Date.now() };
+      this.providerState = {
+        ...this.providerState,
+        premiumPipeline: 'decomposition-design-independent-audit-synthesis',
+        premiumStages: 4,
+        lastCheckedAt: Date.now()
+      };
       return answer;
     });
   }
