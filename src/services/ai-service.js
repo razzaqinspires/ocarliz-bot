@@ -101,10 +101,9 @@ export class AIService {
   }
 
   #geminiKeyPool() {
-    const configured = this.config.ai.geminiApiKeys?.length
-      ? this.config.ai.geminiApiKeys
-      : [this.config.ai.geminiApiKey].filter(Boolean);
-    return [...new Map(configured.map(key => [createHash('sha256').update(key).digest('hex').slice(0, 16), key])).entries()];
+    const configured = Array.isArray(this.config.ai.geminiApiKeys) ? this.config.ai.geminiApiKeys : [];
+    return [...new Map(configured.filter(key => typeof key === 'string' && key.trim())
+      .map(key => [createHash('sha256').update(key.trim()).digest('hex').slice(0, 16), key.trim()])).entries()];
   }
 
   async #callGeminiWithKey(messages, apiKey) {
@@ -142,7 +141,7 @@ export class AIService {
 
   async #callFallback(messages) {
     const pool = this.#geminiKeyPool();
-    if (!pool.length) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEY or GEMINI_API_KEYS.');
+    if (!pool.length) throw new Error('Gemini fallback is not configured: set GEMINI_API_KEYS.');
     const state = this.providerDb.get('gemini-key-rotation', { nextIndex: 0, keys: {} });
     const now = Date.now();
     const startIndex = Math.max(0, Number(state.nextIndex) || 0) % pool.length;
@@ -310,13 +309,13 @@ export class AIService {
     if (providers.gemini.configured) {
       try {
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(providers.gemini.model)}`, {
-          headers: { 'x-goog-api-key': this.config.ai.geminiApiKey },
+          headers: { 'x-goog-api-key': this.#geminiKeyPool()[0]?.[1] || '' },
           signal: AbortSignal.timeout(3500)
         });
         providers.gemini.available = response.ok;
         if (!response.ok) providers.gemini.error = 'HTTP ' + response.status;
       } catch (error) { providers.gemini.error = safeText(error.message, 160); }
-    } else providers.gemini.error = 'GEMINI_API_KEY belum dikonfigurasi.';
+    } else providers.gemini.error = 'GEMINI_API_KEYS belum dikonfigurasi.';
 
     const available = Object.values(providers).some(item => item.available);
     return {
