@@ -20,11 +20,10 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
   const customUrls = options.urlButtons || (options.urlButton ? [options.urlButton] : []);
   const urlButtons = (customUrls.length ? customUrls : options.cta === false ? [] : [{
-    text: 'Buka perintah',
-    url: commandUrl
+    text: 'Buka perintah', url: commandUrl
   }]).filter(button => button?.url && validHttpUrl(button.url)).slice(0, 1);
-  const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text).slice(0, urlButtons.length ? 2 : 3);
-  const nativeButtons = (options.nativeButtons || []).filter(button => button?.name && button?.buttonParamsJson).slice(0, 3);
+  const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text);
+  const nativeButtons = (options.nativeButtons || []).filter(button => button?.name && button?.buttonParamsJson);
   const buttons = [
     ...nativeButtons,
     ...urlButtons.map(button => ({
@@ -42,16 +41,21 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         id: String(button.id).slice(0, 512)
       })
     }))
-  ];
+  ].slice(0, 3);
 
   if (buttons.length) {
+    let media = null;
+    if (options.image) {
+      try {
+        media = await prepareWAMessageMedia(
+          { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
+          { upload: sock.waUploadToServer }
+        );
+      } catch (error) {
+        app.logger.warn({ err: error }, 'Interactive image upload failed; retrying without image');
+      }
+    }
     try {
-      const media = options.image
-        ? await prepareWAMessageMedia(
-            { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
-            { upload: sock.waUploadToServer }
-          )
-        : null;
       const header = proto.Message.InteractiveMessage.Header.create({
         title: app.config.botName || 'OCARLIZ BOT',
         subtitle: 'by Arifi Razzaq',
@@ -68,7 +72,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
           messageVersion: 1
         })
       });
-      return sock.relayMessage(
+      return await sock.relayMessage(
         chatId,
         {
           messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
@@ -77,11 +81,21 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
       );
     } catch (error) {
-      app.logger.warn({ err: error, commandUrl }, 'Native-flow delivery failed; using a readable fallback');
+      app.logger.warn({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed; using readable fallback');
     }
   }
 
   const fallbackLines = [caption];
+  for (const button of nativeButtons) {
+    if (button.name === 'single_select') {
+      try {
+        const params = JSON.parse(button.buttonParamsJson);
+        for (const section of params.sections || []) {
+          for (const item of section.rows || []) fallbackLines.push('› ' + item.title + ': ' + item.id);
+        }
+      } catch {}
+    }
+  }
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
   for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
   const fallbackText = fallbackLines.join('\n\n');
