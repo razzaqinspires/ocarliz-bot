@@ -84,8 +84,8 @@ test('new game IDs are opaque and never contain the creator JID', async () => {
     bet: 0
   });
 
-  assert.match(game.id, /^\\d+-[a-f0-9]{12}$/);
-  assert.doesNotMatch(game.id, /@|lid|s\\.whatsapp\\.net/i);
+  assert.match(game.id, /^\d+-[a-f0-9]{12}$/);
+  assert.doesNotMatch(game.id, /@|lid|s\.whatsapp\.net/i);
 });
 
 test('issuing a web token migrates legacy LID-leaking session IDs', async () => {
@@ -104,7 +104,7 @@ test('issuing a web token migrates legacy LID-leaking session IDs', async () => 
   await games.databases.get('games').set(game.chatId, game);
 
   const token = await games.issueWebToken(game, creatorId);
-  assert.match(game.id, /^\\d+-[a-f0-9]{12}$/);
+  assert.match(game.id, /^\d+-[a-f0-9]{12}$/);
   assert.notEqual(game.id, '1797505461160-9@lid');
   assert.notEqual(token, legacyToken);
 });
