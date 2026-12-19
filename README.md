@@ -382,18 +382,25 @@ The from-scratch model-development workspace is isolated under `ocarliz-engine/`
 
 ## Web Search & Instagram Discovery
 
-Ocarliz includes a zero-dependency ESM search service with Google Search, DuckDuckGo HTML fallback, and Google News RSS. Results are normalized, deduplicated, ranked, cached for 15 minutes, and provider failures are isolated with a cooldown circuit breaker. Search requests are rate-limited.
+Ocarliz includes a zero-dependency ESM search service with Google Search, DuckDuckGo HTML fallback, and Google News RSS. General web search uses Google then DuckDuckGo; Google News is used only when explicitly selected. Results are normalized, deduplicated, ranked, cached for 15 minutes, and protected by provider cooldowns.
 
 Commands:
-- `.gsearch kata kunci` — web search with automatic provider fallback.
-- `.gsearch AI Indonesia --news` — force Google News RSS.
-- `.gsearch kata kunci --provider google|ddg|news --limit 5` — select provider and result count.
+- `.gsearch kata kunci` — general web search.
+- `.gsearch AI Indonesia --news` — Google News RSS.
+- `.gsearch kata kunci --provider google|ddg|news --limit 5 --page 2` — choose provider, result count, and page.
 - `.igsearch kata kunci posts` — public Instagram posts indexed by search engines.
 - `.igsearch kata kunci reels` — indexed public Reels.
 - `.igsearch kata kunci profiles` — indexed public profiles.
 
-Instagram discovery is search-engine indexing, not Instagram account access or a guarantee of complete/latest results. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.\n\nGoogle Search, Instagram Discovery, and YouTube Search results are delivered through the shared WhatsApp native-flow carousel sender. Each result card can include a thumbnail (with a bundled fallback image), a URL button, and quick-reply actions. If carousel relay is unavailable, the bot falls back to a readable list of result links.
+Instagram discovery is search-engine indexing, not direct Instagram account access. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
 
+Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available and the bundled `assets/search-fallback.svg` image otherwise. Website/source CTAs use WhatsApp `open_webview` actions; the final carousel card provides a next-page action when more results exist.
+
+### Ocarliz Search Studio
+
+Open `/search` from the Ocarliz website or use the `Buka Ocarliz` action in a search carousel. Search Studio provides Google/web search, public Instagram discovery (posts/reels/profiles), and YouTube search in a responsive interface. It calls the same search services as the WhatsApp bot through `POST /api/search`, keeping search behavior and pagination consistent. The website route and API are protected by the same Cloudflare access-cookie gate as the dashboard.
+
+Website search is rate-limited to 25 requests per client address per five minutes. Owner-only bot controls and private user data are not exposed by Search Studio.
 
 ## YouTube Toolkit
 
