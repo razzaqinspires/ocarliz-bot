@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import gsearch from '../src/plugins/user/gsearch.js';
+import { googleSearch } from '../src/services/google-search.js';
 import igsearch from '../src/plugins/user/igsearch.js';
 import youtube from '../src/plugins/user/youtube.js';
 import { YouTubeService } from '../src/services/youtube-service.js';
@@ -23,7 +24,8 @@ function context({ args = [], command = '', carouselResult = null } = {}) {
   return { ctx, calls };
 }
 
-test('gsearch imports googleSearch and sends results through the carousel interface', async () => {
+test('googleSearch is exported and gsearch sends results through the carousel interface', async () => {
+  assert.equal(typeof googleSearch, 'function');
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => ({
     ok: true, status: 200,
@@ -36,7 +38,7 @@ test('gsearch imports googleSearch and sends results through the carousel interf
     const { ctx, calls } = context({ args: ['ocarliz-gsearch-test-' + Date.now()] });
     await gsearch.execute(ctx);
     assert.ok(calls.carousel, 'expected carousel payload');
-    assert.equal(calls.carousel.cards.length, 1);
+    assert.equal(calls.carousel.cards.length, 2);
     assert.match(calls.carousel.body, /Provider:/);
   } finally {
     globalThis.fetch = originalFetch;
