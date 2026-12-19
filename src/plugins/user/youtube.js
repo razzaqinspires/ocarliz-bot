@@ -18,12 +18,12 @@ export default{
     await ctx.react('🔎');const items=await yt.search(query,{limit});if(!items.length)return ctx.reply('Tidak ditemukan video untuk: '+query);
     const lines=['*YOUTUBE SEARCH*','Query: '+query];items.forEach((v,i)=>lines.push('\n'+(i+1)+'. *'+v.title+'*\nChannel: '+v.channel+'\nDurasi: '+formatDuration(v.durationSec)+'\n'+v.url));lines.push('\nUnduh dengan .ytmp3 <url> atau .ytmp4 <url>');return ctx.reply(lines.join('\n'));
    }
-   const raw=ctx.args.join(' ').trim();if(!raw)return ctx.reply('Sertakan URL YouTube. Contoh: .ytmp3 https://youtu.be/VIDEO_ID');
+   const parsed=parse(ctx.args);const raw=parsed.query;if(!raw)return ctx.reply('Sertakan URL YouTube. Contoh: .ytmp3 https://youtu.be/VIDEO_ID');
    if(command==='ytinfo'){
     const info=await yt.info(raw);return ctx.reply('*YOUTUBE VIDEO INFO*\nJudul: '+info.title+'\nChannel: '+info.channel+'\nDurasi: '+formatDuration(info.durationSec)+'\nViews: '+(info.views??'-')+'\nUpload: '+(info.uploadDate||'-')+'\nKualitas tersedia: '+info.availableHeights.join(', ')+'\n\n'+info.url);
    }
    if(!['ytmp3','ytmp4'].includes(command))return ctx.reply('Perintah tidak dikenal. Gunakan .ytsearch, .ytinfo, .ytmp3, .ytmp4, atau .ytstatus.');
-   const {quality,bitrate}=parse(ctx.args);const type=command==='ytmp3'?'mp3':'mp4';
+   const {quality,bitrate}=parsed;const type=command==='ytmp3'?'mp3':'mp4';
    await ctx.react('⏳');await ctx.reply('Permintaan '+type.toUpperCase()+' diterima. Mengunduh dari YouTube; proses dapat memerlukan beberapa menit.');
    const result=await yt.download(raw,{type,quality,bitrate});
    try{
