@@ -114,7 +114,27 @@ const CAROUSEL_FALLBACK_PNG = Buffer.from(
 function safeCarouselUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    if (['localhost', '127.0.0.1', '::1'].includes(url.hostname.toLowerCase())
+      || url.hostname.toLowerCase().endsWith('.local')) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function allowedThumbnailUrl(value) {
+  const url = safeCarouselUrl(value);
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const allowed = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
+      || host === 'encrypted-tbn0.gstatic.com' || host.endsWith('.gstatic.com')
+      || host.endsWith('.bing.net') || host === 'external-content.duckduckgo.com'
+      || (host === 'www.google.com' && parsed.pathname === '/s2/favicons')
+      || host === 'images.unsplash.com';
+    return allowed ? url : null;
   } catch {
     return null;
   }
@@ -122,39 +142,69 @@ function safeCarouselUrl(value) {
 
 async function carouselImageBuffer(card) {
   if (Buffer.isBuffer(card.image)) return card.image;
-  const url = safeCarouselUrl(card.imageUrl);
+  const url = allowedThumbnailUrl(card.imageUrl);
   if (url) {
     try {
-      const parsed = new URL(url);
-      const allowed = parsed.hostname === 'i.ytimg.com'
-        || parsed.hostname.endsWith('.ytimg.com')
-        || (parsed.hostname === 'www.google.com' && parsed.pathname === '/s2/favicons');
-      if (allowed) {
-        const response = await fetch(url, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizBot/1.0)' },
-          signal: AbortSignal.timeout(8000)
-        });
-        const type = response.headers.get('content-type') || '';
-        const declaredSize = Number(response.headers.get('content-length') || 0);
-        if (response.ok && type.startsWith('image/') && declaredSize <= 4 * 1024 * 1024) {
-          const data = Buffer.from(await response.arrayBuffer());
-          if (data.length > 0 && data.length <= 4 * 1024 * 1024) return data;
-        }
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizBot/1.0)' },
+        signal: AbortSignal.timeout(8000),
+        redirect: 'follow'
+      });
+      const finalUrl = allowedThumbnailUrl(response.url || url);
+      const type = response.headers.get('content-type') || '';
+      const declaredSize = Number(response.headers.get('content-length') || 0);
+      if (response.ok && finalUrl && type.toLowerCase().startsWith('image/')
+        && (!declaredSize || declaredSize <= 4 * 1024 * 1024)) {
+        const data = Buffer.from(await response.arrayBuffer());
+        if (data.length > 0 && data.length <= 4 * 1024 * 1024) return data;
       }
-    } catch {}
+    } catch {
+      // Broken, blocked, or oversized thumbnails use the bundled fallback.
+    }
   }
   return CAROUSEL_FALLBACK_PNG;
 }
 
+function carouselButton(button) {
+  if (!button || !button.text) return null;
+  const text = String(button.text).slice(0, 20);
+  if (button.type === 'webview' || button.type === 'url') {
+    const url = safeCarouselUrl(button.url);
+    if (!url) return null;
+    return {
+      name: 'open_webview',
+      buttonParamsJson: JSON.stringify({
+        title: String(button.title || text || 'Ocarliz Search').slice(0, 60),
+        link: { in_app_webview: true, url }
+      })
+    };
+  }
+  if (button.type === 'quick_reply' && button.id) {
+    return {
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({ display_text: text, id: String(button.id).slice(0, 512) })
+    };
+  }
+  return null;
+}
+
 export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
-  const selected = cards.filter(card => card && card.title && (safeCarouselUrl(card.url) || (card.buttons || []).some(button => button?.type === 'quick_reply' && button.id && button.text))).slice(0, 10);
+  const selected = cards.filter(card => card && card.title
+    && (safeCarouselUrl(card.url) || (card.buttons || []).some(button => carouselButton(button)))).slice(0, 10);
   const nl = String.fromCharCode(10);
   const textFallback = () => {
     const lines = [body || title || 'Hasil pencarian'];
-    selected.forEach((card, index) => lines.push(
-      nl + (index + 1) + '. *' + String(card.title) + '*' + (safeCarouselUrl(card.url) ? nl + safeCarouselUrl(card.url) : '')
-      + (card.body ? nl + String(card.body) : '')
-    ));
+    selected.forEach((card, index) => {
+      lines.push(nl + (index + 1) + '. *' + String(card.title) + '*');
+      if (safeCarouselUrl(card.url)) lines.push(safeCarouselUrl(card.url));
+      if (card.body) lines.push(String(card.body).slice(0, 450));
+      for (const button of card.buttons || []) {
+        const action = carouselButton(button);
+        if (action?.name === 'open_webview') {
+          try { lines.push(String(button.text) + ': ' + JSON.parse(action.buttonParamsJson).link.url); } catch {}
+        } else if (action?.name === 'quick_reply') lines.push('› ' + button.text + ': ' + button.id);
+      }
+    });
     return sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
   };
 
@@ -163,11 +213,9 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
   try {
     const prepared = await Promise.all(selected.map(async card => {
       const imageBuffer = await carouselImageBuffer(card);
-      const media = await prepareWAMessageMedia(
-        { image: imageBuffer },
-        { upload: sock.waUploadToServer }
-      );
-      const targetUrl = safeCarouselUrl(card.url);
+      const media = await prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer });
+      const buttons = (card.buttons || (card.url ? [{ type: 'webview', text: card.buttonText || 'Buka hasil', url: card.url }] : []))
+        .map(carouselButton).filter(Boolean).slice(0, 3);
       return {
         header: {
           title: String(card.title).slice(0, 60),
@@ -175,36 +223,9 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
           hasMediaAttachment: true,
           imageMessage: media.imageMessage
         },
-        body: { text: String(card.body || '').slice(0, 950) },
+        body: { text: String(card.body || 'Buka kartu ini untuk melihat informasi lengkap.').slice(0, 950) },
         footer: { text: String(card.footer || footer || app.config.botName || 'OCARLIZ BOT').slice(0, 60) },
-        nativeFlowMessage: {
-          buttons: (card.buttons || (targetUrl ? [{ type: 'url', text: card.buttonText || 'Buka hasil', url: targetUrl }] : []))
-            .flatMap(button => {
-              if (button?.type === 'url' && safeCarouselUrl(button.url)) {
-                const url = safeCarouselUrl(button.url);
-                return [{
-                  name: 'cta_url',
-                  buttonParamsJson: JSON.stringify({
-                    display_text: String(button.text || 'Buka hasil').slice(0, 20),
-                    url,
-                    merchant_url: url
-                  })
-                }];
-              }
-              if (button?.type === 'quick_reply' && button.id && button.text) {
-                return [{
-                  name: 'quick_reply',
-                  buttonParamsJson: JSON.stringify({
-                    display_text: String(button.text).slice(0, 20),
-                    id: String(button.id).slice(0, 512)
-                  })
-                }];
-              }
-              return [];
-            })
-            .slice(0, 3),
-          messageParamsJson: '{}'
-        }
+        nativeFlowMessage: { buttons, messageParamsJson: '{}' }
       };
     }));
 
