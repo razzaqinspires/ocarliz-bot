@@ -196,15 +196,14 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
     const lines = [body || title || 'Hasil pencarian'];
     selected.forEach((card, index) => {
       lines.push(nl + (index + 1) + '. *' + String(card.title) + '*');
-      if (safeCarouselUrl(card.url)) lines.push(safeCarouselUrl(card.url));
+      if (card.subtitle) lines.push(String(card.subtitle).slice(0, 100));
       if (card.body) lines.push(String(card.body).slice(0, 450));
-      for (const button of card.buttons || []) {
-        const action = carouselButton(button);
-        if (action?.name === 'open_webview') {
-          try { lines.push(String(button.text) + ': ' + JSON.parse(action.buttonParamsJson).link.url); } catch {}
-        } else if (action?.name === 'quick_reply') lines.push('› ' + button.text + ': ' + button.id);
-      }
+      const actionLabels = (card.buttons || [])
+        .map(button => buildCarouselButton(button) ? String(button.text) : '')
+        .filter(Boolean);
+      if (actionLabels.length) lines.push('Aksi: ' + actionLabels.join(' · '));
     });
+    lines.push(nl + 'Preview carousel tidak tersedia pada sesi ini. Lakukan pencarian melalui Search Studio Ocarliz.');
     return sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
   };
 
@@ -215,7 +214,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
       const imageBuffer = await carouselImageBuffer(card);
       const media = await prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer });
       const buttons = (card.buttons || (card.url ? [{ type: 'webview', text: card.buttonText || 'Buka hasil', url: card.url }] : []))
-        .map(carouselButton).filter(Boolean).slice(0, 3);
+        .map(buildCarouselButton).filter(Boolean).slice(0, 3);
       return {
         header: {
           title: String(card.title).slice(0, 60),
