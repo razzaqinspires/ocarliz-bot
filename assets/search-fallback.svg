@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071427"/><stop offset=".55" stop-color="#123a57"/><stop offset="1" stop-color="#151c3d"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#41d7f4" stop-opacity=".42"/><stop offset="1" stop-color="#41d7f4" stop-opacity="0"/></radialGradient>
+ <linearGradient id="stroke" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#52e1f2"/><stop offset="1" stop-color="#9d79ff"/></linearGradient>
+</defs>
+<rect width="1200" height="675" fill="url(#bg)"/>
+<ellipse cx="900" cy="140" rx="500" ry="340" fill="url(#glow)"/>
+<g fill="none" stroke="#70cce8" stroke-opacity=".12"><path d="M0 120H1200M0 240H1200M0 360H1200M0 480H1200M0 600H1200M120 0V675M240 0V675M360 0V675M480 0V675M600 0V675M720 0V675M840 0V675M960 0V675M1080 0V675"/></g>
+<rect x="480" y="190" width="240" height="240" rx="68" fill="#091b30" stroke="url(#stroke)" stroke-width="4"/>
+<path d="M600 245l-60 92h42l-8 68 86-111h-49l19-49z" fill="url(#stroke)"/>
+<text x="600" y="500" fill="#d9f4ff" font-family="Arial,sans-serif" font-size="40" font-weight="bold" text-anchor="middle" letter-spacing="8">OCARLIZ SEARCH</text>
+<text x="600" y="548" fill="#82aac6" font-family="Arial,sans-serif" font-size="20" text-anchor="middle" letter-spacing="4">RESULT PREVIEW UNAVAILABLE</text>
+</svg>
