@@ -15,19 +15,25 @@ test('public mode allows users and owner but always blocks ebot', () => {
   assert.equal(canAccessInMode({ mode: 'public', isEbot: true, ebotEnabled: true }), false);
 });
 
-test('fromMe private messages are authored by the bot, not the remote chat peer', () => {
+test('only a fromMe message addressed to the connected bot identity is Ebot self-chat input', () => {
   const sock = { user: { id: '6281234567890:4@s.whatsapp.net', lid: '123456789012345@lid' } };
   const outgoingToPeer = { key: { fromMe: true, remoteJid: '6289999999999@s.whatsapp.net', remoteJidAlt: '999888777666@lid' } };
   const incomingFromPeer = { key: { fromMe: false, remoteJid: '999888777666@lid', remoteJidAlt: '6289999999999@s.whatsapp.net' } };
-  assert.equal(isEbotSelfMessage(outgoingToPeer), true);
-  assert.equal(isEbotSelfMessage(incomingFromPeer), false);
+  const outgoingToOwnPn = { key: { fromMe: true, remoteJid: '6281234567890@s.whatsapp.net' } };
+  const outgoingToOwnLid = { key: { fromMe: true, remoteJid: '123456789012345@lid' } };
+
+  assert.equal(isEbotSelfMessage(outgoingToPeer, sock), false);
+  assert.equal(isEbotSelfMessage(incomingFromPeer, sock), false);
+  assert.equal(isEbotSelfMessage(outgoingToOwnPn, sock), true);
+  assert.equal(isEbotSelfMessage(outgoingToOwnLid, sock), true);
+  assert.equal(isEbotSelfMessage(outgoingToOwnPn), false);
+  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '120363012345678901@g.us' } }, sock), false);
   assert.deepEqual(resolveBotIdentity(sock), {
     senderId: '123456789012345@lid',
     senderLid: '123456789012345@lid',
     senderPn: '6281234567890@s.whatsapp.net',
     senderAlternate: '6281234567890@s.whatsapp.net'
   });
-  assert.equal(isEbotSelfMessage({ key: { fromMe: true, remoteJid: '120363012345678901@g.us' } }), false);
 });
 
 test('Ebot group messages are recognized only when sent by the connected bot account', () => {
