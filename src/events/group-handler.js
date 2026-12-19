@@ -1,4 +1,5 @@
-import { safeMentionJid } from '../utils/jid.js';
+import { safeMentionJid, resolveParticipantIdentity, isLidJid } from '../utils/jid.js';
+import { levelFromXp } from '../services/user-service.js';
 import { sendCommandMessage } from '../core/command-context.js';
 
 export class GroupEventHandler {
@@ -11,19 +12,74 @@ export class GroupEventHandler {
     await this.app.groups.updateParticipants(id, action, participants);
     group = this.app.groups.get(id) || group;
     if (!group?.welcome || !['add', 'remove', 'leave'].includes(action)) return;
+
     for (const raw of participants) {
-      const participant = typeof raw === 'string' ? { id: raw } : raw;
-      const jid = participant.id || participant.lid || participant.phoneNumber || participant.participantPn || participant.participantAlt;
+      const participant = typeof raw === 'string' ? { id: raw } : (raw || {});
+      const identity = resolveParticipantIdentity(participant);
+      let pn = identity.pn;
+      let lid = identity.lid;
+
+      // Baileys v7 normally supplies participantAlt beside participant in MessageKey.
+      // Participant-update payloads can be strings or objects; if only a LID is
+      // available, resolve it only from Baileys' already-cached LID↔PN mapping.
+      if (!pn && lid) {
+        try {
+          pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(lid) || null;
+        } catch (error) {
+          this.app.logger?.debug?.({ err: error, lid }, 'Could not resolve participant LID to PN');
+        }
+      }
+      if (pn && !lid && isLidJid(participant.id)) lid = participant.id;
+      if (pn && lid) {
+        await this.app.databases.get('jid-mappings').set(lid, {
+          lid, pn, observedAt: Date.now(), source: 'group-participants.update'
+        });
+      }
+
+      // Prefer the phone-number JID for mention, profile lookup and user records.
+      // Keep the LID as a fallback because WhatsApp may not expose a PN for every user.
+      const jid = pn || identity.jid || lid;
       if (!jid) continue;
-      const lid = participant.lid || (String(participant.id || '').endsWith('@lid') ? participant.id : null);
-      const pn = participant.participantPn || participant.phoneNumber || (String(participant.id || '').endsWith('@s.whatsapp.net') ? participant.id : null);
-      if (pn && lid) await this.app.databases.get('jid-mappings').set(lid, { lid, pn, observedAt: Date.now(), source: 'group-participants.update' });
-      const user = this.app.databases.get('users').get(jid) || this.app.databases.get('users').get(participant.id);
-      const name = participant.notify || participant.pushName || participant.name || user?.name || `@${String(jid).split('@')[0]}`;
+      const usersDb = this.app.databases.get('users');
+      const user = usersDb.get(pn) || usersDb.get(lid) || usersDb.get(jid);
+      const name = participant.notify || participant.pushName || participant.name || user?.name || 'Anggota';
       let pictureUrl = null;
-      try { pictureUrl = await sock.profilePictureUrl(jid, 'image'); } catch { /* user may hide their profile photo */ }
-      const image = await this.app.canvas.welcome({ name, group: group.subject, action, pictureUrl });
-      const caption = action === 'add' ? `Selamat datang, ${name}!\nSilakan baca deskripsi grup dan ikuti aturan komunitas.` : `${name} telah meninggalkan grup. Terima kasih atas kebersamaannya.`;
+      const pictureTargets = [...new Set([pn, lid, identity.jid].filter(Boolean))];
+      for (const target of pictureTargets) {
+        try {
+          pictureUrl = await sock.profilePictureUrl(target, 'image');
+          if (pictureUrl) break;
+        } catch { /* Try the alternate identity; private photos are expected. */ }
+      }
+
+      const xp = Math.max(0, Number(user?.xp) || 0);
+      const levelInfo = levelFromXp(xp);
+      const level = levelInfo.level;
+      const rank = level >= 100 ? 'SINGULARITY'
+        : level >= 75 ? 'MYTHIC'
+        : level >= 50 ? 'DIAMOND'
+        : level >= 30 ? 'PLATINUM'
+        : level >= 15 ? 'GOLD'
+        : level >= 5 ? 'SILVER' : 'BRONZE';
+      const image = await this.app.canvas.welcome({
+        name,
+        group: group.subject,
+        action,
+        pictureUrl,
+        jid: pn || jid,
+        level,
+        rank,
+        xp,
+        currentXp: levelInfo.currentXp,
+        nextLevelXp: levelInfo.nextLevelXp,
+        progress: levelInfo.progress,
+        totalMessages: user?.totalMessages || 0,
+        points: user?.points || 0
+      });
+      const mention = safeMentionJid(pn || jid);
+      const caption = action === 'add'
+        ? 'Selamat datang, ' + name + '!\nSilakan baca deskripsi grup dan ikuti aturan komunitas.'
+        : name + ' telah meninggalkan grup. Terima kasih atas kebersamaannya.';
       const baseUrl = this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl);
       await sendCommandMessage({
         app: this.app,
@@ -31,7 +87,7 @@ export class GroupEventHandler {
         chatId: id,
         commandUrl: baseUrl ? baseUrl + '/commands/welcome' : undefined,
         text: caption,
-        options: { image }
+        options: { image, mentions: mention ? [mention] : [] }
       });
     }
   }
