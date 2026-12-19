@@ -146,6 +146,32 @@ export class MessageHandler {
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
 
+    // Owner payment setup accepts sensitive values only as replies to its active prompt.
+    if (!serialized.isGroup && isOwner && !serialized.isCommand && serialized.quoted?.stanzaId) {
+      const pendingDb = this.app.databases.get('payment-setup-sessions');
+      const pending = pendingDb.get(serialized.senderId, null);
+      if (pending && pending.chatId === serialized.chatId) {
+        const matchesPrompt = pending.promptMessageId
+          ? serialized.quoted.stanzaId === pending.promptMessageId || serialized.quoted.text === pending.promptText
+          : serialized.quoted.text === pending.promptText;
+        const plugin = matchesPrompt ? this.app.registry.get('setpayment') : null;
+        if (plugin?.handlePendingReply) {
+          const context = createCommandContext({
+            app: this.app,
+            sock,
+            message,
+            serialized,
+            plugin,
+            user,
+            group,
+            isOwner: true,
+            isAdmin: false
+          });
+          return plugin.handlePendingReply(context, pending, serialized.text);
+        }
+      }
+    }
+
     const notify = text => { const base = this.app.publicBaseUrl || this.app.config.publicBaseUrl; return sock.sendMessage(serialized.chatId, { text: `${text}\n\n🛡️ Pusat Anti-Spam: ${base}/antispam` }, { quoted: message }); };
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
