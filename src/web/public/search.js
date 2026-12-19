@@ -68,7 +68,12 @@ function formatDuration(value) {
 }
 function formatUploadDate(value) {
   const raw = String(value || '');
-  return /^\d{8}$/.test(raw) ? raw.slice(6, 8) + '-' + raw.slice(4, 6) + '-' + raw.slice(0, 4) : '—';
+  if (/^\d{8}$/.test(raw)) return raw.slice(6, 8) + '-' + raw.slice(4, 6) + '-' + raw.slice(0, 4);
+  if (!raw) return '—';
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime())
+    ? raw.slice(0, 40)
+    : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(date);
 }
 function isHttpUrl(value) {
   try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol); } catch { return false; }
