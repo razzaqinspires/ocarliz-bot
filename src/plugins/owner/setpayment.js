@@ -63,7 +63,8 @@ async function showHome(ctx, notice = '') {
 }
 
 async function askForReply(ctx, state, prompt) {
-  const replyPrompt = prompt + '\n\nBalas pesan ini dengan jawaban Anda. Ketik /setpayment cancel atau tekan tombol batal untuk membatalkan.';
+  const cancelCommand = (ctx.prefix || '.') + 'setpayment cancel';
+  const replyPrompt = prompt + '\n\nBalas pesan ini dengan jawaban Anda. Untuk membatalkan, tekan tombol “Batalkan proses” atau kirim ' + cancelCommand + '.';
   const sent = await ctx.reply(replyPrompt, {
     quickReplies: [{ text: 'Batalkan proses', id: (ctx.prefix || '.') + 'setpayment cancel' }],
     footer: 'OCARLIZ BOT  •  INPUT OWNER'
