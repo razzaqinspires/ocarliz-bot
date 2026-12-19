@@ -116,7 +116,7 @@ export class WebServer {
         let hasNextPage = false;
         if (type === 'youtube') {
           results = await this.youtubeSearch.search(query, { limit, page });
-          hasNextPage = results.length >= limit;
+          hasNextPage = Boolean(results.hasNextPage);
         } else {
           const mode = type === 'instagram' ? String(req.body?.mode || 'posts').toLowerCase() : 'web';
           if (type === 'instagram' && !['posts', 'reels', 'profiles'].includes(mode)) {
