@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveMessageIdentity } from '../src/utils/jid.js';
+import { resolveMessageIdentity, resolveParticipantIdentity } from '../src/utils/jid.js';
 
 test('private messages keep remoteJid for routing and capture remoteJidAlt as PN identity', () => {
   const identity = resolveMessageIdentity({
@@ -43,4 +43,35 @@ test('optional PN-specific key fields are accepted without depending on them', (
 
   assert.equal(direct.senderPn, '6281234567890@s.whatsapp.net');
   assert.equal(group.senderPn, '6281234567890@s.whatsapp.net');
+});
+
+
+test('group participant update prefers participantAlt PN when primary id is LID', () => {
+  const identity = resolveParticipantIdentity({
+    id: '123456789012345@lid',
+    participantAlt: '6281234567890@s.whatsapp.net'
+  });
+  assert.equal(identity.jid, '6281234567890@s.whatsapp.net');
+  assert.equal(identity.pn, '6281234567890@s.whatsapp.net');
+  assert.equal(identity.lid, '123456789012345@lid');
+});
+
+test('group participant update accepts participantPn and phoneNumber aliases', () => {
+  const withPn = resolveParticipantIdentity({
+    id: '123456789012345@lid',
+    participantPn: '6281234567890@s.whatsapp.net'
+  });
+  const withPhone = resolveParticipantIdentity({
+    id: '123456789012345@lid',
+    phoneNumber: '6281234567890@s.whatsapp.net'
+  });
+  assert.equal(withPn.jid, '6281234567890@s.whatsapp.net');
+  assert.equal(withPhone.jid, '6281234567890@s.whatsapp.net');
+});
+
+test('group participant update keeps LID only as a fallback when PN is unavailable', () => {
+  const identity = resolveParticipantIdentity('123456789012345@lid');
+  assert.equal(identity.jid, '123456789012345@lid');
+  assert.equal(identity.pn, null);
+  assert.equal(identity.lid, '123456789012345@lid');
 });
