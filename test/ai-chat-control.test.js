@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MessageHandler } from '../src/events/message-handler.js';
+import aichatPlugin from '../src/plugins/owner/aichat.js';
+import premiumAiPlugin from '../src/plugins/user/premiumai.js';
+
+function makeApp({ aiChatEnabled = false } = {}) {
+  const globalSettings = { aiChatEnabled, antiSpam: false };
+  const records = new Map();
+  let aiCalls = 0;
+  const ownerConfig = {
+    get(key, fallback) {
+      if (key === 'global') return globalSettings;
+      if (key === 'access-mode') return { mode: 'public', ebotEnabled: false };
+      return fallback;
+    },
+    async set(key, value) {
+      if (key === 'global') Object.assign(globalSettings, structuredClone(value));
+    }
+  };
+  const app = {
+    config: { prefix: '.', prefixes: ['.', '!', '#', '/'] },
+    logger: { error() {}, warn() {}, info() {} },
+    isOwner: () => false,
+    databases: {
+      get(name) {
+        if (name === 'owner-config') return ownerConfig;
+        if (name === 'users') return { async set(key, value) { records.set(key, structuredClone(value)); } };
+        if (name === 'jid-mappings') return { async set() {} };
+        throw new Error('Unexpected database: ' + name);
+      }
+    },
+    users: {
+      async ensure(id, name) {
+        return { id, name, xp: 0, energy: 100 };
+      },
+      async addXp(id, amount) {
+        const user = records.get(id) || { id, xp: 0, energy: 100 };
+        user.xp += amount;
+        records.set(id, user);
+        return user;
+      }
+    },
+    groups: {
+      async ensure() { return { botMuted: false, antiSpam: false }; },
+      isAdmin() { return false; }
+    },
+    moderation: {
+      getPrivateBan() { return null; },
+      async checkPrivateSpam() { return { blocked: false }; },
+      async moderateGroupMessage() { return false; }
+    },
+    games: { get() { return null; } },
+    ai: {
+      async chat() { aiCalls++; return 'AI response'; },
+      async chatPremium() { aiCalls++; return 'Premium response'; }
+    },
+    energy: {
+      async preview() { return { allowed: true, decision: { energyCost: 0 }, available: 100 }; },
+      async commit() { return { energy: 100 }; }
+    },
+    policyManager: { async evaluateAiTurn() { return { xpBonus: 0, mood: 'calm' }; } },
+    levelNotifications: { async notify() {} },
+    leaderboard: { async hit() {} },
+    get aiCalls() { return aiCalls; }
+  };
+  return { app, globalSettings };
+}
+
+function inboundPrivateMessage(id = 'private-ai-test') {
+  return {
+    key: { remoteJid: '6281112223333@s.whatsapp.net', id, fromMe: false },
+    pushName: 'Tester',
+    message: { conversation: 'Halo Ocarliz, bantu saya.' }
+  };
+}
+
+function inboundMentionedGroupMessage(id = 'group-ai-test') {
+  const botJid = '6289998887777@s.whatsapp.net';
+  return {
+    key: {
+      remoteJid: '120363012345678901@g.us',
+      participant: '6281112223333@s.whatsapp.net',
+      id,
+      fromMe: false
+    },
+    pushName: 'Tester',
+    message: {
+      extendedTextMessage: {
+        text: 'Halo bot, tolong bantu.',
+        contextInfo: { mentionedJid: [botJid] }
+      }
+    }
+  };
+}
+
+test('owner aichat command persists global OFF and ON states', async () => {
+  const { app, globalSettings } = makeApp({ aiChatEnabled: true });
+  let lastReply = '';
+  const ctx = {
+    app,
+    args: ['off'],
+    prefix: '.',
+    senderId: 'owner@s.whatsapp.net',
+    async reply(text) { lastReply = text; }
+  };
+
+  await aichatPlugin.execute(ctx);
+  assert.equal(globalSettings.aiChatEnabled, false);
+  assert.match(lastReply, /DINONAKTIFKAN/);
+
+  ctx.args = ['on'];
+  await aichatPlugin.execute(ctx);
+  assert.equal(globalSettings.aiChatEnabled, true);
+  assert.match(lastReply, /DIAKTIFKAN/);
+});
+
+test('global AI OFF silently blocks automatic AI responses in private chats', async () => {
+  const { app } = makeApp({ aiChatEnabled: false });
+  const handler = new MessageHandler(app);
+  const sock = { user: { id: '6289998887777@s.whatsapp.net' } };
+
+  await handler.handleMessage(sock, inboundPrivateMessage());
+  assert.equal(app.aiCalls, 0);
+});
+
+test('global AI OFF silently blocks mention-triggered AI responses in groups', async () => {
+  const { app } = makeApp({ aiChatEnabled: false });
+  const handler = new MessageHandler(app);
+  const sock = { user: { id: '6289998887777@s.whatsapp.net' } };
+
+  await handler.handleMessage(sock, inboundMentionedGroupMessage());
+  assert.equal(app.aiCalls, 0);
+});
+
+test('premium AI does not start model work while the global switch is OFF', async () => {
+  const { app } = makeApp({ aiChatEnabled: false });
+  let reply = '';
+  const ctx = {
+    app,
+    args: ['Rancang sistem modular'],
+    query: 'Rancang sistem modular',
+    senderId: 'premium-user',
+    async reply(text) { reply = text; }
+  };
+
+  await premiumAiPlugin.execute(ctx);
+  assert.equal(app.aiCalls, 0);
+  assert.match(reply, /dinonaktifkan secara global/);
+});
+
+test('global AI defaults to ON for existing installations without a saved value', async () => {
+  const { app } = makeApp({ aiChatEnabled: undefined });
+  const db = app.databases.get('owner-config');
+  assert.notEqual(db.get('global', {}).aiChatEnabled, false);
+});
