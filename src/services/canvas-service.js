@@ -362,15 +362,15 @@ export class CanvasService {
     // Member identity block. Baselines follow the supplied proportional coordinate guide.
     const left = pxX(.30);
     const groupText = String(group || 'WhatsApp Community');
-    rounded(left, pxY(.329), Math.min(pxX(.27), Math.max(220, groupText.length * 11 + 34)),
+    rounded(left, pxY(.307), Math.min(pxX(.27), Math.max(220, groupText.length * 11 + 34)),
       pxY(.047), 22, 'rgba(19,53,76,.76)', 'rgba(110,206,237,.34)', 1.5);
-    drawText(groupText, left + 18, pxY(.362), {
+    drawText(groupText, left + 18, pxY(.34), {
       font: '20px OcarlizSans, sans-serif', color: '#8bdcf1', maxWidth: pxX(.25) - 20
     });
-    drawText(name || 'Anggota', left, pxY(.463), {
+    drawText(name || 'Anggota', left, pxY(.43), {
       font: 'bold 52px OcarlizSans, sans-serif', color: '#ffffff', maxWidth: pxX(.34)
     });
-    drawText('PHONE JID: ' + (jid || 'Nomor tidak tersedia'), left, pxY(.509), {
+    drawText('PHONE JID: ' + (jid || 'Nomor tidak tersedia'), left, pxY(.49), {
       font: '21px OcarlizSans, sans-serif', color: '#a9bdce', maxWidth: pxX(.36)
     });
     const status = action === 'add' ? 'WELCOME / ACTIVE' : 'LEFT THE COMMUNITY';
