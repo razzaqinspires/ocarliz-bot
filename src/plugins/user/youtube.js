@@ -28,7 +28,7 @@ export default{
       'Views: '+(v.views??'-'),
       '',
       'Video: '+v.url
-     ].join('\\n'),
+     ].join('\n'),
      url:v.url,
      imageUrl:v.thumbnail,
      buttons:[
@@ -42,18 +42,18 @@ export default{
      cards.push({
       title:'SEARCH SUMMARY',
       subtitle:'Satu video ditemukan',
-      body:'Query: '+query+'\\nGeser kembali untuk melihat video yang ditemukan.',
+      body:'Query: '+query+'\nGeser kembali untuk melihat video yang ditemukan.',
       buttons:[{type:'quick_reply',text:'Cari lagi',id:'.ytsearch '+query}],
       footer:'OCARLIZ BOT · YOUTUBE TOOLKIT'
      });
     }
     return ctx.carousel({
      title:'YouTube Search',
-     body:'Halo '+(ctx.senderName||'User')+', hasil video untuk: *'+query+'*\\n'
+     body:'Halo '+(ctx.senderName||'User')+', hasil video untuk: *'+query+'*\n'
       +items.length+' video ditemukan. Geser kartu untuk memilih video.',
      footer:'OCARLIZ BOT · YOUTUBE TOOLKIT',
      cards,
-     fallbackText:cards.map(card=>card.title+'\\n'+(card.url||'')).join('\\n\\n')
+     fallbackText:cards.map(card=>card.title+'\n'+(card.url||'')).join('\n\n')
     });
    }
    const parsed=parse(ctx.args);const raw=parsed.query;if(!raw)return ctx.reply('Sertakan URL YouTube. Contoh: .ytmp3 https://youtu.be/VIDEO_ID');
