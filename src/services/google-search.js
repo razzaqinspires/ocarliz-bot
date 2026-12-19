@@ -24,10 +24,13 @@ function strip(value = '') {
     .replace(/\s+/g, ' ')).trim();
 }
 function attr(tag, name) {
-  const safeName = String(name).toLowerCase();
-  const pattern = new RegExp('\\b' + safeName + '\\s*=\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27)', 'i');
-  const match = String(tag).match(pattern);
-  return match ? decode(match[1] ?? match[2] ?? '') : '';
+  const expected = String(name).toLowerCase();
+  const attributes = /([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  let match;
+  while ((match = attributes.exec(String(tag)))) {
+    if (match[1].toLowerCase() === expected) return decode(match[2] ?? match[3] ?? '');
+  }
+  return '';
 }
 export function cleanSearchUrl(raw = '') {
   let value = decode(String(raw).trim());
