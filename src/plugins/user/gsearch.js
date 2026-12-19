@@ -94,7 +94,7 @@ export default {
       }
 
       const page = result.page || options.page;
-      const cards = result.results.slice(0, 5).map((item, index) =>
+      const cards = result.results.slice(0, result.meta?.hasNextPage ? 9 : 10).map((item, index) =>
         resultCard(ctx, item, result, query, page, index, options.provider)
       );
       if (result.meta?.hasNextPage) {
