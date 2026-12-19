@@ -24,7 +24,6 @@ export class HotReloader {
         stabilityThreshold: this.stabilityThreshold,
         pollInterval: 60
       },
-      ignored: file => file !== this.directory && !String(file).endsWith('.js')
     });
 
     const queue = (file, action) => {
