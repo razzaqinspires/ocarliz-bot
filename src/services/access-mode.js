@@ -15,11 +15,18 @@ export function resolveBotIdentity(sock) {
   return { senderId: lid || pn || '', senderLid: lid, senderPn: pn, senderAlternate: pn || lid };
 }
 
-export function isEbotSelfMessage(message) {
-  // In a private fromMe message, remoteJid is the recipient/chat, not the author.
+export function isEbotSelfMessage(message, sock) {
+  // A private fromMe message is NOT automatically an Ebot self-chat message:
+  // it may be an outbound bot reply to any user. Only messages addressed to
+  // one of this socket's own PN/LID identities qualify as self-chat input.
   if (!message?.key?.fromMe) return false;
   const chatJid = asJid(message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt);
-  return Boolean(chatJid && !isGroupJid(chatJid));
+  if (!chatJid || isGroupJid(chatJid)) return false;
+
+  const ownJids = [sock?.user?.id, sock?.user?.lid, sock?.user?.phoneNumber]
+    .map(asJid)
+    .filter(Boolean);
+  return ownJids.includes(chatJid);
 }
 
 export function isEbotGroupMessage(message) {
