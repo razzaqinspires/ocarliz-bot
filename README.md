@@ -119,6 +119,8 @@ Owner-only hidden controls:
 ```text
 .autoreaction on|off
 .antistypo on|off
+.aichat status|on|off
+.controls status
 .groupfeatures
 $ help
 $ health
@@ -134,6 +136,8 @@ $ npm start
 => help
 => 1 + 1
 ```
+
+`.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
 
 `# OCARLIZ BOT
 
