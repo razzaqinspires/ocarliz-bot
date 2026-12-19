@@ -126,7 +126,7 @@ test('carousel URL CTA is serialized as WhatsApp in-app open_webview', () => {
   });
   assert.equal(action.name, 'open_webview');
   const params = JSON.parse(action.buttonParamsJson);
-  assert.equal(params.title, 'OCARLIZ SEARCH');
+  assert.equal(params.title, 'Buka Ocarliz');
   assert.equal(params.link.in_app_webview, true);
   assert.match(params.link.url, /\/search\?type=google/);
 });
