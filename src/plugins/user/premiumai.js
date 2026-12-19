@@ -7,6 +7,11 @@ export default {
   capabilities: ['network', 'database-heavy'],
   complexity: 5,
   async execute(ctx) {
+    const globalControls = ctx.app.databases.get('owner-config').get('global', {});
+    if (globalControls.aiChatEnabled === false) {
+      return ctx.reply('OCARLIZ AI sedang dinonaktifkan secara global oleh owner. Permintaan ini tidak akan dikirim ke provider AI.');
+    }
+
     const entitlement = ctx.app.premium.getStatus(ctx.senderId);
     if (!entitlement.active) {
       return ctx.reply([
