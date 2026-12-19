@@ -4,7 +4,7 @@ import { YouTubeService } from '../../services/youtube-service.js';
 const yt = new YouTubeService();
 
 function formatDuration(seconds) {
-  if (!Number.isFinite(Number(seconds))) return 'Tidak diketahui';
+  if (seconds === null || seconds === undefined || seconds === '' || !Number.isFinite(Number(seconds))) return 'Tidak diketahui';
   const n = Number(seconds);
   return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), Math.floor(n % 60)]
     .map((value, index) => index === 0 ? String(value) : String(value).padStart(2, '0'))
