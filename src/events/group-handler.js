@@ -42,7 +42,7 @@ export class GroupEventHandler {
       if (!jid) continue;
       const usersDb = this.app.databases.get('users');
       const user = usersDb.get(pn) || usersDb.get(lid) || usersDb.get(jid);
-      const name = participant.notify || participant.pushName || participant.name || user?.name || 'Anggota';
+      const name = participant.notify || participant.pushName || participant.name || user?.name || ('@' + String(pn || jid).split('@')[0]);
       let pictureUrl = null;
       const pictureTargets = [...new Set([pn, lid, identity.jid].filter(Boolean))];
       for (const target of pictureTargets) {
