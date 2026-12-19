@@ -106,6 +106,12 @@ export class MessageHandler {
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
     return quoted.some(value => botIds.some(bot => value === bot || value.split('@')[0] === String(bot).split('@')[0]));
   }
+  #isAiChatEnabled() {
+    const settings = this.app.databases.get('owner-config').get('global', {});
+    // Missing setting preserves the historical enabled-by-default behavior.
+    return settings.aiChatEnabled !== false;
+  }
+
   async handleUpsert(sock, batch) {
     for (const message of batch.messages || []) {
       try { await this.handleMessage(sock, message); }
@@ -214,6 +220,10 @@ export class MessageHandler {
       return this.#dispatchCommand(sock, message, serialized, user, group);
     }
 
+    // Global AI chat kill switch: suppress automatic AI in both private chats and groups.
+    // Commands have already been dispatched above, so normal bot commands remain available.
+    if (!this.#isAiChatEnabled()) return;
+
     if (serialized.isGroup) {
       const shouldTalk = serialized.isBotMentioned || this.#isQuotedBot(message, sock) || /^#ai\b/i.test(serialized.text);
       if (!shouldTalk || group?.botMuted) return;
@@ -309,7 +319,7 @@ export class MessageHandler {
   }
 
   async #handleAI(sock, message, serialized, user, prompt) {
-    if (!prompt?.trim()) return;
+    if (!prompt?.trim() || !this.#isAiChatEnabled()) return;
     const governance = this.app.databases.get('owner-config').get('global', {});
     const energy = governance.energy === false
       ? { allowed: true, decision: { energyCost: 0 }, available: user.energy || 0 }
@@ -318,6 +328,8 @@ export class MessageHandler {
     try {
       const previousLevel = levelFromXp(user.xp || 0).level;
       const answer = await this.app.ai.chat(serialized.senderId, serialized.pushName, prompt);
+      // Do not deliver a response if the owner disabled AI while generation was in flight.
+      if (!this.#isAiChatEnabled()) return;
       const committed = governance.energy === false
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
