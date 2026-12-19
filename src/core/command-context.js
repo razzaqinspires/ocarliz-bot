@@ -176,7 +176,7 @@ function allowedThumbnailUrl(value) {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase();
-    const allowed = host === 'i.ytimg.com' || host.endsWith('.ytimg.com')
+    const allowed = host === 'i.ytimg.com' || host === 'img.youtube.com' || host.endsWith('.ytimg.com')
       || host === 'encrypted-tbn0.gstatic.com' || host.endsWith('.gstatic.com')
       || host.endsWith('.bing.net') || host === 'external-content.duckduckgo.com'
       || (host === 'www.google.com' && parsed.pathname === '/s2/favicons')
