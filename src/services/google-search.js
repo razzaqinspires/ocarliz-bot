@@ -153,9 +153,9 @@ async function request(url, options, timeoutMs) {
   return response.text();
 }
 async function providerSearch(name, query, opts) {
-  const { lang, region, limit, page, timeoutMs } = opts;
+  const { lang, region, limit, page, offset, timeoutMs } = opts;
   if (name === 'google') {
-    const params = new URLSearchParams({ q: query, num: String(Math.min(30, Math.max(10, limit))), hl: lang, gl: region, start: String((page - 1) * limit) });
+    const params = new URLSearchParams({ q: query, num: String(Math.min(30, Math.max(10, limit))), hl: lang, gl: region, start: String(offset) });
     const html = await request('https://www.google.com/search?' + params, {
       headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' }
     }, timeoutMs);
@@ -165,7 +165,7 @@ async function providerSearch(name, query, opts) {
     return results.slice(0, limit);
   }
   if (name === 'ddg') {
-    const body = new URLSearchParams({ q: query, kl: region.toLowerCase() === 'id' ? 'id-id' : 'wt-wt', s: String((page - 1) * 30) });
+    const body = new URLSearchParams({ q: query, kl: region.toLowerCase() === 'id' ? 'id-id' : 'wt-wt', s: String(offset) });
     const html = await request('https://html.duckduckgo.com/html/', {
       method: 'POST',
       headers: { 'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -198,7 +198,7 @@ export async function googleSearch(rawQuery, {
     if (disk.expiresAt > Date.now()) { cache.set(key, disk); return { ...disk.value, meta: { ...disk.value.meta, cacheHit: true } }; }
   } catch {}
   const started = Date.now(), attempts = [];
-  let results = [], providerUsed = null;
+  let results = [], providerUsed = null, hasNextPage = false;
   for (const name of providers) {
     const circuit = state(name);
     if (circuit.openedAt && Date.now() - circuit.openedAt < 5 * 60_000) { attempts.push({ provider: name, status: 'circuit_open' }); continue; }
@@ -206,11 +206,11 @@ export async function googleSearch(rawQuery, {
       const delay = Math.max(0, 1200 - (Date.now() - lastRequestAt));
       if (delay) await sleep(delay + Math.floor(Math.random() * 250));
       lastRequestAt = Date.now();
-      const found = await providerSearch(name, query, { lang, region, limit: safeLimit, page: safePage, timeoutMs });
+      const found = await providerSearch(name, query, { lang, region, limit: safeLimit + 1, page: safePage, offset: (safePage - 1) * safeLimit, timeoutMs });
       circuit.failures = 0;
       circuit.openedAt = 0;
       attempts.push({ provider: name, status: 'ok', count: found.length });
-      if (found.length) { results = found; providerUsed = name; break; }
+      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }
     } catch (error) {
       circuit.failures += 1;
       if (circuit.failures >= 2) circuit.openedAt = Date.now();
@@ -221,7 +221,7 @@ export async function googleSearch(rawQuery, {
   const ranked = score(unique(results), query).slice(0, safeLimit);
   const output = {
     query, page: safePage, limit: safeLimit, results: ranked,
-    meta: { providerUsed, cacheHit: false, count: ranked.length, durationMs: Date.now() - started, attempts, hasNextPage: ranked.length >= safeLimit }
+    meta: { providerUsed, cacheHit: false, count: ranked.length, durationMs: Date.now() - started, attempts, hasNextPage }
   };
   if (ranked.length) {
     const entry = { expiresAt: Date.now() + CACHE_TTL, value: output };
