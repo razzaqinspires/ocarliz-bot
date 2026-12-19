@@ -567,7 +567,7 @@ export class CanvasService {
     const badgeY = pxY(.515);
     rounded(identityX, badgeY - badgeH + 5, badgeW, badgeH, badgeH / 2,
       'rgba(112,44,48,.42)', 'rgba(238,139,117,.72)', 1.5);
-    drawText(status, identityX + badgeW / 2, badgeY - 6, {
+    drawText(status, identityX + badgeW / 2, badgeY, {
       font: statusFont,
       color: '#f3a58d',
       align: 'center',
