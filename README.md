@@ -393,3 +393,26 @@ Commands:
 - `.igsearch kata kunci profiles` — indexed public profiles.
 
 Instagram discovery is search-engine indexing, not Instagram account access or a guarantee of complete/latest results. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
+
+
+## YouTube Toolkit
+
+WhatsApp commands:
+- `.ytsearch <query> [--limit 1-10]` — search YouTube.
+- `.ytinfo <YouTube URL>` — view public metadata and available video heights.
+- `.ytmp3 <YouTube URL> [--bitrate 128k|192k|256k|320k]` — download audio as MP3.
+- `.ytmp4 <YouTube URL> [--quality 360p|480p|720p|1080p|1440p|2160p|best]` — download MP4.
+- `.ytstatus` — check yt-dlp and FFmpeg availability.
+
+The downloader uses `spawn(binary, args)` (no shell execution), accepts YouTube hosts only, caps WhatsApp media delivery at 50 MB, and removes the temporary file after sending. Downloads are not persisted as a public library. Use only content you own, are licensed to use, or have permission to download; comply with YouTube terms and copyright law.
+
+Install system binaries separately on Termux:
+```bash
+pkg update
+pkg install python ffmpeg
+python -m pip install -U yt-dlp
+hash -r
+yt-dlp --version
+ffmpeg -version
+```
+No npm dependency is added for this feature. If YouTube requires a newer yt-dlp build, update it using the same Python environment that exposes the `yt-dlp` executable.
