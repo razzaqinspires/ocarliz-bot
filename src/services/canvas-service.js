@@ -442,6 +442,160 @@ export class CanvasService {
     }
     return canvas.toBuffer('image/png');
   }
+  async leave({
+    name, group, pictureUrl, jid = '', level = 1, rank = 'BRONZE',
+    xp = 0, totalMessages = 0, points = 0
+  }) {
+    // Dedicated 16:9 farewell renderer. It intentionally does not load welcome-template.svg.
+    const W = 1280, H = 720;
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext('2d');
+    const pxX = ratio => W * ratio;
+    const pxY = ratio => H * ratio;
+    const rounded = (x, y, w, h, r, fill, stroke = null, lineWidth = 1) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+    };
+    const fitText = (value, maxWidth, font) => {
+      let output = String(value ?? '—');
+      ctx.font = font;
+      if (ctx.measureText(output).width <= maxWidth) return output;
+      while (output.length > 2 && ctx.measureText(output + '…').width > maxWidth) {
+        output = output.slice(0, -1);
+      }
+      return output + '…';
+    };
+    const drawText = (value, x, y, {
+      font = '20px OcarlizSans, sans-serif',
+      color = '#f4f0ee',
+      align = 'left',
+      maxWidth = Infinity
+    } = {}) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(fitText(value, maxWidth, font), x, y);
+      ctx.restore();
+    };
+
+    // Dedicated warm burgundy / copper leave-card asset.
+    try {
+      const template = await loadImage(path.join(ROOT, 'leave-template.svg'));
+      ctx.drawImage(template, 0, 0, W, H);
+    } catch (error) {
+      const fallback = ctx.createLinearGradient(0, 0, W, H);
+      fallback.addColorStop(0, '#10070d');
+      fallback.addColorStop(1, '#35130f');
+      ctx.fillStyle = fallback;
+      ctx.fillRect(0, 0, W, H);
+      this.logger?.warn?.({ err: error }, 'Leave template asset unavailable; using fallback background');
+    }
+
+    // Avatar placement from the supplied leave-card coordinate guide.
+    const avX = pxX(.305);
+    const avY = pxY(.45);
+    const avR = pxY(.115);
+    let avatarLoaded = false;
+    if (pictureUrl) {
+      try {
+        const avatar = await loadImage(pictureUrl);
+        const side = Math.min(avatar.width, avatar.height);
+        const sx = (avatar.width - side) / 2;
+        const sy = (avatar.height - side) / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        // Slightly muted color treatment makes the farewell card visually distinct.
+        ctx.filter = 'grayscale(.58) saturate(.68) brightness(.86)';
+        ctx.drawImage(avatar, sx, sy, side, side, avX - avR, avY - avR, avR * 2, avR * 2);
+        ctx.restore();
+        avatarLoaded = true;
+      } catch {
+        // Private/expired profile photos fall back to a monogram avatar.
+      }
+    }
+    if (!avatarLoaded) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      const avatarBg = ctx.createLinearGradient(avX - avR, avY - avR, avX + avR, avY + avR);
+      avatarBg.addColorStop(0, '#281117');
+      avatarBg.addColorStop(1, '#10090d');
+      ctx.fillStyle = avatarBg;
+      ctx.fillRect(avX - avR, avY - avR, avR * 2, avR * 2);
+      const initials = String(name || 'U').trim().split(/\\s+/).slice(0, 2)
+        .map(part => part[0] || '').join('').toUpperCase() || 'U';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 54px OcarlizSans, sans-serif';
+      ctx.fillStyle = '#f2b79a';
+      ctx.fillText(initials, avX, avY + 2);
+      ctx.restore();
+    }
+
+    // Member identity: x/y anchors follow the user-supplied proportional formulas.
+    const identityX = pxX(.42);
+    drawText(name || 'Anggota', identityX, pxY(.41), {
+      font: 'bold 40px OcarlizSans, sans-serif',
+      color: '#fffaf8',
+      maxWidth: pxX(.39)
+    });
+    drawText('PHONE JID: ' + (jid || 'Nomor tidak tersedia'), identityX, pxY(.465), {
+      font: '18px OcarlizSans, sans-serif',
+      color: '#e2c9c5',
+      maxWidth: pxX(.42)
+    });
+
+    const status = 'DEPARTED / INACTIVE';
+    const statusFont = 'bold 17px OcarlizSans, sans-serif';
+    ctx.font = statusFont;
+    const badgeW = Math.min(pxX(.31), ctx.measureText(status).width + 34);
+    const badgeH = pxY(.044);
+    const badgeY = pxY(.515);
+    rounded(identityX, badgeY - badgeH + 5, badgeW, badgeH, badgeH / 2,
+      'rgba(112,44,48,.42)', 'rgba(238,139,117,.72)', 1.5);
+    drawText(status, identityX + badgeW / 2, badgeY - 6, {
+      font: statusFont,
+      color: '#f3a58d',
+      align: 'center',
+      maxWidth: badgeW - 18
+    });
+
+    // Final member record values are center-aligned at the supplied shared baseline.
+    const stats = [
+      { value: 'LEVEL ' + String(level), color: '#fffaf8' },
+      { value: String(rank || 'BRONZE').toUpperCase(), color: '#e8a06f' },
+      { value: Number(xp).toLocaleString('id-ID'), color: '#fffaf8' },
+      { value: Number(totalMessages).toLocaleString('id-ID'), color: '#fffaf8' },
+      { value: Number(points).toLocaleString('id-ID'), color: '#fffaf8' }
+    ];
+    const statsY = pxY(.815);
+    const centers = [.245, .372, .5, .628, .755];
+    stats.forEach((item, index) => {
+      drawText(item.value, pxX(centers[index]), statsY, {
+        font: index < 2 ? 'bold 22px OcarlizSans, sans-serif' : 'bold 27px OcarlizSans, sans-serif',
+        color: item.color,
+        align: 'center',
+        maxWidth: pxX(.115)
+      });
+    });
+
+    return canvas.toBuffer('image/png');
+  }
+
   async itemDrop({ item, group, rarity }) {
     const { canvas, ctx } = await this.#base(1280, 720);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 52px OcarlizSans, sans-serif'; ctx.fillText('ITEM DROP DETECTED', 75, 130);
