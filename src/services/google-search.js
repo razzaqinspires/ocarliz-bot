@@ -24,8 +24,10 @@ function strip(value = '') {
     .replace(/\s+/g, ' ')).trim();
 }
 function attr(tag, name) {
-  const match = String(tag).match(new RegExp("(?:^|\\\\s)" + name + "\\\\s*=\\\\s*[\\\"']([^\\\"']+)[\\\"']", 'i'));
-  return match ? decode(match[1]) : '';
+  const safeName = String(name).toLowerCase();
+  const pattern = new RegExp('\\b' + safeName + '\\s*=\\s*(?:"([^"]*)"|\\x27([^\\x27]*)\\x27)', 'i');
+  const match = String(tag).match(pattern);
+  return match ? decode(match[1] ?? match[2] ?? '') : '';
 }
 export function cleanSearchUrl(raw = '') {
   let value = decode(String(raw).trim());
