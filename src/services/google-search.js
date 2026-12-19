@@ -38,15 +38,34 @@ function attr(tag, name) {
 }
 export function cleanSearchUrl(raw = '') {
   let value = decode(String(raw).trim());
+  if (!value) return null;
   try {
-    if (value.startsWith('/url?')) value = new URL(value, 'https://www.google.com').searchParams.get('q') || '';
-    if (value.startsWith('//')) value = 'https:' + value;
-    if (value.includes('duckduckgo.com/l/?')) value = new URL(value).searchParams.get('uddg') || value;
-    const url = new URL(value);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
-    for (const key of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','igshid','gclid']) url.searchParams.delete(key);
-    return url.toString();
-  } catch { return null; }
+    for (let depth = 0; depth < 3; depth += 1) {
+      if (value.startsWith('//')) value = 'https:' + value;
+      const base = value.startsWith('/l/?') ? 'https://duckduckgo.com'
+        : value.startsWith('/url?') ? 'https://www.google.com'
+        : undefined;
+      const url = new URL(value, base);
+      const host = url.hostname.toLowerCase();
+      const googleRedirect = (host === 'google.com' || host.endsWith('.google.com')) && url.pathname === '/url';
+      if (googleRedirect) {
+        const target = url.searchParams.get('q') || url.searchParams.get('url');
+        if (target) { value = target; continue; }
+      }
+      const ddgRedirect = (host === 'duckduckgo.com' || host === 'www.duckduckgo.com'
+        || host === 'html.duckduckgo.com') && url.pathname.startsWith('/l/');
+      if (ddgRedirect) {
+        const target = url.searchParams.get('uddg');
+        if (target) { value = target; continue; }
+      }
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+      for (const key of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','igshid','gclid']) {
+        url.searchParams.delete(key);
+      }
+      return url.toString();
+    }
+  } catch {}
+  return null;
 }
 function domainOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } }
 function unique(items) {
