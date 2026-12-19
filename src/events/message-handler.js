@@ -4,6 +4,7 @@ import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
+import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
 function editDistance(a, b) {
@@ -387,17 +388,80 @@ export class MessageHandler {
       if (!source || safeActions.has(action)) {
         const plugin = this.app.registry.get('console');
         if (!plugin) return sock.sendMessage(serialized.chatId, { text: 'Modul diagnostik owner tidak tersedia.' }, { quoted: message });
-        const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: [action || 'help'], query: action || 'help' }, plugin, user, group, isOwner: true, isAdmin: true });
+        const context = createCommandContext({
+          app: this.app,
+          sock,
+          message,
+          serialized: { ...serialized, command: 'console', args: [action || 'help'], query: action || 'help' },
+          plugin,
+          user,
+          group,
+          isOwner: true,
+          isAdmin: true
+        });
         return plugin.execute(context);
       }
       return this._runOwnerEval(sock, message, serialized, user, group, source);
     }
 
-    const command = text.slice(1).trim().toLowerCase();
-    const plugin = this.app.registry.get('console');
-    if (!plugin) return sock.sendMessage(serialized.chatId, { text: 'Modul diagnostik owner tidak tersedia.' }, { quoted: message });
-    const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, command: 'console', args: command.split(/\s+/).filter(Boolean), query: command }, plugin, user, group, isOwner: true, isAdmin: true });
-    try { await plugin.execute(context); } catch (error) { await context.reply(`Diagnostik gagal: ${error.message}`); }
+    if (serialized.isGroup) {
+      return sock.sendMessage(serialized.chatId, {
+        text: 'Owner CLI hanya boleh digunakan melalui chat pribadi dengan bot.'
+      }, { quoted: message });
+    }
+
+    const source = text.slice(1).trim();
+    const diagnosticActions = new Set(['help', 'health', 'memory', 'uptime', 'workers', 'db']);
+    if (!source || diagnosticActions.has(source.toLowerCase())) {
+      const plugin = this.app.registry.get('console');
+      if (!plugin) return sock.sendMessage(serialized.chatId, { text: 'Modul diagnostik owner tidak tersedia.' }, { quoted: message });
+      const context = createCommandContext({
+        app: this.app,
+        sock,
+        message,
+        serialized: {
+          ...serialized,
+          command: 'console',
+          args: [source.toLowerCase() || 'help'],
+          query: source.toLowerCase() || 'help'
+        },
+        plugin,
+        user,
+        group,
+        isOwner: true,
+        isAdmin: true
+      });
+      return plugin.execute(context);
+    }
+
+    const result = await runOwnerCli(this.app, source);
+    const chunks = result.text.match(/[\\s\\S]{1,3400}/g) || ['Owner CLI selesai.'];
+    for (let index = 0; index < chunks.length; index++) {
+      await sendCommandMessage({
+        app: this.app,
+        sock,
+        chatId: serialized.chatId,
+        message: index === 0 ? message : null,
+        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
+        text: chunks[index],
+        options: { cta: false }
+      });
+    }
+
+    if (result.restartRequested) {
+      if (typeof this.app.requestRestart !== 'function') {
+        return sock.sendMessage(serialized.chatId, {
+          text: 'Restart otomatis belum tersedia pada runtime ini. Jalankan npm start dari terminal.'
+        });
+      }
+      const timer = setTimeout(() => {
+        this.app.requestRestart().catch(error => {
+          this.app.logger.error({ err: error }, 'Owner-requested restart failed');
+        });
+      }, 1200);
+      timer.unref?.();
+    }
+    return result;
   }
 
   async _runOwnerEval(sock, message, serialized, user, group, source) {
