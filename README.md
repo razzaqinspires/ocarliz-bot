@@ -31,7 +31,20 @@ sessionIds: ['primary', 'secondary']
 
 Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
 
-## 2. AI without an API key
+## 2. Connect to the separate OCARLIZ AI server
+
+The bot can send standard AI conversations to the independent `ocarliz-ai` repository over HTTPS. Configure these private variables in the bot host's `.env`:
+
+```env
+OCARLIZ_AI_URL=https://ocarliz-ai.vercel.app
+OCARLIZ_AI_TOKEN=<same long random bearer token configured on the AI gateway/runtime>
+```
+
+When both values are present, the remote OCARLIZ AI API is tried first. If it is unreachable or inference fails, the bot continues to its configured local Ollama, tgpt, and Gemini fallback chain. Conversation context and the current system prompt are forwarded to the AI server; the bot keeps its own local history and memory records as a recovery copy.
+
+Do not put the token in `config.js`, `config.local.js`, source code, or a public repository. Keep it in `.env` or the host's secret store. The Vercel gateway must be configured with the same token and a persistent upstream AI runtime before the remote path becomes available.
+
+## 3. AI without an API key
 
 The package does **not** embed the ChatGPT mobile/web application or use an unofficial ChatGPT endpoint. A ChatGPT subscription is not a free, embeddable API credential.
 
