@@ -24,14 +24,33 @@ export default {
     const query = args.join(' ').trim();
     if (!query) return ctx.reply('Gunakan:\n.igsearch kuliner Medan posts\n.igsearch review gadget reels\n.igsearch coffee shop profiles\n\nCatatan: hanya konten Instagram publik yang terindeks mesin pencari yang dapat ditemukan.');
     try {
+      await ctx.react('🔎');
       const result = await googleSearch(query, { mode, limit });
-      if (!result.results.length) return ctx.reply('*INSTAGRAM DISCOVERY*\nTidak ada hasil terindeks. Coba kata kunci lebih spesifik.\nProvider: ' + (result.meta.providerUsed || 'tidak tersedia'));
-      const lines = ['*INSTAGRAM DISCOVERY*', 'Mode: ' + mode.toUpperCase(), 'Query: ' + query, 'Provider: ' + (result.meta.providerUsed || 'tidak ditemukan') + (result.meta.cacheHit ? ' • cache' : '')];
-      result.results.forEach((item, index) => lines.push('\n' + (index + 1) + '. *' + item.title.slice(0, 120) + '*\n' + item.url + (item.snippet ? '\n' + item.snippet.slice(0, 160) : '')));
-      lines.push('\nHasil: ' + result.meta.count + ' • ' + result.meta.durationMs + ' ms');
-      return ctx.reply(lines.join('\n'));
+      if (!result.results?.length) {
+        return ctx.reply('*INSTAGRAM DISCOVERY*\\nTidak ada hasil terindeks untuk query ini. Coba kata kunci lebih spesifik.\\nProvider: ' + (result.meta?.providerUsed || 'tidak tersedia'));
+      }
+
+      const cards = result.results.slice(0, 5).map(item => ({
+        title: item.title || 'Instagram result',
+        subtitle: item.domain || 'instagram.com',
+        body: item.snippet || 'Konten publik yang ditemukan melalui indeks mesin pencari.',
+        url: item.url,
+        imageUrl: 'https://www.google.com/s2/favicons?domain=instagram.com&sz=128',
+        buttonText: 'Buka Instagram',
+        footer: 'OCARLIZ BOT · INSTAGRAM DISCOVERY'
+      }));
+
+      return ctx.carousel({
+        title: 'Instagram Discovery',
+        body: 'Hasil Instagram publik untuk: ' + query + '\\nJenis: ' + mode.toUpperCase()
+          + ' · Provider: ' + (result.meta?.providerUsed || 'auto')
+          + (result.meta?.cacheHit ? ' · cache' : ''),
+        footer: 'OCARLIZ BOT · INSTAGRAM SEARCH',
+        cards
+      });
     } catch (error) {
-      return ctx.reply('Pencarian Instagram gagal: ' + error.message);
+      ctx.app.logger.warn({ err: error }, 'Instagram search command failed');
+      return ctx.reply('Pencarian Instagram gagal: ' + String(error.message || error).slice(0, 500));
     }
   }
 };
