@@ -34,6 +34,7 @@ test('ordinary user input is not suppressed as an outgoing bot echo', () => {
 test('an outbound self-chat message ID is consumed even when its echo payload is interactive', () => {
   const handler = new MessageHandler({});
   const chatId = '6281234567890@s.whatsapp.net';
+  handler.rememberBotOutput(chatId, { text: 'Bot reply' });
   handler.rememberBotMessageId(chatId, 'BAE5-OUTBOUND-ID');
 
   const echo = {
@@ -48,6 +49,11 @@ test('an outbound self-chat message ID is consumed even when its echo payload is
 
   assert.equal(handler.consumeBotOutputEcho(echo), true);
   assert.equal(handler.consumeBotOutputEcho(echo), false);
+  const repeatedUserText = {
+    key: { remoteJid: chatId, id: 'human-self-chat-message', fromMe: true },
+    message: { conversation: 'Bot reply' }
+  };
+  assert.equal(handler.consumeBotOutputEcho(repeatedUserText), false);
 });
 
 test('an outgoing private message to another person is never classified as Ebot self-chat', async () => {
