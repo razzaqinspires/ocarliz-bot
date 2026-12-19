@@ -378,3 +378,18 @@ Conversation history is persisted per sender in the `ai-history` database. A sep
 ## Independent AI research foundation
 
 The from-scratch model-development workspace is isolated under `ocarliz-engine/`. It contains a custom decoder-only Transformer initialized from random weights, a UTF-8 byte tokenizer, basic training/inference/evaluation commands, dataset provenance rules, and a research roadmap. It does not import pretrained LLaMA/Qwen weights and is not yet the active chatbot provider. Only connect a trained checkpoint after dataset review, reproducibility checks, evaluation, and a stable inference release gate. The directory is designed for later extraction into a dedicated Git repository.
+
+
+## Web Search & Instagram Discovery
+
+Ocarliz includes a zero-dependency ESM search service with Google Search, DuckDuckGo HTML fallback, and Google News RSS. Results are normalized, deduplicated, ranked, cached for 15 minutes, and provider failures are isolated with a cooldown circuit breaker. Search requests are rate-limited.
+
+Commands:
+- `.gsearch kata kunci` — web search with automatic provider fallback.
+- `.gsearch AI Indonesia --news` — force Google News RSS.
+- `.gsearch kata kunci --provider google|ddg|news --limit 5` — select provider and result count.
+- `.igsearch kata kunci posts` — public Instagram posts indexed by search engines.
+- `.igsearch kata kunci reels` — indexed public Reels.
+- `.igsearch kata kunci profiles` — indexed public profiles.
+
+Instagram discovery is search-engine indexing, not Instagram account access or a guarantee of complete/latest results. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
