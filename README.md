@@ -392,7 +392,7 @@ Commands:
 - `.igsearch kata kunci reels` — indexed public Reels.
 - `.igsearch kata kunci profiles` — indexed public profiles.
 
-Instagram discovery is search-engine indexing, not Instagram account access or a guarantee of complete/latest results. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
+Instagram discovery is search-engine indexing, not Instagram account access or a guarantee of complete/latest results. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.\n\nGoogle Search, Instagram Discovery, and YouTube Search results are delivered through the shared WhatsApp native-flow carousel sender. Each result card can include a thumbnail (with a bundled fallback image), a URL button, and quick-reply actions. If carousel relay is unavailable, the bot falls back to a readable list of result links.
 
 
 ## YouTube Toolkit
