@@ -11,7 +11,9 @@ function formatDuration(seconds) {
     .filter((value, index) => index !== 0 || value !== '0').join(':');
 }
 function formatNumber(value) {
-  return Number.isFinite(Number(value)) ? Number(value).toLocaleString('id-ID') : 'Tidak tersedia';
+  if (value === null || value === undefined || value === '') return 'Tidak tersedia';
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toLocaleString('id-ID') : 'Tidak tersedia';
 }
 function formatUploadDate(value) {
   const raw = String(value || '');
