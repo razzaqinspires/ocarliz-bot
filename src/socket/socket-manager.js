@@ -111,17 +111,32 @@ export class SocketManager {
     // mistaken for fresh owner prompts or commands.
     const rawSendMessage = sock.sendMessage.bind(sock);
     sock.sendMessage = async (jid, content, options) => {
-      const echoKey = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock)
-        ? this.messageHandler.rememberBotOutput(jid, content) : null;
-      try { return await rawSendMessage(jid, content, options); }
-      catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
+      const isSelfChat = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock);
+      const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
+      try {
+        const sent = await rawSendMessage(jid, content, options);
+        if (isSelfChat) this.messageHandler.rememberBotMessageId(jid, sent?.key?.id);
+        return sent;
+      } catch (error) {
+        this.messageHandler.forgetBotOutput(echoKey);
+        throw error;
+      }
     };
     const rawRelayMessage = sock.relayMessage.bind(sock);
     sock.relayMessage = async (jid, content, options) => {
-      const echoKey = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock)
-        ? this.messageHandler.rememberBotOutput(jid, content) : null;
-      try { return await rawRelayMessage(jid, content, options); }
-      catch (error) { this.messageHandler.forgetBotOutput(echoKey); throw error; }
+      const isSelfChat = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock);
+      const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
+      try {
+        const sent = await rawRelayMessage(jid, content, options);
+        if (isSelfChat) {
+          const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
+          this.messageHandler.rememberBotMessageId(jid, messageId);
+        }
+        return sent;
+      } catch (error) {
+        this.messageHandler.forgetBotOutput(echoKey);
+        throw error;
+      }
     };
 
     this.sockets.set(sessionId, sock);
