@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import gsearch from '../src/plugins/user/gsearch.js';
+import igsearch from '../src/plugins/user/igsearch.js';
+import youtube from '../src/plugins/user/youtube.js';
+import { YouTubeService } from '../src/services/youtube-service.js';
+import { sendCarouselMessage } from '../src/core/command-context.js';
+
+function context({ args = [], command = '', carouselResult = null } = {}) {
+  const calls = { carousel: null, replies: [], reactions: [] };
+  const ctx = {
+    args,
+    serialized: { command, isGroup: false },
+    plugin: { name: command },
+    app: { logger: { warn() {} }, config: { botName: 'OCARLIZ BOT' } },
+    sock: { async sendMessage(...args) { calls.sent = args; return {}; } },
+    chatId: '6281234567890@s.whatsapp.net',
+    message: { key: { remoteJid: '6281234567890@s.whatsapp.net', id: 'TEST' } },
+    async react(value) { calls.reactions.push(value); },
+    async reply(value) { calls.replies.push(value); return value; },
+    async carousel(payload) { calls.carousel = payload; return carouselResult || { status: 'OK' }; }
+  };
+  return { ctx, calls };
+}
+
+test('gsearch imports googleSearch and sends results through the carousel interface', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true, status: 200,
+    headers: { get: () => 'text/html' },
+    async text() {
+      return '<div class="g"><a href="https://example.com/halo"><h3>Halo search result</h3></a></div></div>';
+    }
+  });
+  try {
+    const { ctx, calls } = context({ args: ['ocarliz-gsearch-test-' + Date.now()] });
+    await gsearch.execute(ctx);
+    assert.ok(calls.carousel, 'expected carousel payload');
+    assert.equal(calls.carousel.cards.length, 1);
+    assert.match(calls.carousel.body, /Provider:/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('igsearch uses carousel cards for public Instagram discovery results', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true, status: 200,
+    headers: { get: () => 'text/html' },
+    async text() {
+      return '<div class="g"><a href="https://www.instagram.com/p/ABC123/"><h3>Instagram public post</h3></a></div></div>';
+    }
+  });
+  try {
+    const { ctx, calls } = context({ args: ['ocarliz-ig-test-' + Date.now(), 'posts'] });
+    await igsearch.execute(ctx);
+    assert.ok(calls.carousel, 'expected carousel payload');
+    assert.equal(calls.carousel.cards[0].buttonText, 'Buka Instagram');
+    assert.match(calls.carousel.body, /POSTS/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('YouTube search emits result cards with thumbnails and watch actions', async () => {
+  const originalSearch = YouTubeService.prototype.search;
+  YouTubeService.prototype.search = async () => [{
+    title: 'Test YouTube video',
+    url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+    channel: 'Test Channel',
+    durationSec: 120,
+    views: 1234,
+    thumbnail: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg'
+  }];
+  try {
+    const { ctx, calls } = context({ args: ['sample', 'video'], command: 'ytsearch' });
+    await youtube.execute(ctx);
+    assert.ok(calls.carousel, 'expected carousel payload');
+    assert.equal(calls.carousel.cards[0].url, 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+    assert.equal(calls.carousel.cards[0].imageUrl, 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg');
+  } finally {
+    YouTubeService.prototype.search = originalSearch;
+  }
+});
+
+test('carousel helper falls back to a readable message when fewer than two cards exist', async () => {
+  const calls = [];
+  const sock = { async sendMessage(...args) { calls.push(args); return { status: 'sent' }; } };
+  await sendCarouselMessage({
+    app: { config: { botName: 'OCARLIZ BOT' }, logger: { warn() {} } },
+    sock,
+    chatId: '6281234567890@s.whatsapp.net',
+    message: { key: { id: 'T1' } },
+    body: 'One search result',
+    cards: [{ title: 'Result', url: 'https://example.com', body: 'Snippet' }]
+  });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][1].text, /https:\/\/example.com/);
+});
