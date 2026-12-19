@@ -51,7 +51,8 @@ test('an outbound self-chat message ID is consumed even when its echo payload is
 });
 
 test('an outgoing private message to another person is never classified as Ebot self-chat', async () => {
-  const handler = new MessageHandler({});
+  const app = { config: { prefix: '.', prefixes: ['.'] } };
+  const handler = new MessageHandler(app);
   const sock = { user: { id: '6281234567890:4@s.whatsapp.net', lid: '123456789012345@lid' } };
   const outgoing = {
     key: { remoteJid: '6289999999999@s.whatsapp.net', id: 'outbound-to-peer', fromMe: true },
