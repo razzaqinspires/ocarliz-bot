@@ -38,6 +38,8 @@ const settingsSchema = z.object({
   cloudflaredPath: z.string(),
   ai: z.object({
     provider: z.enum(['ollama', 'disabled']),
+    apiUrl: z.string().url().or(z.literal('')).default(''),
+    apiTimeoutMs: z.number().int().min(1000).max(180000).default(120000),
     tgptEnabled: z.boolean().default(true),
     baseUrl: z.string().url(),
     model: z.string().min(1),
@@ -104,6 +106,9 @@ export const config = freeze({
   cloudflaredPath: raw.cloudflaredPath.trim(),
   ai: freeze({
     provider: raw.ai.provider,
+    apiUrl: String(process.env.OCARLIZ_AI_URL ?? raw.ai.apiUrl).trim().replace(/\\/+$/, ''),
+    apiToken: String(process.env.OCARLIZ_AI_TOKEN ?? '').trim(),
+    apiTimeoutMs: raw.ai.apiTimeoutMs,
     tgptEnabled: raw.ai.tgptEnabled,
     baseUrl: raw.ai.baseUrl.replace(/\/$/, ''),
     model: raw.ai.model,
