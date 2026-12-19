@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const FALLBACK_IMAGE = '/assets/search-fallback.svg';
-const state = { type: 'google', query: '', mode: 'posts', provider: 'auto', limit: 7, page: 1, results: [] };
+const state = { type: 'google', query: '', mode: 'posts', provider: 'auto', limit: 7, page: 1, videoId: '', results: [] };
 const fmt = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString('id-ID') : '—';
 
 function setStatus(message = '', error = false) {
@@ -12,6 +12,7 @@ function updateUrl() {
   const params = new URLSearchParams({ type: state.type, q: state.query, page: String(state.page), limit: String(state.limit) });
   if (state.type === 'instagram') params.set('mode', state.mode);
   if (state.type === 'google' && state.provider !== 'auto') params.set('provider', state.provider);
+  if (state.type === 'youtube' && state.videoId) params.set('video', state.videoId);
   history.replaceState({}, '', '/search?' + params.toString());
 }
 function selectType(type) {
@@ -25,6 +26,7 @@ function selectType(type) {
   $('#provider-wrap').classList.toggle('hidden', type !== 'google');
   $('#results-section').hidden = true;
   $('#empty-state').hidden = false;
+  if (type !== 'youtube') state.videoId = '';
   if (type === 'youtube') {
     $('#search-query').placeholder = 'Cari video, channel, atau topik…';
     $('#results-title').textContent = 'YouTube results';
@@ -80,6 +82,10 @@ function isHttpUrl(value) {
 }
 function renderResults(data) {
   state.results = data.results || [];
+  if (state.type === 'youtube' && state.videoId) {
+    const selectedIndex = state.results.findIndex(item => item.id === state.videoId);
+    if (selectedIndex > 0) state.results.unshift(state.results.splice(selectedIndex, 1)[0]);
+  }
   $('#results-section').hidden = false;
   $('#empty-state').hidden = true;
   $('#results-title').textContent = state.type === 'youtube' ? 'YouTube videos'
@@ -91,7 +97,8 @@ function renderResults(data) {
 
   for (const item of state.results) {
     const article = document.createElement('article');
-    article.className = 'result-card';
+    const selectedVideo = state.type === 'youtube' && state.videoId && item.id === state.videoId;
+    article.className = selectedVideo ? 'result-card result-card-selected' : 'result-card';
     const image = document.createElement('img');
     image.className = 'result-thumb';
     image.alt = 'Preview: ' + (item.title || 'search result');
@@ -105,7 +112,16 @@ function renderResults(data) {
     content.className = 'result-content';
     addText(content, 'span', 'result-kicker', item.domain || item.channel || 'OCARLIZ RESULT');
     addText(content, 'h3', '', item.title || 'Untitled result');
-    addText(content, 'p', 'result-description', item.description || item.snippet || 'Deskripsi tidak tersedia dari sumber. Buka hasil untuk melihat informasi lengkap.');
+    const fullDescription = String(item.description || item.snippet || 'Deskripsi tidak tersedia dari sumber. Buka hasil untuk melihat informasi lengkap.');
+    addText(content, 'p', 'result-description', fullDescription);
+    if (fullDescription.length > 180) {
+      const details = document.createElement('details');
+      details.className = 'result-full-description';
+      addText(details, 'summary', '', 'Read full description');
+      addText(details, 'p', '', fullDescription);
+      content.append(details);
+    }
+    if (selectedVideo) addText(content, 'span', 'result-selected-label', 'SELECTED VIDEO');
     addText(content, 'div', 'result-meta', summaryFor(item));
 
     const actions = document.createElement('div');
@@ -220,5 +236,6 @@ $('#search-query').value = params.get('q') || '';
 if (params.has('mode')) $('#instagram-mode').value = params.get('mode');
 if (params.has('provider')) $('#search-provider').value = params.get('provider');
 if (params.has('limit')) $('#search-limit').value = params.get('limit');
+state.videoId = params.get('video') || '';
 if (initialType === 'news') $('#search-provider').value = 'news';
 if ($('#search-query').value.trim()) search(Number(params.get('page') || 1));
