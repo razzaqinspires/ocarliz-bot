@@ -155,3 +155,15 @@ test('global AI defaults to ON for existing installations without a saved value'
   const db = app.databases.get('owner-config');
   assert.notEqual(db.get('global', {}).aiChatEnabled, false);
 });
+
+test('missing global AI setting preserves automatic private-chat responses', async () => {
+  const { app } = makeApp({ omitAiChatSetting: true });
+  const handler = new MessageHandler(app);
+  const sock = {
+    user: { id: '6289998887777@s.whatsapp.net' },
+    async sendMessage() { return {}; }
+  };
+
+  await handler.handleMessage(sock, inboundPrivateMessage('legacy-default-ai-test'));
+  assert.equal(app.aiCalls, 1);
+});
