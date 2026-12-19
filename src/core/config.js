@@ -106,7 +106,7 @@ export const config = freeze({
   cloudflaredPath: raw.cloudflaredPath.trim(),
   ai: freeze({
     provider: raw.ai.provider,
-    apiUrl: String(process.env.OCARLIZ_AI_URL ?? raw.ai.apiUrl).trim().replace(/\\/+$/, ''),
+    apiUrl: String(process.env.OCARLIZ_AI_URL ?? raw.ai.apiUrl).trim().replace(/[/]+$/, ''),
     apiToken: String(process.env.OCARLIZ_AI_TOKEN ?? '').trim(),
     apiTimeoutMs: raw.ai.apiTimeoutMs,
     tgptEnabled: raw.ai.tgptEnabled,
