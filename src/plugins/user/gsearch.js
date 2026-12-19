@@ -22,7 +22,6 @@ export default {
   complexity: 3,
   cooldown: 15,
   async execute(ctx) {
-    const isInstagram = ctx.command === 'igsearch' || ctx.matchedCommand === 'igsearch' || ctx.alias === 'igsearch';
     const { options, query } = parseOptions(ctx.args || []);
     if (!query) return ctx.reply('Contoh penggunaan:\n.gsearch berita teknologi Indonesia\n.gsearch AI Indonesia --news\n.igsearch kuliner Medan posts\n.igsearch kuliner Medan reels\n.igsearch akun kopi profiles');
     if (isInstagram) {
