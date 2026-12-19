@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { config } from './core/config.js';
 import { logger } from './core/logger.js';
 import { OcarlizApplication } from './core/application.js';
@@ -47,35 +48,14 @@ async function restartBot() {
     );
 
     if (!managedRuntime && !config.deployment?.isVercel) {
-      const entry = process.argv[1];
-      const args = process.argv.slice(2);
-      const supervisorSource = [
-        "const { spawn } = require('node:child_process');",
-        "const [pidText, nodeBinary, entryFile, cwd, argsJson] = process.argv.slice(1);",
-        "const parentPid = Number(pidText);",
-        "const startedAt = Date.now();",
-        "const timer = setInterval(() => {",
-        "  if (Date.now() - startedAt > 120000) { clearInterval(timer); process.exit(1); }",
-        "  try { process.kill(parentPid, 0); }",
-        "  catch (error) {",
-        "    if (error.code !== 'ESRCH') return;",
-        "    clearInterval(timer);",
-        "    const args = JSON.parse(argsJson);",
-        "    const child = spawn(nodeBinary, [entryFile, ...args], { cwd, env: process.env, detached: true, stdio: ['ignore', 'inherit', 'inherit'] });",
-        "    child.once('error', startError => process.stderr.write('[OCARLIZ RESTART] ' + startError.message + '\\n'));",
-        "    child.unref();",
-        "  }",
-        "}, 300);"
-      ].join('\n');
-
+      const supervisorScript = fileURLToPath(new URL('./core/restart-supervisor.js', import.meta.url));
       const supervisor = spawn(process.execPath, [
-        '-e',
-        supervisorSource,
+        supervisorScript,
         String(process.pid),
         process.execPath,
-        entry,
+        process.argv[1],
         process.cwd(),
-        JSON.stringify(args)
+        JSON.stringify(process.argv.slice(2))
       ], {
         cwd: process.cwd(),
         env: process.env,
@@ -90,7 +70,6 @@ async function restartBot() {
   })();
   return restartPromise;
 }
-
 app.requestRestart = restartBot;
 
 process.once('SIGINT', () => void shutdown('SIGINT'));
