@@ -45,19 +45,23 @@ def main() -> None:
     if len(tokens) <= block:
         parser.error("validation corpus must contain more tokens than model max_seq_len")
     data = torch.tensor(tokens, dtype=torch.long, device=device)
-    losses = []
+    window_starts = list(range(0, len(data) - block, block))
+    weighted_loss = 0.0
+    evaluated_windows = 0
     with torch.no_grad():
-        for start in range(0, len(data) - block, block):
-            x = data[start:start + block].unsqueeze(0)
-            y = data[start + 1:start + block + 1].unsqueeze(0)
+        for offset in range(0, len(window_starts), args.batch_size):
+            starts = window_starts[offset:offset + args.batch_size]
+            x = torch.stack([data[start:start + block] for start in starts])
+            y = torch.stack([data[start + 1:start + block + 1] for start in starts])
             _, loss = model(x, y)
-            losses.append(float(loss.item()))
-    mean_loss = sum(losses) / len(losses)
+            weighted_loss += float(loss.item()) * len(starts)
+            evaluated_windows += len(starts)
+    mean_loss = weighted_loss / evaluated_windows
     report = {
         "checkpoint": str(args.checkpoint),
         "validation_dataset": str(args.dataset),
-        "validation_windows": len(losses),
-        "validation_tokens": len(losses) * block,
+        "validation_windows": evaluated_windows,
+        "validation_tokens": evaluated_windows * block,
         "cross_entropy": mean_loss,
         "perplexity": math.exp(min(mean_loss, 80.0)),
         "interpretation": "Perplexity is a next-token metric, not a measure of conversational quality or safety.",
