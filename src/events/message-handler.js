@@ -59,17 +59,24 @@ export class MessageHandler {
     const chatId = message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt;
     if (!chatId) return false;
     const now = Date.now();
+    const text = extractText(message);
     const messageId = message.key.id;
     if (messageId) {
       const idKey = String(chatId) + '|#|' + String(messageId);
       const expiry = this.outboundMessageIds.get(idKey);
       if (expiry) {
         this.outboundMessageIds.delete(idKey);
-        if (expiry > now) return true;
+        if (expiry > now) {
+          // Also consume the pre-send text reservation so a later user message
+          // with identical text is not mistaken for the same outbound echo.
+          if (text) this.#consumeBotOutputText(chatId, text, now);
+          return true;
+        }
       }
     }
-    const text = extractText(message);
-    if (!chatId || !text) return false;
+    return text ? this.#consumeBotOutputText(chatId, text, now) : false;
+  }
+  #consumeBotOutputText(chatId, text, now) {
     const key = String(chatId) + '|#|' + text;
     const entries = this.outboundEchoes.get(key);
     if (!entries?.length) return false;
