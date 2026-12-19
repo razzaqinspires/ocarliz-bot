@@ -112,7 +112,9 @@ test('carousel helper falls back to a readable message when fewer than two cards
     cards: [{ title: 'Result', url: 'https://example.com', body: 'Snippet' }]
   });
   assert.equal(calls.length, 1);
-  assert.match(calls[0][1].text, /https:\/\/example.com/);
+  assert.match(calls[0][1].text, /Result/);
+  assert.match(calls[0][1].text, /Snippet/);
+  assert.doesNotMatch(calls[0][1].text, /https:\/\/example.com/);
 });
 
 test('carousel URL CTA is serialized as WhatsApp in-app open_webview', () => {
