@@ -48,3 +48,25 @@ export function safeMentionJid(value) {
   const normalized = normalizeJid(value);
   return normalized && (isPnJid(normalized) || isLidJid(normalized)) ? normalized : null;
 }
+
+export function resolveParticipantIdentity(participant = {}) {
+  const value = typeof participant === 'string' ? { id: participant } : (participant || {});
+  const candidates = [
+    value.participantPn,
+    value.phoneNumber,
+    value.pn,
+    value.participantAlt,
+    value.id,
+    value.lid,
+    value.participant
+  ].filter(Boolean).map(normalizeJid);
+  const pn = candidates.find(isPnJid) || null;
+  const lid = candidates.find(isLidJid) || null;
+  const primary = pn || lid || candidates[0] || '';
+  return {
+    jid: primary,
+    pn,
+    lid,
+    alternate: candidates.find(candidate => candidate !== primary) || null
+  };
+}
