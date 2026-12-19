@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanSearchUrl, queryFor, parseGoogle, googleSearch } from '../src/services/google-search.js';
+import { cleanSearchUrl, queryFor, parseGoogle, googleSearch, stripSearchMarkup } from '../src/services/google-search.js';
 
 test('Google Search URL normalizer removes tracking parameters', () => {
   assert.equal(cleanSearchUrl('https://instagram.com/p/ABC/?utm_source=google&igshid=123'), 'https://instagram.com/p/ABC/');
@@ -45,4 +45,11 @@ test('automatic general web search never silently falls back to news RSS', async
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('escaped Google News HTML is stripped before carousel text is rendered', () => {
+  const snippet = '&lt;a href=&quot;https://news.google.com/rss/articles/ABC?oc=5&quot;&gt;Film Halo diumumkan&lt;/a&gt;&nbsp;&nbsp;&lt;font color=&quot;#6f6f6f&quot;&gt;Meteora Web&lt;/font&gt;';
+  const clean = stripSearchMarkup(snippet);
+  assert.equal(clean, 'Film Halo diumumkan Meteora Web');
+  assert.doesNotMatch(clean, /https?:\/\/|<a|&nbsp;|oc=5/i);
 });
