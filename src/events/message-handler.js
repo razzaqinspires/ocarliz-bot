@@ -16,7 +16,12 @@ function editDistance(a, b) {
 }
 
 export class MessageHandler {
-  constructor(app) { this.app = app; this.seen = new Map(); this.outboundEchoes = new Map(); }
+  constructor(app) {
+    this.app = app;
+    this.seen = new Map();
+    this.outboundEchoes = new Map();
+    this.outboundMessageIds = new Map();
+  }
   rememberBotOutput(chatId, content) {
     const text = String(content?.text || content?.caption || content?.interactiveMessage?.body?.text || content?.extendedTextMessage?.text || content?.conversation || '').trim();
     if (!chatId || !text) return null;
@@ -36,15 +41,38 @@ export class MessageHandler {
     return key;
   }
   forgetBotOutput(key) { if (key) this.outboundEchoes.delete(key); }
+  rememberBotMessageId(chatId, messageId) {
+    if (!chatId || !messageId) return null;
+    const key = String(chatId) + '|#|' + String(messageId);
+    const now = Date.now();
+    this.outboundMessageIds.set(key, now + 2 * 60 * 1000);
+    if (this.outboundMessageIds.size > 10000) {
+      for (const [entryKey, expiry] of this.outboundMessageIds) {
+        if (expiry <= now || this.outboundMessageIds.size > 9000) this.outboundMessageIds.delete(entryKey);
+        else break;
+      }
+    }
+    return key;
+  }
   consumeBotOutputEcho(message) {
     if (!message?.key?.fromMe) return false;
     const chatId = message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt;
+    if (!chatId) return false;
+    const now = Date.now();
+    const messageId = message.key.id;
+    if (messageId) {
+      const idKey = String(chatId) + '|#|' + String(messageId);
+      const expiry = this.outboundMessageIds.get(idKey);
+      if (expiry) {
+        this.outboundMessageIds.delete(idKey);
+        if (expiry > now) return true;
+      }
+    }
     const text = extractText(message);
     if (!chatId || !text) return false;
     const key = String(chatId) + '|#|' + text;
     const entries = this.outboundEchoes.get(key);
     if (!entries?.length) return false;
-    const now = Date.now();
     const live = entries.filter(expiry => expiry > now);
     if (!live.length) { this.outboundEchoes.delete(key); return false; }
     live.shift();
@@ -80,7 +108,7 @@ export class MessageHandler {
     if (!message?.message || message.key?.remoteJid === 'status@broadcast') return;
     if (this.#isDuplicate(message.key?.id)) return;
     if (this.consumeBotOutputEcho(message)) return;
-    const isEbot = isEbotSelfMessage(message);
+    const isEbot = isEbotSelfMessage(message, sock);
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
     const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
     // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
