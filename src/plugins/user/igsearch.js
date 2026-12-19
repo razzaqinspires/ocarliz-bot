@@ -71,7 +71,7 @@ export default {
       }
 
       const currentPage = result.page || page;
-      const cards = result.results.slice(0, 5).map((item, index) => {
+      const cards = result.results.slice(0, result.meta?.hasNextPage ? 9 : 10).map((item, index) => {
         const siteUrl = websiteSearchUrl(ctx, query, mode, currentPage);
         const buttons = [];
         if (siteUrl) buttons.push({ type: 'webview', text: 'Buka Ocarliz', title: 'OCARLIZ INSTAGRAM SEARCH', url: siteUrl });
