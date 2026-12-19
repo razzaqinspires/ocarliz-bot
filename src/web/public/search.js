@@ -109,7 +109,6 @@ function renderResults(data) {
       const open = document.createElement('a');
       open.className = 'result-action primary';
       open.href = item.url;
-      open.target = '_blank';
       open.rel = 'noopener noreferrer';
       open.textContent = state.type === 'youtube' ? 'Watch on YouTube' : state.type === 'instagram' ? 'Open Instagram' : 'Open source';
       actions.append(open);
