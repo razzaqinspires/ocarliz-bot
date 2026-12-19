@@ -106,7 +106,7 @@ export default {
               'Disukai: ' + formatNumber(video.likes),
               'Diunggah: ' + formatUploadDate(video.uploadDate),
               '',
-              String(video.description || 'Deskripsi video tidak disediakan oleh YouTube.').slice(0, 520)
+              String(video.description || 'Deskripsi video tidak disediakan oleh YouTube.').slice(0, 720)
             ].join('\n'),
             url: video.url,
             imageUrl: video.thumbnail || null,
