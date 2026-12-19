@@ -84,7 +84,7 @@ export function googleResultContext(source, anchorIndex, anchorEnd) {
   const end = next ? next.index : Math.min(source.length, Math.max(anchorEnd + 2400, start + 3600));
   return source.slice(start, end);
 }
-function parseGoogle(html) {
+export function parseGoogle(html) {
   const source = String(html || '');
   const out = [];
   const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
