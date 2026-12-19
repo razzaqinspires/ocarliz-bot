@@ -29,7 +29,9 @@ export class WebServer {
   constructor(app) { this.app = app; this.server = null; this.requests = new Map(); this.lastRateLimitSweep = 0; this.searchRequests = new Map(); this.youtubeSearch = new YouTubeService(); }
   #rateLimit(req, res, next) {
     const remoteAddress = req.socket?.remoteAddress || 'unknown';
-    const forwardedAddress = isLoopbackRequest(req) && this.app.cloudflareTunnel?.enabled
+    const socketAddress = String(req.socket?.remoteAddress || '').toLowerCase();
+    const socketIsLoopback = socketAddress === '127.0.0.1' || socketAddress === '::1' || socketAddress === '::ffff:127.0.0.1';
+    const forwardedAddress = socketIsLoopback && this.app.cloudflareTunnel?.enabled
       ? String(req.headers['cf-connecting-ip'] || '').trim()
       : '';
     const ip = isIP(forwardedAddress) ? forwardedAddress : remoteAddress;
@@ -88,7 +90,9 @@ export class WebServer {
 
     server.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
     server.post('/api/search', async (req, res) => {
-      const forwarded = isLoopbackRequest(req) && this.app.cloudflareTunnel?.enabled
+      const socketAddress = String(req.socket?.remoteAddress || '').toLowerCase();
+      const socketIsLoopback = socketAddress === '127.0.0.1' || socketAddress === '::1' || socketAddress === '::ffff:127.0.0.1';
+      const forwarded = socketIsLoopback && this.app.cloudflareTunnel?.enabled
         ? String(req.headers['cf-connecting-ip'] || '').trim()
         : '';
       const address = isIP(forwarded) ? forwarded : String(req.socket?.remoteAddress || 'unknown');
