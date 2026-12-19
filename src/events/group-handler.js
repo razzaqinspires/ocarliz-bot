@@ -61,10 +61,9 @@ export class GroupEventHandler {
         : level >= 30 ? 'PLATINUM'
         : level >= 15 ? 'GOLD'
         : level >= 5 ? 'SILVER' : 'BRONZE';
-      const image = await this.app.canvas.welcome({
+      const cardData = {
         name,
         group: group.subject,
-        action,
         pictureUrl,
         jid: pn || jid,
         level,
@@ -75,7 +74,12 @@ export class GroupEventHandler {
         progress: levelInfo.progress,
         totalMessages: user?.totalMessages || 0,
         points: user?.points || 0
-      });
+      };
+      // Join and departure have independent visual systems and assets.
+      // The blue/cyan welcome template is never used for a leave notification.
+      const image = action === 'add'
+        ? await this.app.canvas.welcome({ ...cardData, action: 'add' })
+        : await this.app.canvas.leave(cardData);
       const mention = safeMentionJid(pn || jid);
       const caption = action === 'add'
         ? 'Selamat datang, ' + name + '!\nSilakan baca deskripsi grup dan ikuti aturan komunitas.'
