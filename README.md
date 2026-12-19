@@ -126,11 +126,140 @@ $ memory
 $ uptime
 $ workers
 $ db
+$ cd ~/ocarliz-bot
+$ git pull --ff-only origin main
+$ npm run check
+$ npm test
+$ npm start
 => help
-=> eval  # intentionally refused; arbitrary code execution is not available over WhatsApp
+=> 1 + 1
 ```
 
-`$` is a diagnostics allowlist, not a general operating-system shell. `=> eval` is intentionally disabled. Do not connect arbitrary shell or JavaScript execution to remote chat input, even for a single owner account.
+`# OCARLIZ BOT
+
+**Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
+
+ > This is a source package, not a connected WhatsApp account. Normal settings live in `config.js`; private device overrides live in gitignored `config.local.js`; `.env` is reserved for API keys and passwords. The first live login and real WhatsApp delivery must be validated on the target device.
+
+## 1. Runtime and install
+
+Required: Node.js 22 or later, npm, and a persistent Linux/VPS/Termux environment. A serverless function is not suitable for the always-on Baileys socket.
+
+```bash
+unzip ocarliz-bot.zip
+cd ocarliz-bot
+npm install
+cp config.local.example.js config.local.js
+# Edit config.local.js and add your owner number before starting.
+npm start
+```
+
+When a session is not registered, OCARLIZ asks for the pairing number in an interactive Termux terminal. To avoid the prompt, set `pairingNumber` in the private, gitignored `config.local.js`. Keep phone numbers and account identifiers out of public files.
+
+The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
+
+### Multiple sessions
+
+Set the session list in `config.js` or override it in private `config.local.js`:
+
+```js
+sessionIds: ['primary', 'secondary']
+```
+
+Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
+
+## 2. Connect to the separate OCARLIZ AI server
+
+The bot can send standard AI conversations to the independent `ocarliz-ai` repository over HTTPS. Configure these private variables in the bot host's `.env`:
+
+```env
+OCARLIZ_AI_URL=https://ocarliz-ai.vercel.app
+OCARLIZ_AI_TOKEN=<same long random bearer token configured on the AI gateway/runtime>
+```
+
+When both values are present, the remote OCARLIZ AI API is tried first. If it is unreachable or inference fails, the bot continues to its configured local Ollama, tgpt, and Gemini fallback chain. Conversation context and the current system prompt are forwarded to the AI server; the bot keeps its own local history and memory records as a recovery copy.
+
+Do not put the token in `config.js`, `config.local.js`, source code, or a public repository. Keep it in `.env` or the host's secret store. The Vercel gateway must be configured with the same token and a persistent upstream AI runtime before the remote path becomes available.
+
+## 3. AI without an API key
+
+The package does **not** embed the ChatGPT mobile/web application or use an unofficial ChatGPT endpoint. A ChatGPT subscription is not a free, embeddable API credential.
+
+The default adapter is local **Ollama**, which requires no API key:
+
+```bash
+# Install Ollama separately using its official instructions.
+ollama pull llama3.2:3b
+ollama serve
+```
+
+These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
+
+Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
+
+## 4. Free data sources and device telemetry
+
+- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `config.js` under `weather`.
+- **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
+- **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
+- **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
+- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`. Command replies use a WhatsApp CTA URL to open their matching dashboard page; workflows that need a choice also include native-flow quick replies.
+
+Speed tests are not run automatically on every dashboard request.
+
+## 5. Command basics
+
+Default prefix: `.`
+
+```text
+.menu
+.ping
+.dashboard
+.dashboard speedtest
+.weather
+.leaderboard users
+.leaderboard commands
+.status
+.profile
+.energy
+.help ping
+.ping -- help
+.contact optin
+.contact optout
+.findfriend
+.tictactoe ai
+.tictactoe @mention 10
+.ttt accept
+.ttt decline
+.ttt 5
+.ttt resign
+.ttt leaderboard
+.claim
+```
+
+Group setup and moderation commands:
+
+```text
+.mute on|off                 # owner only; new groups are muted by default
+.welcome on|off              # group admin or owner
+.antilink on|off             # owner only
+.antispam on|off             # owner only
+.badword on|off               # owner only
+.groupname <new name>        # group admin or owner
+.groupdesc <new description> # group admin or owner
+.setgrouppic                 # reply to an image; group admin or owner
+.tagall [message]            # group admin or owner
+```
+
+Owner-only hidden controls:
+
+```text
+.autoreaction on|off
+.antistypo on|off
+.groupfeatures
+ opens the restricted project CLI for the configured owner in a private chat. It accepts only the documented allowlist: `cd ~/ocarliz-bot`, `git pull --ff-only origin main`, `git status --short`, `git log -1 --oneline`, `npm run check`, `npm test`, `npm start`, `node --version`, and `npm --version`. Commands may be submitted as separate lines or joined with `&&`; a sequence stops at the first failed step, and `npm start` must be the final step because it requests a coordinated restart. It is not a general shell: arbitrary commands, pipes, redirects, chaining operators, and paths outside the project are rejected.
+
+`=>` is the owner JavaScript evaluation interface. It has access to the running Node.js process and application context; it is not an isolated JavaScript sandbox. It is accepted only from the configured owner in a private chat. Treat it as unrestricted process-level access, keep the owner number protected, and never expose it in groups or public mode.
 
 ## 6. Cooldown, energy and XP policy
 
