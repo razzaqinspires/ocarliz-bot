@@ -11,17 +11,21 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function decode(value = '') {
   return String(value)
+    .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&mdash;/g, '—').replace(/&ndash;/g, '–').replace(/&hellip;/g, '…')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([a-f0-9]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
-function strip(value = '') {
-  return decode(String(value)
+export function stripSearchMarkup(value = '') {
+  let decoded = decode(decode(String(value)));
+  decoded = decoded
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')).trim();
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]*>/g, ' ');
+  return decode(decoded).replace(/[\s\u00a0]+/g, ' ').trim();
 }
 function attr(tag, name) {
   const expected = String(name).toLowerCase();
@@ -80,7 +84,7 @@ export function parseGoogle(html) {
     if (!/<h[23]\b/i.test(markup)) continue;
     const rawHref = attr('<a ' + match[1] + '>', 'href');
     const url = cleanSearchUrl(rawHref);
-    const title = strip((markup.match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i) || [,''])[1]);
+    const title = stripSearchMarkup((markup.match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i) || [,''])[1]);
     if (!url || title.length < 2) continue;
     const host = domainOf(url);
     if (!host || host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.gstatic.com')) continue;
@@ -88,7 +92,7 @@ export function parseGoogle(html) {
     const to = Math.min(source.length, anchors.lastIndex + 2400);
     const context = source.slice(from, to);
     const snippetMatch = context.match(/<div[^>]+class=["'][^"']*(?:VwiC3b|yXK7lf|s3v9rd|IsZvec)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    const snippet = strip(snippetMatch?.[1] || '');
+    const snippet = stripSearchMarkup(snippetMatch?.[1] || '');
     out.push({ title, url, snippet, imageUrl: imageFromMarkup(context), domain: host, source: 'google' });
   }
   return unique(out);
@@ -102,12 +106,12 @@ function parseDdg(html) {
     const tag = '<a ' + match[1] + '>';
     if (!/result__a/.test(attr(tag, 'class'))) continue;
     const url = cleanSearchUrl(attr(tag, 'href'));
-    const title = strip(match[2]);
+    const title = stripSearchMarkup(match[2]);
     if (!url || !title) continue;
     const from = Math.max(0, match.index - 500);
     const context = source.slice(from, Math.min(source.length, re.lastIndex + 1500));
     const snippetMatch = context.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
-    out.push({ title, url, snippet: strip(snippetMatch?.[1] || ''), imageUrl: imageFromMarkup(context), domain: domainOf(url), source: 'duckduckgo' });
+    out.push({ title, url, snippet: stripSearchMarkup(snippetMatch?.[1] || ''), imageUrl: imageFromMarkup(context), domain: domainOf(url), source: 'duckduckgo' });
   }
   return unique(out);
 }
@@ -117,10 +121,10 @@ function parseNews(xml) {
   let match;
   while ((match = re.exec(xml))) {
     const item = match[1];
-    const title = strip((item.match(/<title>([\s\S]*?)<\/title>/i) || [,''])[1]);
+    const title = stripSearchMarkup((item.match(/<title>([\s\S]*?)<\/title>/i) || [,''])[1]);
     const url = cleanSearchUrl((item.match(/<link>([\s\S]*?)<\/link>/i) || [,''])[1]);
-    const snippet = strip((item.match(/<description>([\s\S]*?)<\/description>/i) || [,''])[1]);
-    const publishedAt = strip((item.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [,''])[1]);
+    const snippet = stripSearchMarkup((item.match(/<description>([\s\S]*?)<\/description>/i) || [,''])[1]);
+    const publishedAt = stripSearchMarkup((item.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [,''])[1]);
     const imageUrl = cleanSearchUrl((item.match(/<media:thumbnail[^>]+url=["']([^"']+)/i) || [,''])[1])
       || cleanSearchUrl((item.match(/<enclosure[^>]+url=["']([^"']+)/i) || [,''])[1]);
     if (url && title) out.push({ title, url, snippet, publishedAt, imageUrl, domain: domainOf(url), source: 'google-news-rss' });
