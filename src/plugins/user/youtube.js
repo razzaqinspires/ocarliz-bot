@@ -16,8 +16,24 @@ export default{
    if(command==='ytstatus'){const d=await yt.doctor();return ctx.reply('*YOUTUBE TOOLKIT*\nyt-dlp: '+(d['yt-dlp']?.available?'READY '+d['yt-dlp'].version:'NOT INSTALLED')+'\nFFmpeg: '+(d.ffmpeg?.available?'READY':'NOT INSTALLED')+'\nBatas file: 50 MB');}
    if(command==='ytsearch'||command==='youtube'||command==='yt'){
     const {query,limit}=parse(ctx.args);if(!query)return ctx.reply('Gunakan: .ytsearch <kata kunci> [--limit 5]');
-    await ctx.react('🔎');const items=await yt.search(query,{limit});if(!items.length)return ctx.reply('Tidak ditemukan video untuk: '+query);
-    const lines=['*YOUTUBE SEARCH*','Query: '+query];items.forEach((v,i)=>lines.push('\n'+(i+1)+'. *'+v.title+'*\nChannel: '+v.channel+'\nDurasi: '+formatDuration(v.durationSec)+'\n'+v.url));lines.push('\nUnduh dengan .ytmp3 <url> atau .ytmp4 <url>');return ctx.reply(lines.join('\n'));
+    await ctx.react('🔎');
+    const items=await yt.search(query,{limit});
+    if(!items.length)return ctx.reply('Tidak ditemukan video untuk: '+query);
+    const cards=items.slice(0,5).map((v,i)=>({
+     title:(i+1)+'. '+v.title,
+     subtitle:v.channel||'YouTube',
+     body:'Durasi: '+formatDuration(v.durationSec)+'\\nViews: '+(v.views??'-')+'\\n\\nUnduh audio: .ytmp3 '+v.url+'\\nUnduh video: .ytmp4 '+v.url,
+     url:v.url,
+     imageUrl:v.thumbnail,
+     buttonText:'Tonton di YouTube',
+     footer:'OCARLIZ BOT · YOUTUBE SEARCH'
+    }));
+    return ctx.carousel({
+     title:'YouTube Search',
+     body:'Hasil video untuk: '+query+'\\n'+items.length+' video ditemukan. Geser kartu untuk memilih video.',
+     footer:'OCARLIZ BOT · YOUTUBE TOOLKIT',
+     cards
+    });
    }
    const parsed=parse(ctx.args);const raw=parsed.query;if(!raw)return ctx.reply('Sertakan URL YouTube. Contoh: .ytmp3 https://youtu.be/VIDEO_ID');
    if(command==='ytinfo'){
