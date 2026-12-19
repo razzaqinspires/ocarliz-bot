@@ -9,6 +9,7 @@ export default {
     if (!plugin) return ctx.reply(`Perintah ${prefix}${name} tidak ditemukan.`);
     const policy = ctx.app.databases.get('cooldown-policies').get(plugin.name, { seconds: 'otomatis' });
     const access = [plugin.ownerOnly ? 'Owner' : null, plugin.adminOnly ? 'Admin grup + Owner' : null, plugin.groupOnly ? 'Khusus grup' : null].filter(Boolean).join(', ') || 'Semua pengguna';
-    await ctx.reply(`*HELP ${prefix}${plugin.name}*\nKategori: ${plugin.category}\nFormat: ${prefix}${plugin.name} ${plugin.usage}\nAkses: ${access}\nCooldown: ${policy.seconds}s (${policy.reason || 'policy worker'})\nEnergi: dinamis berdasarkan kemampuan perintah\n\n${plugin.description}`);
+    const category = plugin.commandCategories?.[name] || plugin.category;
+    await ctx.reply(`*HELP ${prefix}${name}*\nKategori: ${category}\nFormat: ${prefix}${name} ${plugin.usage}\nAkses: ${access}\nCooldown: ${policy.seconds}s (${policy.reason || 'policy worker'})\nEnergi: dinamis berdasarkan kemampuan perintah\n\n${plugin.description}`);
   }
 };
