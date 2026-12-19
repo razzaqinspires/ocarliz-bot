@@ -435,7 +435,7 @@ export class MessageHandler {
     }
 
     const result = await runOwnerCli(this.app, source);
-    const chunks = result.text.match(/[\\s\\S]{1,3400}/g) || ['Owner CLI selesai.'];
+    const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
     for (let index = 0; index < chunks.length; index++) {
       await sendCommandMessage({
         app: this.app,
