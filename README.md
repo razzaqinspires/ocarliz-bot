@@ -240,3 +240,8 @@ Mode changes are owner-only and persist in the `owner-config` database. Public m
 OCARLIZ uses the configured local Ollama model as its primary provider. If Ollama is unavailable or `config.js` sets `ai.provider: 'disabled'`, the service automatically uses the official Gemini Generative Language API when `GEMINI_API_KEY` is configured. This fallback uses Node.js HTTPS directly and adds no third-party npm dependency. The npm package `algochat-ai@1.0.0` is blocked from installation because public security advisories identify it as malicious.
 
 Conversation history is persisted per sender in the `ai-history` database. A separate `ai-memory` database stores a compact long-term context, refreshed periodically from recent user statements. Memory is scoped to the sender ID, survives restarts, and is not shared between users. It is intended to retain stable preferences, project context, and explicit corrections; it must not be used to store passwords, tokens, or account secrets.
+
+
+## Independent AI research foundation
+
+The from-scratch model-development workspace is isolated under `ocarliz-engine/`. It contains a custom decoder-only Transformer initialized from random weights, a UTF-8 byte tokenizer, basic training/inference/evaluation commands, dataset provenance rules, and a research roadmap. It does not import pretrained LLaMA/Qwen weights and is not yet the active chatbot provider. Only connect a trained checkpoint after dataset review, reproducibility checks, evaluation, and a stable inference release gate. The directory is designed for later extraction into a dedicated Git repository.
