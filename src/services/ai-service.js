@@ -49,6 +49,39 @@ export class AIService {
     ].join('\n');
   }
 
+  async #callRemote(messages, userId) {
+    const baseUrl = this.config.ai.apiUrl;
+    const token = this.config.ai.apiToken;
+    if (!baseUrl || !token) throw new Error('OCARLIZ AI remote endpoint is not configured.');
+
+    const latestUser = [...messages].reverse().find(item => item.role === 'user');
+    if (!latestUser) throw new Error('No user message was supplied to OCARLIZ AI.');
+    const history = messages
+      .filter(item => item.role === 'user' || item.role === 'assistant')
+      .slice(0, -1)
+      .slice(-8)
+      .map(item => ({ role: item.role, content: safeText(item.content, 1200) }));
+
+    const response = await fetch(baseUrl + '/v1/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({
+        userId: safeText(userId, 200),
+        message: safeText(latestUser.content, 5000),
+        systemPrompt: safeText(messages.find(item => item.role === 'system')?.content || '', 6000),
+        history
+      }),
+      signal: AbortSignal.timeout(this.config.ai.apiTimeoutMs || 120000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error('OCARLIZ AI HTTP ' + response.status + ': ' + safeText(payload.error || 'request_failed', 120));
+    }
+    const answer = payload.answer;
+    if (typeof answer !== 'string' || !answer.trim()) throw new Error('OCARLIZ AI returned an empty response.');
+    return { answer, provider: 'ocarliz-ai' + (payload.provider ? '/' + safeText(payload.provider, 80) : '') };
+  }
+
   async #callOllama(messages, profile = {}) {
     const response = await fetch(`${this.config.ai.baseUrl}/api/chat`, {
       method: 'POST',
@@ -264,7 +297,19 @@ export class AIService {
       ];
       const checkpointHistory = [...history, { role: 'user', content: userText }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, checkpointHistory);
-      const result = await this.#generate(messages);
+      let result;
+      if (this.config.ai.apiUrl && this.config.ai.apiToken) {
+        try {
+          result = await this.#callRemote(messages, userId);
+          this.providerState = { active: 'ocarliz-ai', lastError: null, lastCheckedAt: Date.now() };
+        } catch (error) {
+          this.providerState = { active: 'fallback', lastError: safeText(error.message, 240), lastCheckedAt: Date.now() };
+          this.logger.warn({ err: error }, 'Remote OCARLIZ AI unavailable; using local provider fallback');
+          result = await this.#generate(messages);
+        }
+      } else {
+        result = await this.#generate(messages);
+      }
       const answer = safeText(result.answer, 3500);
       const nextHistory = [...checkpointHistory, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, nextHistory);
@@ -349,10 +394,37 @@ export class AIService {
 
   async health() {
     const providers = {
+      ocarlizAi: {
+        available: false,
+        gatewayAvailable: false,
+        configured: Boolean(this.config.ai.apiUrl && this.config.ai.apiToken),
+        model: 'OCARLIZ AI remote runtime'
+      },
       ollama: { available: false, configured: this.config.ai.provider !== 'disabled', model: this.config.ai.model },
       tgpt: { available: false, configured: Boolean(this.config.ai.tgptEnabled), model: 'tgpt CLI' },
       gemini: { available: false, configured: this.#geminiKeyPool().length > 0, keyPoolSize: this.#geminiKeyPool().length, model: this.config.ai.geminiModel || 'gemini-2.5-flash' }
     };
+
+    if (providers.ocarlizAi.configured) {
+      try {
+        const response = await fetch(this.config.ai.apiUrl + '/health', { signal: AbortSignal.timeout(3500) });
+        providers.ocarlizAi.gatewayAvailable = response.ok;
+        if (response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const ready = Array.isArray(data.providers)
+            ? data.providers.some(provider => provider?.available === true)
+            : data.inferenceReady === true;
+          providers.ocarlizAi.available = Boolean(data.ok && ready);
+          providers.ocarlizAi.inferenceReady = providers.ocarlizAi.available;
+        } else {
+          providers.ocarlizAi.error = 'HTTP ' + response.status;
+        }
+      } catch (error) {
+        providers.ocarlizAi.error = safeText(error.message, 160);
+      }
+    } else {
+      providers.ocarlizAi.error = 'OCARLIZ_AI_URL or OCARLIZ_AI_TOKEN is not configured.';
+    }
 
     if (providers.ollama.configured) {
       try {
@@ -387,10 +459,10 @@ export class AIService {
     const available = Object.values(providers).some(item => item.available);
     return {
       available,
-      provider: this.providerState.active === 'unknown' ? (providers.ollama.available ? 'ollama' : providers.tgpt.available ? 'tgpt' : providers.gemini.available ? 'gemini' : 'offline') : this.providerState.active,
+      provider: this.providerState.active === 'unknown' ? (providers.ocarlizAi.available ? 'ocarliz-ai' : providers.ollama.available ? 'ollama' : providers.tgpt.available ? 'tgpt' : providers.gemini.available ? 'gemini' : 'offline') : this.providerState.active,
       active: this.providerState.active,
-      model: providers[this.providerState.active]?.model || null,
-      fallbackOrder: ['ollama', 'tgpt', 'gemini'],
+      model: this.providerState.active === 'ocarliz-ai' ? providers.ocarlizAi.model : providers[this.providerState.active]?.model || null,
+      fallbackOrder: ['ocarliz-ai', 'ollama', 'tgpt', 'gemini'],
       geminiKeyPoolSize: this.#geminiKeyPool().length,
       providers,
       lastError: this.providerState.lastError,
