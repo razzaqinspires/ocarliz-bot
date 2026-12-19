@@ -241,103 +241,205 @@ export class CanvasService {
     xp = 0, currentXp = 0, nextLevelXp = 100, progress = 0,
     totalMessages = 0, points = 0
   }) {
-    const width = 1600, height = 900;
-    const { canvas, ctx } = await this.#base(width, height);
-    const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
-    const roundRect = (x,y,w,h,r,fill,stroke='rgba(119,190,255,.22)') => {
-      ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle=fill; ctx.fill();
-      if (stroke) { ctx.lineWidth=1.5; ctx.strokeStyle=stroke; ctx.stroke(); }
+    // 16:9 reference template. All content coordinates scale from W/H.
+    const W = 1536, H = 864;
+    const { canvas, ctx } = await this.#base(W, H);
+    const pxX = ratio => W * ratio;
+    const pxY = ratio => H * ratio;
+    const clamp01 = value => Math.max(0, Math.min(1, Number(value) / 100 || 0));
+    const rounded = (x, y, w, h, r, fill, stroke = null, lineWidth = 1) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
     };
-    const text = (value,x,y,font,color,maxWidth=Infinity) => {
-      let output=String(value ?? '—');
-      ctx.font=font;
-      while(output.length>2 && ctx.measureText(output).width>maxWidth) output=output.slice(0,-2)+'…';
-      ctx.fillStyle=color; ctx.fillText(output,x,y);
+    const fitText = (value, maxWidth, font) => {
+      let output = String(value ?? '—');
+      ctx.font = font;
+      if (ctx.measureText(output).width <= maxWidth) return output;
+      while (output.length > 2 && ctx.measureText(output + '…').width > maxWidth) {
+        output = output.slice(0, -1);
+      }
+      return output + '…';
     };
-    const line = (x1,y1,x2,y2,color='rgba(113,190,255,.25)',width=1) => {
-      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+    const drawText = (value, x, y, {
+      font = '20px OcarlizSans, sans-serif',
+      color = '#f4f8ff',
+      align = 'left',
+      maxWidth = Infinity
+    } = {}) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(fitText(value, maxWidth, font), x, y);
+      ctx.restore();
     };
 
-    // Modern dark glass panel with a restrained technical grid and edge rails.
-    const wash=ctx.createLinearGradient(0,0,width,height);
-    wash.addColorStop(0,'#061327'); wash.addColorStop(.52,'#0b1d38'); wash.addColorStop(1,'#15112e');
-    ctx.fillStyle=wash; ctx.fillRect(0,0,width,height);
-    ctx.strokeStyle='rgba(111,181,255,.045)'; ctx.lineWidth=1;
-    for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
-    for(let y=0;y<height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-    for(const [x,y,r] of [[1430,160,290],[120,740,250]]){
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r);
-      glow.addColorStop(0,'rgba(40,158,255,.20)');glow.addColorStop(1,'rgba(40,158,255,0)');
-      ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2);
+    // The SVG is the clean background asset; all member-specific content is drawn at runtime.
+    try {
+      const template = await loadImage(path.join(ROOT, 'welcome-template.svg'));
+      ctx.drawImage(template, 0, 0, W, H);
+    } catch {
+      const fallback = ctx.createLinearGradient(0, 0, W, H);
+      fallback.addColorStop(0, '#050b18');
+      fallback.addColorStop(1, '#102b45');
+      ctx.fillStyle = fallback;
+      ctx.fillRect(0, 0, W, H);
     }
-    roundRect(34,30,1532,840,30,'rgba(3,12,29,.72)','rgba(104,184,255,.34)');
-    // Brand header.
-    try { const logo=await loadImage(LOGO); ctx.drawImage(logo,66,56,64,64); } catch {}
-    text('OCARLIZ BOT  /  COMMUNITY SYSTEM',152,83,'bold 18px OcarlizSans, sans-serif','#75d9ff',1150);
-    text(action==='add'?'NEW MEMBER ARRIVED':'MEMBER DEPARTED',152,132,'bold 39px OcarlizSans, sans-serif','#f3f8ff',1280);
-    text(String(group||'WhatsApp Community'),152,166,'17px OcarlizSans, sans-serif','#9dbbd8',1250);
-    line(66,192,1534,192,'rgba(107,190,255,.38)',2);
 
-    // Profile avatar with a deterministic fallback when the member hides their photo.
-    const cx=800,cy=390,radius=126;
+    // Brand signature and title.
     ctx.save();
-    ctx.beginPath();ctx.arc(cx,cy,radius+12,0,Math.PI*2);
-    ctx.strokeStyle='rgba(86,206,255,.26)';ctx.lineWidth=2;ctx.stroke();
-    ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.clip();
-    let avatarLoaded=false;
-    if(pictureUrl){
-      try{const avatar=await loadImage(pictureUrl);ctx.drawImage(avatar,cx-radius,cy-radius,radius*2,radius*2);avatarLoaded=true;}catch{}
-    }
-    if(!avatarLoaded){
-      const avatarBg=ctx.createLinearGradient(cx-radius,cy-radius,cx+radius,cy+radius);
-      avatarBg.addColorStop(0,'#163c67');avatarBg.addColorStop(1,'#33265f');
-      ctx.fillStyle=avatarBg;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
-      // Minimal line-art user glyph and initials fallback.
-      ctx.beginPath();ctx.arc(cx,cy-35,38,0,Math.PI*2);ctx.fillStyle='rgba(163,220,255,.88)';ctx.fill();
-      ctx.beginPath();ctx.roundRect(cx-76,cy+18,152,104,70);ctx.fillStyle='rgba(163,220,255,.88)';ctx.fill();
-      ctx.fillStyle='rgba(4,18,42,.86)';ctx.font='bold 25px OcarlizSans, sans-serif';ctx.textAlign='center';
-      ctx.fillText(String(name||'U').trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()||'U',cx,cy+108);
-      ctx.textAlign='left';
-    }
+    ctx.translate(pxX(.30), pxY(.205));
+    ctx.strokeStyle = '#55e1ed';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 7, Math.PI / 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 7, -Math.PI / 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#a2f7ff';
+    ctx.fill();
     ctx.restore();
-    // Identity and status.
-    text(String(name||'Anggota'),110,292,'bold 38px OcarlizSans, sans-serif','#ffffff',440);
-    text('PHONE JID',110,334,'bold 13px OcarlizSans, sans-serif','#76cfff',180);
-    text(jid||'Nomor tidak tersedia',110,363,'17px OcarlizSans, sans-serif','#bdd4e9',440);
-    text('MEMBER STATUS',110,424,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
-    text(action==='add'?'WELCOME / ACTIVE':'LEFT THE COMMUNITY',110,454,'bold 18px OcarlizSans, sans-serif','#e7f4ff',440);
-    text('PROFILE PHOTO',110,512,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
-    text(avatarLoaded?'PHOTO AVAILABLE':'DEFAULT AVATAR • NO PHOTO',110,541,'15px OcarlizSans, sans-serif','#a9c4dc',440);
-
-    text('PLAYER IDENTITY',1110,292,'bold 14px OcarlizSans, sans-serif','#76cfff',360);
-    text('LEVEL  '+level,1110,344,'bold 35px OcarlizSans, sans-serif','#ffffff',360);
-    text('RANK  '+String(rank).toUpperCase(),1110,382,'bold 20px OcarlizSans, sans-serif','#f3ca78',360);
-    text(Number(xp).toLocaleString('id-ID')+' TOTAL XP',1110,432,'bold 19px OcarlizSans, sans-serif','#dcecff',360);
-    text(Number(currentXp).toLocaleString('id-ID')+' / '+Number(nextLevelXp).toLocaleString('id-ID')+' XP TO NEXT LEVEL',1110,466,'13px OcarlizSans, sans-serif','#9bb8d3',360);
-    roundRect(1110,484,360,10,5,'rgba(255,255,255,.12)',null);
-    roundRect(1110,484,360*clamp(progress)/100,10,5,'#50d4f4',null);
-    text(clamp(progress).toFixed(1)+'% PROGRESS',1110,523,'13px OcarlizSans, sans-serif','#9bdfff',360);
-
-    // Decorative connector rails and small vector status marks.
-    line(66,590,1534,590,'rgba(107,190,255,.32)',2);
-    text('MEMBER PROGRESSION',76,626,'bold 14px OcarlizSans, sans-serif','#76cfff',500);
-    const stats=[
-      {label:'LEVEL',value:String(level),accent:'#65d8ff'},
-      {label:'RANK',value:String(rank).toUpperCase(),accent:'#f3ca78'},
-      {label:'TOTAL XP',value:Number(xp).toLocaleString('id-ID'),accent:'#b7a2ff'},
-      {label:'MESSAGES',value:Number(totalMessages).toLocaleString('id-ID'),accent:'#66dfc2'},
-      {label:'POINTS',value:Number(points).toLocaleString('id-ID'),accent:'#8ec5ff'}
-    ];
-    const sx=76,sy=650,sw=274,sg=18;
-    stats.forEach((item,i)=>{
-      const x=sx+i*(sw+sg);
-      roundRect(x,sy,sw,112,16,'rgba(9,29,55,.88)','rgba(95,173,232,.24)');
-      text(item.label,x+18,sy+30,'bold 12px OcarlizSans, sans-serif','#91aec9',sw-36);
-      text(item.value,x+18,sy+72,'bold 25px OcarlizSans, sans-serif',item.accent,sw-36);
-      line(x+18,sy+88,x+sw-18,sy+88,'rgba(120,190,242,.20)',1);
+    drawText('OCARLIZ BOT / COMMUNITY SYSTEM', pxX(.33), pxY(.22), {
+      font: 'bold 22px OcarlizSans, sans-serif', color: '#65dce9', maxWidth: pxX(.42)
     });
-    text('OCARLIZ BOT  •  WELCOME EXPERIENCE  •  MEMBER PROFILE & XP TRACKING',76,817,'13px OcarlizSans, sans-serif','#8aa9c5',1430);
-    text(action==='add'?'WELCOME ABOARD':'THANK YOU FOR BEING PART OF THIS COMMUNITY',76,844,'bold 14px OcarlizSans, sans-serif','#b7d9f2',1430);
+    drawText(action === 'add' ? 'NEW MEMBER ARRIVED' : 'MEMBER DEPARTED',
+      pxX(.30), pxY(.303), {
+        font: 'bold 47px OcarlizSans, sans-serif', color: '#f7fbff', maxWidth: pxX(.48)
+      });
+
+    // Circular avatar, clipped to the reference ring. Use initials if no photo is available.
+    const avX = pxX(.16);
+    const avY = pxY(.37);
+    const avR = pxY(.125);
+    let avatarLoaded = false;
+    if (pictureUrl) {
+      try {
+        const avatar = await loadImage(pictureUrl);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        const side = Math.min(avatar.width, avatar.height);
+        const sx = (avatar.width - side) / 2;
+        const sy = (avatar.height - side) / 2;
+        ctx.drawImage(avatar, sx, sy, side, side, avX - avR, avY - avR, avR * 2, avR * 2);
+        ctx.restore();
+        avatarLoaded = true;
+      } catch {}
+    }
+    if (!avatarLoaded) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+      ctx.clip();
+      const fallback = ctx.createLinearGradient(avX - avR, avY - avR, avX + avR, avY + avR);
+      fallback.addColorStop(0, '#101c32');
+      fallback.addColorStop(1, '#17152d');
+      ctx.fillStyle = fallback;
+      ctx.fillRect(avX - avR, avY - avR, avR * 2, avR * 2);
+      const initials = String(name || 'U').trim().split(/\\s+/).slice(0, 2)
+        .map(part => part[0] || '').join('').toUpperCase() || 'U';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 88px OcarlizSans, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(initials, avX, avY + 4);
+      ctx.restore();
+    }
+
+    // Member identity block. Baselines follow the supplied proportional coordinate guide.
+    const left = pxX(.30);
+    const groupText = String(group || 'WhatsApp Community');
+    rounded(left, pxY(.329), Math.min(pxX(.27), Math.max(220, groupText.length * 11 + 34)),
+      pxY(.047), 22, 'rgba(19,53,76,.76)', 'rgba(110,206,237,.34)', 1.5);
+    drawText(groupText, left + 18, pxY(.362), {
+      font: '20px OcarlizSans, sans-serif', color: '#8bdcf1', maxWidth: pxX(.25) - 20
+    });
+    drawText(name || 'Anggota', left, pxY(.463), {
+      font: 'bold 52px OcarlizSans, sans-serif', color: '#ffffff', maxWidth: pxX(.34)
+    });
+    drawText('PHONE JID: ' + (jid || 'Nomor tidak tersedia'), left, pxY(.509), {
+      font: '21px OcarlizSans, sans-serif', color: '#a9bdce', maxWidth: pxX(.36)
+    });
+    const status = action === 'add' ? 'WELCOME / ACTIVE' : 'LEFT THE COMMUNITY';
+    ctx.save();
+    ctx.font = 'bold 19px OcarlizSans, sans-serif';
+    const badgeW = Math.min(pxX(.25), ctx.measureText(status).width + 42);
+    ctx.restore();
+    const badgeY = pxY(.542);
+    rounded(left, badgeY - 30, badgeW, 42, 21,
+      'rgba(24,61,83,.78)', 'rgba(105,220,237,.78)', 2);
+    drawText(status, left + badgeW / 2, badgeY - 3, {
+      font: 'bold 18px OcarlizSans, sans-serif', color: '#9ceafa', align: 'center', maxWidth: badgeW - 24
+    });
+
+    // Player progression panel: left/right anchors and bar width are proportional to W.
+    const progress = Math.max(0, Math.min(100, Number(arguments[0]?.progress) || 0));
+    const levelX = pxX(.70);
+    const rightX = pxX(.92);
+    drawText('LEVEL ' + level, levelX, pxY(.382), {
+      font: 'bold 37px OcarlizSans, sans-serif', color: '#f5fbff', maxWidth: pxX(.16)
+    });
+    drawText('RANK ' + String(rank || 'BRONZE').toUpperCase(), rightX, pxY(.382), {
+      font: 'bold 26px OcarlizSans, sans-serif', color: '#d49a70', align: 'right', maxWidth: pxX(.19)
+    });
+    drawText(Number(currentXp).toLocaleString('id-ID') + ' / ' +
+      Number(nextLevelXp).toLocaleString('id-ID') + ' XP', levelX, pxY(.451), {
+        font: 'bold 22px OcarlizSans, sans-serif', color: '#f0f7fc', maxWidth: pxX(.16)
+      });
+    drawText(progress.toFixed(1) + '% PROGRESS', rightX, pxY(.451), {
+      font: '19px OcarlizSans, sans-serif', color: '#b2c7d5', align: 'right', maxWidth: pxX(.18)
+    });
+    const barX = pxX(.70);
+    const barY = pxY(.47);
+    const barMaxW = pxX(.22);
+    const barH = pxY(.015);
+    rounded(barX, barY, barMaxW, barH, barH / 2, 'rgba(4,20,35,.72)', 'rgba(145,195,215,.42)', 1);
+    const fillW = Math.max(0, (barMaxW - 8) * clamp01(progress));
+    if (fillW > 0) {
+      const barGradient = ctx.createLinearGradient(barX, 0, barX + barMaxW, 0);
+      barGradient.addColorStop(0, '#42b9ee');
+      barGradient.addColorStop(1, '#63f0e5');
+      rounded(barX + 4, barY + 4, fillW, Math.max(2, barH - 8), 6, barGradient);
+    }
+
+    // Five bottom statistic tiles; values are center-aligned on the same baseline.
+    const stats = [
+      { label: 'LEVEL', value: String(level), color: '#ffffff' },
+      { label: 'RANK', value: String(rank || 'BRONZE').toUpperCase(), color: '#d69a72' },
+      { label: 'TOTAL XP', value: Number(xp).toLocaleString('id-ID'), color: '#ffffff' },
+      { label: 'MESSAGES', value: Number(totalMessages).toLocaleString('id-ID'), color: '#ffffff' },
+      { label: 'POINTS', value: Number(points).toLocaleString('id-ID'), color: '#ffffff' }
+    ];
+    const statY = pxY(.80);
+    stats.forEach((item, index) => {
+      const centerX = pxX([.14, .32, .50, .68, .86][index]);
+      drawText(item.value, centerX, statY, {
+        font: item.label === 'RANK' ? 'bold 40px OcarlizSans, sans-serif' : 'bold 43px OcarlizSans, sans-serif',
+        color: item.color,
+        align: 'center',
+        maxWidth: pxX(.15)
+      });
+    });
+
+    // Tiny photo fallback disclosure, placed unobtrusively without changing the template hierarchy.
+    if (!avatarLoaded) {
+      drawText('DEFAULT AVATAR', pxX(.16), pxY(.565), {
+        font: '12px OcarlizSans, sans-serif', color: 'rgba(174,211,230,.78)', align: 'center', maxWidth: pxX(.16)
+      });
+    }
     return canvas.toBuffer('image/png');
   }
   async itemDrop({ item, group, rarity }) {
