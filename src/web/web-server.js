@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import path from 'node:path';
 import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { googleSearch } from '../services/google-search.js';
+import { YouTubeService } from '../services/youtube-service.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, 'public');
@@ -24,7 +26,7 @@ function cookieValue(header, name) {
 }
 
 export class WebServer {
-  constructor(app) { this.app = app; this.server = null; this.requests = new Map(); this.lastRateLimitSweep = 0; }
+  constructor(app) { this.app = app; this.server = null; this.requests = new Map(); this.lastRateLimitSweep = 0; this.searchRequests = new Map(); this.youtubeSearch = new YouTubeService(); }
   #rateLimit(req, res, next) {
     const remoteAddress = req.socket?.remoteAddress || 'unknown';
     const forwardedAddress = isLoopbackRequest(req) && this.app.cloudflareTunnel?.enabled
@@ -69,7 +71,7 @@ export class WebServer {
     server.disable('x-powered-by');
     server.set('trust proxy', false);
     server.use(helmet({ contentSecurityPolicy: { directives: {
-      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"],
+      defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https:'], connectSrc: ["'self'"],
       fontSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
     } } }));
     server.use((req, res, next) => {
@@ -85,6 +87,84 @@ export class WebServer {
     server.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h', dotfiles: 'deny', index: 'index.html' }));
 
     server.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+    server.post('/api/search', async (req, res) => {
+      const address = String(req.socket?.remoteAddress || 'unknown');
+      const now = Date.now();
+      for (const [key, entry] of this.searchRequests) {
+        if (now - entry.start > 5 * 60_000) this.searchRequests.delete(key);
+      }
+      const quota = this.searchRequests.get(address) || { count: 0, start: now };
+      if (now - quota.start > 5 * 60_000) { quota.count = 0; quota.start = now; }
+      quota.count += 1;
+      this.searchRequests.set(address, quota);
+      if (quota.count > 25) return res.status(429).json({ error: 'Batas pencarian tercapai. Coba lagi beberapa menit.' });
+
+      const type = String(req.body?.type || 'google').toLowerCase();
+      const query = String(req.body?.query || '').trim().slice(0, 250);
+      const limit = Math.max(1, Math.min(10, Number(req.body?.limit) || 7));
+      const page = Math.max(1, Math.min(20, Number(req.body?.page) || 1));
+      if (!query) return res.status(400).json({ error: 'Masukkan kata kunci pencarian.' });
+      if (!['google', 'instagram', 'youtube', 'news'].includes(type)) {
+        return res.status(400).json({ error: 'Jenis pencarian tidak dikenal.' });
+      }
+
+      const startedAt = Date.now();
+      try {
+        let results = [];
+        let provider = 'youtube';
+        let cacheHit = false;
+        let hasNextPage = false;
+        if (type === 'youtube') {
+          results = await this.youtubeSearch.search(query, { limit, page });
+          hasNextPage = results.length >= limit;
+        } else {
+          const mode = type === 'instagram' ? String(req.body?.mode || 'posts').toLowerCase() : 'web';
+          if (type === 'instagram' && !['posts', 'reels', 'profiles'].includes(mode)) {
+            return res.status(400).json({ error: 'Mode Instagram harus posts, reels, atau profiles.' });
+          }
+          const requestedProvider = type === 'news'
+            ? 'news'
+            : type === 'google'
+              ? ['auto', 'google', 'ddg', 'news'].includes(String(req.body?.provider || 'auto'))
+                ? String(req.body?.provider || 'auto')
+                : 'auto'
+              : 'auto';
+          const found = await googleSearch(query, { mode, provider: requestedProvider, limit, page });
+          results = found.results || [];
+          provider = found.meta?.providerUsed || requestedProvider;
+          cacheHit = Boolean(found.meta?.cacheHit);
+          hasNextPage = Boolean(found.meta?.hasNextPage);
+        }
+
+        const safeResults = results.slice(0, limit).map(item => ({
+          id: item.id || null,
+          title: String(item.title || 'Tanpa judul').slice(0, 240),
+          url: item.url,
+          domain: item.domain || (item.url ? new URL(item.url).hostname.replace(/^www\\./, '') : ''),
+          snippet: String(item.snippet || '').slice(0, 1800),
+          description: String(item.description || item.snippet || '').slice(0, 2200),
+          imageUrl: item.thumbnail || item.imageUrl || null,
+          channel: item.channel || null,
+          durationSec: item.durationSec ?? null,
+          views: item.views ?? null,
+          likes: item.likes ?? null,
+          uploadDate: item.uploadDate || item.publishedAt || null,
+          source: item.source || provider
+        })).filter(item => {
+          try { return ['http:', 'https:'].includes(new URL(item.url).protocol); }
+          catch { return false; }
+        });
+        res.json({
+          type, query, page, limit, results: safeResults, provider, cacheHit,
+          durationMs: Date.now() - startedAt,
+          hasNextPage: hasNextPage && safeResults.length > 0
+        });
+      } catch (error) {
+        this.app.logger.warn({ err: error, type, query }, 'Website search request failed');
+        res.status(503).json({ error: 'Pencarian sementara tidak tersedia: ' + String(error.message || error).slice(0, 220) });
+      }
+    });
+
     server.post('/api/web-chat', async (req, res) => {
       const message = String(req.body?.message || '').trim().slice(0, 3000);
       if (!message) return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
@@ -238,6 +318,7 @@ export class WebServer {
       res.json({ users });
     });
     server.get('/antispam', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+    server.get('/search', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'search.html')));
     server.get('/commands/:name', (req, res) => {
       if (!/^[a-z0-9-]{1,48}$/i.test(String(req.params.name || ''))) return res.status(404).end();
       res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
