@@ -88,7 +88,10 @@ export class WebServer {
 
     server.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
     server.post('/api/search', async (req, res) => {
-      const address = String(req.socket?.remoteAddress || 'unknown');
+      const forwarded = isLoopbackRequest(req) && this.app.cloudflareTunnel?.enabled
+        ? String(req.headers['cf-connecting-ip'] || '').trim()
+        : '';
+      const address = isIP(forwarded) ? forwarded : String(req.socket?.remoteAddress || 'unknown');
       const now = Date.now();
       for (const [key, entry] of this.searchRequests) {
         if (now - entry.start > 5 * 60_000) this.searchRequests.delete(key);
@@ -140,7 +143,7 @@ export class WebServer {
           id: item.id || null,
           title: String(item.title || 'Tanpa judul').slice(0, 240),
           url: item.url,
-          domain: item.domain || (item.url ? new URL(item.url).hostname.replace(/^www\\./, '') : ''),
+          domain: item.domain || (() => { try { return new URL(item.url).hostname.replace(/^www\\./, ''); } catch { return ''; } })(),
           snippet: String(item.snippet || '').slice(0, 1800),
           description: String(item.description || item.snippet || '').slice(0, 2200),
           imageUrl: item.thumbnail || item.imageUrl || null,
