@@ -62,7 +62,10 @@ async function restartBot() {
         detached: true,
         stdio: ['ignore', 'inherit', 'inherit']
       });
-      supervisor.once('error', error => logger.error({ err: error }, 'Could not start restart supervisor'));
+      await new Promise((resolve, reject) => {
+        supervisor.once('spawn', resolve);
+        supervisor.once('error', reject);
+      });
       supervisor.unref();
     }
 
