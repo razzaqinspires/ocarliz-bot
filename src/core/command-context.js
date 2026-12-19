@@ -165,7 +165,7 @@ async function carouselImageBuffer(card) {
   return CAROUSEL_FALLBACK_PNG;
 }
 
-function carouselButton(button) {
+export function buildCarouselButton(button) {
   if (!button || !button.text) return null;
   const text = String(button.text).slice(0, 20);
   if (button.type === 'webview' || button.type === 'url') {
@@ -190,7 +190,7 @@ function carouselButton(button) {
 
 export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
   const selected = cards.filter(card => card && card.title
-    && (safeCarouselUrl(card.url) || (card.buttons || []).some(button => carouselButton(button)))).slice(0, 10);
+    && (safeCarouselUrl(card.url) || (card.buttons || []).some(button => buildCarouselButton(button)))).slice(0, 10);
   const nl = String.fromCharCode(10);
   const textFallback = () => {
     const lines = [body || title || 'Hasil pencarian'];
