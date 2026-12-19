@@ -94,8 +94,10 @@ test('group command anti-spam reads global controls in the command handler scope
     },
     users: { async ensure() { return { xp: 0, energy: 100 }; } },
     groups: {
-      async ensure() { return { antiSpam: true, botMuted: false }; }
+      async ensure() { return { antiSpam: true, botMuted: false }; },
+      isAdmin() { return false; }
     },
+    games: { get() { return null; } },
     moderation: {
       getPrivateBan: () => null,
       async moderateGroupMessage() { return false; },
