@@ -47,8 +47,7 @@ export class CanvasService {
     for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
     for(let y=0;y<height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
     for(const [x,y,r] of [[1450,100,250],[120,650,210]]) {
-      const glow=ctx.createRadialGradient(x,y,0,x,y,r); glow.addColorStop(0,'rgba(29,160,255,.17)'); glow.addColorStop(1,'rgba(29,160,255,0)');
-      ctx.fillStyle=glow; ctx.fillRect(x-r,y-r,r*2,r*2);
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r); glow.addColorStop(0,'rgba(29,160,255,.17)'); glow.addColorStop(1,'rgba(29,160,255,0)'); ctx.fillStyle=glow; ctx.fillRect(x-r,y-r,r*2,r*2);
     }
     panel(38,30,1524,174,24,'rgba(3,14,35,.94)','rgba(81,192,255,.45)');
     try { const logo=await loadImage(LOGO); ctx.drawImage(logo,62,58,112,112); } catch {}
@@ -62,10 +61,7 @@ export class CanvasService {
       panel(x,my,mw,94,16,'rgba(5,22,49,.91)','rgba(80,172,238,.25)');
       label(String(item.label||'METRIC').toUpperCase(),x+17,my+29,'bold 12px OcarlizSans, sans-serif','#8faeca',mw-30);
       label(item.value ?? '—',x+17,my+68,'bold 26px OcarlizSans, sans-serif',item.color||'#f2f8ff',mw-32);
-      if(item.progress!==undefined){
-        panel(x+17,my+78,mw-34,5,3,'rgba(255,255,255,.13)',null);
-        panel(x+17,my+78,(mw-34)*clamp(item.progress)/100,5,3,item.color||accent,null);
-      }
+      if(item.progress!==undefined){ panel(x+17,my+78,mw-34,5,3,'rgba(255,255,255,.13)',null); panel(x+17,my+78,(mw-34)*clamp(item.progress)/100,5,3,item.color||accent,null); }
     });
     const gx=40,gy=344;
     cards.forEach((card,i)=>{
@@ -80,10 +76,7 @@ export class CanvasService {
         const color=typeof line==='string'?'#c0d7eb':line.color||'#c0d7eb';
         label(text,x+22,y+101+j*18,'14px OcarlizSans, sans-serif',color,cardW-44);
       });
-      if(card.progress!==undefined){
-        panel(x+20,y+191,cardW-40,7,4,'rgba(255,255,255,.12)',null);
-        panel(x+20,y+191,(cardW-40)*clamp(card.progress)/100,7,4,card.accent||accent,null);
-      }
+      if(card.progress!==undefined){ panel(x+20,y+191,cardW-40,7,4,'rgba(255,255,255,.12)',null); panel(x+20,y+191,(cardW-40)*clamp(card.progress)/100,7,4,card.accent||accent,null); }
     });
     label(footer,48,height-24,'13px OcarlizSans, sans-serif','#8eacc8',1500);
     ctx.restore();
@@ -91,6 +84,9 @@ export class CanvasService {
   }
 
   async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', energy = 100, xp = 0, coins = 0, points = 0, rank = 'BRONZE', warnings = 0, uptime = '—' }) {
+    const hasOwnerCommands = menuGroups.some(group =>
+      (group.commands || []).some(command => typeof command === 'object' && command.ownerOnly)
+    );
     return this.#landscape({
       title: 'Command Center',
       kicker: 'OCARLIZ BOT  /  INTERACTIVE COMMAND DIRECTORY',
@@ -102,13 +98,24 @@ export class CanvasService {
         {label:'ENERGY',value:Number(energy).toFixed(1)+'%',progress:energy,color:'#35d5c2'},
         {label:'XP / COINS',value:Number(xp).toLocaleString('id-ID')+' / '+Number(coins).toLocaleString('id-ID'),color:'#8ec7ff'}
       ],
-      cards: menuGroups.map(group=>({
-        kicker:group.icon+'  '+group.label,
-        title:(group.commands||[]).length+' available commands',
-        lines:[...(group.commands||[]).slice(0,5).map(command=>'›  '+command),...((group.commands||[]).length>5?['+ '+((group.commands||[]).length-5)+' more commands']:[])],
-        accent:'#59d4ff'
-      })),
-      footer:'STATUS '+status+'  •  '+Number(points).toLocaleString('id-ID')+' POINTS  •  WARNING '+warnings+'/5  •  UPTIME '+uptime+'  •  WEATHER '+weather
+      cards: menuGroups.map(group => {
+        const commands = group.commands || [];
+        const lines = commands.slice(0, 5).map(command => {
+          const name = typeof command === 'string' ? command : command.name;
+          return '›  ' + name + (typeof command === 'object' && command.ownerOnly ? '  ◆' : '');
+        });
+        if (commands.length > 5) lines.push('+ ' + (commands.length - 5) + ' more commands');
+        return {
+          kicker: group.icon + '  ' + group.label,
+          title: commands.length + ' available commands',
+          lines: [
+            ...lines,
+            ...(group.key === 'OWNER' && hasOwnerCommands ? ['◆  OWNER ONLY'] : [])
+          ],
+          accent: '#59d4ff'
+        };
+      }),
+      footer: 'STATUS '+status+'  •  '+Number(points).toLocaleString('id-ID')+' POINTS  •  WARNING '+warnings+'/5  •  UPTIME '+uptime+'  •  WEATHER '+weather+(hasOwnerCommands?'  •  ◆ KHUSUS OWNER':'')
     });
   }
 
