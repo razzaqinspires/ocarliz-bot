@@ -34,11 +34,11 @@ export default {
         'Gunakan baris baru atau && untuk menjalankan rangkaian secara berurutan.',
         'Hanya perintah allowlist di root repository yang diizinkan.'
       ].join('\n'),
-      health: \`health: ok | node \${process.version} | cpu \${snapshot.cpu.usagePercent}%\`,
-      memory: \`rss \${Math.round(mem.rss/1024/1024)} MB | heap \${Math.round(mem.heapUsed/1024/1024)} MB\`,
-      uptime: \`uptime \${snapshot.bot.uptime}\`,
+      health: 'health: ok | node ' + process.version + ' | cpu ' + snapshot.cpu.usagePercent + '%',
+      memory: 'rss ' + Math.round(mem.rss / 1024 / 1024) + ' MB | heap ' + Math.round(mem.heapUsed / 1024 / 1024) + ' MB',
+      uptime: 'uptime ' + snapshot.bot.uptime,
       workers: JSON.stringify(ctx.app.workerPool.stats()),
-      db: ctx.app.databases.stats().map(db => \`\${db.name}: \${db.records} records\`).join('\n')
+      db: ctx.app.databases.stats().map(db => db.name + ': ' + db.records + ' records').join('\n')
     };
     await ctx.reply(lines[action]);
   }
