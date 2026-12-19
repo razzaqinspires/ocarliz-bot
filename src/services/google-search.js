@@ -24,7 +24,7 @@ function strip(value = '') {
     .replace(/\s+/g, ' ')).trim();
 }
 function attr(tag, name) {
-  const match = String(tag).match(new RegExp('(?:^|\\s)' + name + '\\s*=\\s*["\\']([^"\\']+)["\\']', 'i'));
+  const match = String(tag).match(new RegExp("(?:^|\\\\s)" + name + "\\\\s*=\\\\s*[\\\"']([^\\\"']+)[\\\"']", 'i'));
   return match ? decode(match[1]) : '';
 }
 export function cleanSearchUrl(raw = '') {
