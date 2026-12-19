@@ -11,6 +11,8 @@ export default {
     if (action === 'status') {
       const lines = ['*OWNER CONTROL CENTER*'];
       for (const key of flags) lines.push(labels[key] + ': *' + (cfg[key] === false ? 'OFF' : 'ON') + '*');
+      lines.push('Global AI Chat: *' + (cfg.aiChatEnabled === false ? 'OFF' : 'ON') + '*');
+      lines.push('Ubah dengan .aichat on/off.');
       lines.push('Limit: *BELUM AKTIF* (belum ada command yang mengonsumsi kuota).');
       lines.push('Anti-spam grup: .antispam on/off. Anti-badword: .badword. Anti-link: .antilink.');
       return ctx.reply(lines.join('\\n'));
