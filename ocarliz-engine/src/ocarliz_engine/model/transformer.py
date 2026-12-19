@@ -136,6 +136,7 @@ class OcarlizTransformer(nn.Module):
         max_new_tokens: int = 100,
         temperature: float = 1.0,
         top_k: int | None = 40,
+        eos_token_id: int | None = 258,
     ) -> torch.Tensor:
         if temperature <= 0:
             raise ValueError("temperature must be greater than zero")
@@ -151,4 +152,6 @@ class OcarlizTransformer(nn.Module):
             probabilities = torch.softmax(logits, dim=-1)
             next_token = torch.multinomial(probabilities, num_samples=1)
             input_ids = torch.cat((input_ids, next_token), dim=1)
+            if eos_token_id is not None and bool(torch.all(next_token == eos_token_id)):
+                break
         return input_ids
