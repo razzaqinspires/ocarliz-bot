@@ -218,6 +218,8 @@ export class MessageHandler {
 
     const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
     const governance = this.app.databases.get('owner-config').get('global', {});
+    // This method has its own scope; do not rely on handleMessage's local variable.
+    const globalControls = governance;
     const disabledCommands = Array.isArray(governance.disabledCommands) ? governance.disabledCommands : [];
     if (!isOwner && disabledCommands.includes(plugin.name)) {
       return this.#reply(sock, serialized.chatId, message, 'Perintah ini sedang dinonaktifkan oleh owner.', plugin.name);
