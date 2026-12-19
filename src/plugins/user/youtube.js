@@ -5,7 +5,7 @@ function formatDuration(seconds){if(!Number.isFinite(Number(seconds)))return '-'
 function formatSize(bytes){return(bytes/1048576).toFixed(1)+' MB'}
 function parse(args){const a=[...args];let quality='720p',bitrate='192k',limit=5;for(let i=0;i<a.length;i++){const k=String(a[i]).toLowerCase();if(k==='--quality'&&a[i+1]){quality=String(a[i+1]);a.splice(i,2);i--}else if(k==='--bitrate'&&a[i+1]){bitrate=String(a[i+1]);a.splice(i,2);i--}else if(k==='--limit'&&a[i+1]){limit=Number(a[i+1]);a.splice(i,2);i--}}return{query:a.join(' ').trim(),quality,bitrate,limit}}
 export default{
- name:'ytsearch',aliases:['youtube','yt','ytmp3','ytmp4','ytinfo','ytstatus'],category:'DOWNLOADER',
+ name:'ytsearch',aliases:['youtube','yt','ytmp3','ytmp4','ytinfo','ytstatus'],category:'SEARCH',\n commandCategories:{ytsearch:'SEARCH',youtube:'SEARCH',yt:'SEARCH',ytmp3:'DOWNLOADER',ytmp4:'DOWNLOADER',ytinfo:'DOWNLOADER',ytstatus:'DOWNLOADER'},
  usage:'.ytsearch <kata kunci> | .ytmp3 <url> | .ytmp4 <url> [--quality 720p] | .ytinfo <url> | .ytstatus',
  description:'Cari video YouTube, lihat metadata, unduh MP3 atau MP4.',
  capabilities:['network','media'],complexity:3,cooldown:12,
