@@ -66,13 +66,10 @@ export class HotReloader {
 
   async reloadAll() {
     if (this.closed) throw new Error('Hot reloader is closed.');
-    await Promise.all([...this.debounce.values()].map(timer => new Promise(resolve => {
-      const poll = () => {
-        if (![...this.debounce.values()].includes(timer)) return resolve();
-        setTimeout(poll, 25).unref?.();
-      };
-      poll();
-    })));
+    // A full registry scan is authoritative after git pull. Drop queued file
+    // events because the scan reconciles additions, changes, and deletions.
+    for (const timer of this.debounce.values()) clearTimeout(timer);
+    this.debounce.clear();
     await Promise.all([...this.processing.values()]);
     const result = await this.registry.reloadAll();
     const loaded = Number(result?.loaded ?? this.registry.list({ includeHidden: true, includeOwner: true }).length);
