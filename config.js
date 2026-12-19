@@ -30,6 +30,8 @@ export default Object.freeze({
 
   ai: Object.freeze({
     provider: 'ollama',
+    apiUrl: '',
+    apiTimeoutMs: 120000,
     tgptEnabled: true,
     baseUrl: 'http://127.0.0.1:11434',
     model: 'llama3.2:3b',
