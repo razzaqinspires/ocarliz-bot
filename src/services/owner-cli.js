@@ -1,0 +1,232 @@
+import { spawn } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const MAX_SOURCE_LENGTH = 1600;
+const MAX_STEPS = 8;
+const MAX_OUTPUT = 12000;
+const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g;
+
+function cleanOutput(value) {
+  return String(value || '')
+    .replace(ANSI_PATTERN, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .slice(0, MAX_OUTPUT);
+}
+
+export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {
+  const raw = String(source || '').trim();
+  if (!raw) return { error: 'Format CLI kosong. Gunakan $ help.' };
+  if (raw.length > MAX_SOURCE_LENGTH) return { error: 'Batas panjang perintah CLI adalah 1.600 karakter.' };
+  if (/[;|<>\x60\\]/.test(raw) || /\$\(|\$\{|\n\s*[^\S\n]*$/.test(raw)) {
+    return { error: 'Operator shell, redirect, pipe, backtick, dan substitusi tidak diizinkan di sandbox.' };
+  }
+
+  const normalized = raw
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(line => line.trim().replace(/^\$\s*/, ''))
+    .filter(Boolean)
+    .join(' && ');
+  const withoutChains = normalized.replace(/&&/g, '');
+  if (withoutChains.includes('&') || normalized.includes('   ')) {
+    return { error: 'Format chaining tidak valid. Pisahkan langkah dengan && atau baris baru.' };
+  }
+
+  const segments = normalized.split(/\s*&&\s*/);
+  if (!segments.length || segments.length > MAX_STEPS || segments.some(segment => !segment.trim())) {
+    return { error: 'Rangkaian harus berisi 1–8 perintah yang tidak kosong.' };
+  }
+
+  const rootPath = path.resolve(root);
+  const homePath = path.resolve(home);
+  const steps = [];
+
+  for (const segment of segments) {
+    const tokens = segment.trim().split(/\s+/);
+    if (tokens.some(token => /[;&|<>\x60\\$]/.test(token))) {
+      return { error: 'Karakter khusus shell tidak diizinkan.' };
+    }
+
+    const [command, ...args] = tokens;
+    if (command === 'cd') {
+      if (args.length !== 1) return { error: 'Sandbox hanya mengizinkan cd . atau cd ~/ocarliz-bot.' };
+      const requested = args[0] === '.' ? rootPath : args[0] === '~' ? homePath : args[0] === '~/ocarliz-bot' ? path.resolve(homePath, 'ocarliz-bot') : null;
+      if (!requested || requested !== rootPath) {
+        return { error: 'Akses direktori dibatasi ke root repository OCARLIZ BOT. Gunakan cd ~/ocarliz-bot atau cd .' };
+      }
+      steps.push({ type: 'cd', cwd: rootPath, label: 'cd ' + args[0] });
+      continue;
+    }
+
+    if (command === 'pwd' && args.length === 0) {
+      steps.push({ type: 'pwd', label: 'pwd' });
+      continue;
+    }
+
+    if (command === 'git' && args.length === 3 && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin') {
+      return { error: 'Untuk pembaruan, gunakan git pull --ff-only origin main.' };
+    }
+    if (command === 'git' && args.length === 4 && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin' && args[3] === 'main') {
+      steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 120000 });
+      continue;
+    }
+    if (command === 'git' && args.length === 2 && args[0] === 'status' && args[1] === '--short') {
+      steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 30000 });
+      continue;
+    }
+    if (command === 'git' && args.length === 3 && args[0] === 'log' && args[1] === '-1' && args[2] === '--oneline') {
+      steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 30000 });
+      continue;
+    }
+    if (command === 'npm' && args.length === 2 && args[0] === 'run' && args[1] === 'check') {
+      steps.push({ type: 'run', command: 'npm', args, label: 'npm ' + args.join(' '), timeoutMs: 90000 });
+      continue;
+    }
+    if (command === 'npm' && args.length === 1 && args[0] === 'test') {
+      steps.push({ type: 'run', command: 'npm', args, label: 'npm test', timeoutMs: 240000 });
+      continue;
+    }
+    if (command === 'npm' && args.length === 1 && args[0] === 'start') {
+      steps.push({ type: 'restart', label: 'npm start' });
+      continue;
+    }
+    if (command === 'node' && args.length === 1 && args[0] === '--version') {
+      steps.push({ type: 'run', command: 'node', args, label: 'node --version', timeoutMs: 15000 });
+      continue;
+    }
+    if (command === 'npm' && args.length === 1 && args[0] === '--version') {
+      steps.push({ type: 'run', command: 'npm', args, label: 'npm --version', timeoutMs: 15000 });
+      continue;
+    }
+
+    return {
+      error: 'Perintah tidak ada dalam allowlist sandbox: ' + tokens.join(' ') + '. Gunakan $ help untuk daftar perintah yang diizinkan.'
+    };
+  }
+
+  const restartIndex = steps.findIndex(step => step.type === 'restart');
+  if (restartIndex >= 0 && restartIndex !== steps.length - 1) {
+    return { error: 'npm start hanya boleh menjadi langkah terakhir karena akan memulai ulang bot.' };
+  }
+
+  return { steps, root: rootPath };
+}
+
+function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
+  return new Promise(resolve => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    const child = spawnImpl(command, args, {
+      cwd,
+      env: process.env,
+      shell: false,
+      windowsHide: true,
+      detached: process.platform !== 'win32',
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    const append = (current, chunk) => (current + chunk.toString()).slice(-MAX_OUTPUT);
+    child.stdout?.on('data', chunk => { stdout = append(stdout, chunk); });
+    child.stderr?.on('data', chunk => { stderr = append(stderr, chunk); });
+
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        ...result,
+        stdout: cleanOutput(stdout),
+        stderr: cleanOutput(stderr)
+      });
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM');
+        else child.kill('SIGTERM');
+      } catch {}
+      setTimeout(() => {
+        if (settled) return;
+        try {
+          if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+          else child.kill('SIGKILL');
+        } catch {}
+      }, 1500).unref?.();
+    }, timeoutMs);
+    timer.unref?.();
+
+    child.once('error', error => finish({ code: 127, error: error.message, timedOut: false }));
+    child.once('close', (code, signal) => finish({
+      code: Number.isInteger(code) ? code : 1,
+      signal,
+      timedOut
+    }));
+  });
+}
+
+export async function runOwnerCli(app, source, options = {}) {
+  const parsed = parseOwnerCli(source, options);
+  if (parsed.error) return { ok: false, restartRequested: false, text: 'OCARLIZ OWNER CLI\n' + parsed.error };
+
+  const output = ['OCARLIZ OWNER CLI · SANDBOXED'];
+  let cwd = parsed.root;
+
+  for (const step of parsed.steps) {
+    output.push('\n$ ' + step.label);
+    if (step.type === 'cd') {
+      cwd = step.cwd;
+      output.push('[OK] Direktori kerja berada di root repository sandbox.');
+      continue;
+    }
+    if (step.type === 'pwd') {
+      output.push(cwd);
+      continue;
+    }
+    if (step.type === 'restart') {
+      if (app.config?.deployment?.isVercel) {
+        output.push('[BLOCKED] Restart proses melalui WhatsApp tidak tersedia pada deployment Vercel.');
+        return { ok: false, restartRequested: false, text: output.join('\n') };
+      }
+      output.push('[OK] Restart terkoordinasi dijadwalkan. Bot akan menutup instance ini lalu menjalankan satu instance baru.');
+      return { ok: true, restartRequested: true, text: output.join('\n') };
+    }
+
+    const result = await runProcess(step.command, step.args, {
+      cwd,
+      timeoutMs: step.timeoutMs,
+      spawnImpl: options.spawnImpl
+    });
+    if (result.stdout) output.push(result.stdout.trim());
+    if (result.stderr) output.push('[stderr]\n' + result.stderr.trim());
+    if (result.timedOut) {
+      output.push('[TIMEOUT] Langkah dihentikan setelah batas waktu tercapai.');
+      return { ok: false, restartRequested: false, text: output.join('\n') };
+    }
+    if (result.error) {
+      output.push('[ERROR] ' + result.error);
+      return { ok: false, restartRequested: false, text: output.join('\n') };
+    }
+    if (result.code !== 0) {
+      output.push('[FAILED] Exit code ' + result.code + '. Langkah berikutnya tidak dijalankan (aturan &&).');
+      return { ok: false, restartRequested: false, text: output.join('\n') };
+    }
+    output.push('[OK] Exit code 0.');
+
+    if (step.command === 'git' && step.args[0] === 'pull') {
+      try {
+        const report = await app.hotReloader?.reloadAll();
+        if (report) output.push('[HOT RELOAD] Registry plugin disinkronkan: ' + report.loaded + ' dimuat, ' + report.removed + ' dihapus.');
+      } catch (error) {
+        output.push('[HOT RELOAD WARNING] Sinkronisasi plugin gagal: ' + error.message + '. Gunakan npm start untuk restart penuh.');
+      }
+    }
+  }
+
+  return { ok: true, restartRequested: false, text: output.join('\n') };
+}
