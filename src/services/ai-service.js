@@ -25,6 +25,18 @@ export class AIService {
     this.providerState = { active: 'unknown', lastError: null, lastCheckedAt: 0 };
     this.providerDb = databases.get('ai-provider-state');
     this.userQueues = new Map();
+
+    const remoteUrl = String(this.config.ai.apiUrl || '').trim();
+    const remoteToken = String(this.config.ai.apiToken || '').trim();
+    let remoteHost = null;
+    try { remoteHost = remoteUrl ? new URL(remoteUrl).host : null; } catch { /* invalid URLs are reported as unconfigured */ }
+    this.logger.info({
+      remoteUrlConfigured: Boolean(remoteUrl),
+      remoteTokenConfigured: Boolean(remoteToken),
+      remoteHost,
+      localOllamaEnabled: this.config.ai.provider !== 'disabled',
+      localOllamaBaseUrl: this.config.ai.baseUrl
+    }, 'AI provider configuration loaded');
   }
 
   async #withUserLock(userId, task) {
@@ -302,12 +314,17 @@ export class AIService {
         try {
           result = await this.#callRemote(messages, userId);
           this.providerState = { active: 'ocarliz-ai', lastError: null, lastCheckedAt: Date.now() };
+          this.logger.info({ provider: result.provider }, 'Remote OCARLIZ AI request succeeded');
         } catch (error) {
           this.providerState = { active: 'fallback', lastError: safeText(error.message, 240), lastCheckedAt: Date.now() };
-          this.logger.warn({ err: error }, 'Remote OCARLIZ AI unavailable; using local provider fallback');
+          this.logger.warn({ err: error, remoteHost: (() => { try { return new URL(this.config.ai.apiUrl).host; } catch { return null; } })() }, 'Remote OCARLIZ AI request failed; using local provider fallback');
           result = await this.#generate(messages);
         }
       } else {
+        this.logger.warn({
+          remoteUrlConfigured: Boolean(this.config.ai.apiUrl),
+          remoteTokenConfigured: Boolean(this.config.ai.apiToken)
+        }, 'Remote OCARLIZ AI skipped because OCARLIZ_AI_URL and/or OCARLIZ_AI_TOKEN is missing');
         result = await this.#generate(messages);
       }
       const answer = safeText(result.answer, 3500);
