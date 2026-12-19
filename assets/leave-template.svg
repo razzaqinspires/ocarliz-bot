@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#10070d"/><stop offset=".48" stop-color="#210b11"/><stop offset="1" stop-color="#35130f"/>
+ </linearGradient>
+ <radialGradient id="warm"><stop stop-color="#ff8b54" stop-opacity=".20"/><stop offset="1" stop-color="#ff8b54" stop-opacity="0"/></radialGradient>
+ <radialGradient id="rose"><stop stop-color="#e75c55" stop-opacity=".15"/><stop offset="1" stop-color="#e75c55" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffcb91"/><stop offset=".55" stop-color="#ef8b65"/><stop offset="1" stop-color="#b94e59"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6f4546" stop-opacity=".38"/><stop offset="1" stop-color="#28151b" stop-opacity=".86"/></linearGradient>
+ <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#d8a29a" stroke-opacity=".13" stroke-width="1"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="7"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+<rect width="1280" height="720" fill="url(#grid)"/>
+<ellipse cx="1190" cy="95" rx="360" ry="270" fill="url(#warm)"/>
+<ellipse cx="90" cy="620" rx="330" ry="260" fill="url(#rose)"/>
+<g fill="#ff9a69" opacity=".55">
+ <circle cx="1205" cy="94" r="2"/><circle cx="1144" cy="218" r="2.5"/><circle cx="1000" cy="85" r="1.8"/>
+ <circle cx="80" cy="540" r="2"/><circle cx="150" cy="626" r="2.4"/><circle cx="180" cy="245" r="1.6"/>
+ <circle cx="1090" cy="570" r="2"/><circle cx="910" cy="260" r="1.6"/>
+</g>
+<!-- Community departure heading -->
+<rect x="445" y="54" width="390" height="36" rx="18" fill="#49232a" fill-opacity=".72" stroke="#df967b" stroke-opacity=".5"/>
+<text x="640" y="78" text-anchor="middle" fill="#f0b08d" font-family="Arial,sans-serif" font-size="15" letter-spacing=".6">◉  OCARLIZ BOT / COMMUNITY DEPARTURE</text>
+<text x="640" y="153" text-anchor="middle" fill="#f4c1a8" font-family="Georgia,serif" font-size="44" font-weight="bold" letter-spacing="1.2">MEMBER DEPARTED</text>
+<path d="M360 190H920" stroke="#e88d71" stroke-opacity=".23" stroke-width="1"/>
+<rect x="483" y="174" width="314" height="36" rx="18" fill="#f49a72" fill-opacity=".17" stroke="#f39a72" stroke-opacity=".75"/>
+<rect x="483" y="174" width="314" height="36" rx="18" fill="none" stroke="#ffc19c" stroke-opacity=".35" filter="url(#glow)"/>
+<text x="640" y="198" text-anchor="middle" fill="#ffd0ad" font-family="Arial,sans-serif" font-size="16" font-weight="bold" letter-spacing=".35">FAREWELL  •  LEFT COMMUNITY</text>
+<!-- Avatar orbit and profile well -->
+<circle cx="390" cy="324" r="92" fill="none" stroke="#ff956f" stroke-opacity=".18" stroke-width="9" filter="url(#glow)"/>
+<circle cx="390" cy="324" r="82" fill="#0b070a" stroke="url(#gold)" stroke-width="4"/>
+<circle cx="390" cy="324" r="91" fill="none" stroke="#f1a17a" stroke-opacity=".65" stroke-width="1.5"/>
+<ellipse cx="390" cy="324" rx="104" ry="36" transform="rotate(-31 390 324)" fill="none" stroke="#e68b70" stroke-opacity=".62" stroke-width="2"/>
+<ellipse cx="390" cy="324" rx="103" ry="37" transform="rotate(58 390 324)" fill="none" stroke="#c95d64" stroke-opacity=".3" stroke-width="1.7"/>
+<g fill="#ff9f73"><circle cx="294" cy="347" r="2.5"/><circle cx="471" cy="264" r="2"/><circle cx="456" cy="397" r="2.2"/></g>
+<!-- Final member record panel -->
+<rect x="220" y="450" width="840" height="190" rx="18" fill="url(#glass)" stroke="#d28b7e" stroke-opacity=".48" stroke-width="1.5"/>
+<path d="M240 470H1040" stroke="#eaa18c" stroke-opacity=".25"/>
+<text x="640" y="480" text-anchor="middle" fill="#f2b99c" font-family="Georgia,serif" font-size="22" font-weight="bold">FINAL COMMUNITY LEGACY</text>
+<text x="640" y="501" text-anchor="middle" fill="#c7a5a3" font-family="Arial,sans-serif" font-size="14" letter-spacing=".8">FINAL MEMBER RECORD</text>
+<!-- Five individual stat tiles and subtle line icons -->
+<g fill="#553238" fill-opacity=".43" stroke="#d58d7e" stroke-opacity=".58" stroke-width="1.5">
+ <rect x="240" y="515" width="145" height="104" rx="12"/>
+ <rect x="405" y="515" width="145" height="104" rx="12"/>
+ <rect x="570" y="515" width="145" height="104" rx="12"/>
+ <rect x="735" y="515" width="145" height="104" rx="12"/>
+ <rect x="900" y="515" width="145" height="104" rx="12"/>
+</g>
+<g stroke="#efa17e" stroke-width="1.7" fill="none" opacity=".85">
+ <!-- medal -->
+ <circle cx="312.5" cy="538" r="8"/><path d="M307 545l-4 9 9-3 7 3-4-9"/>
+ <!-- rank medal -->
+ <circle cx="477.5" cy="538" r="7"/><path d="M473 545l-3 10 7-4 7 4-3-10M474 538h7"/>
+ <!-- XP spark -->
+ <path d="M645 528l-7 13h8l-2 10 12-16h-8l2-7z"/>
+ <!-- message -->
+ <path d="M769 531h24v15h-14l-7 6v-6h-3z"/>
+ <!-- points coin -->
+ <circle cx="972.5" cy="539" r="9"/><path d="M972.5 532v14m4-10c-1-4-8-4-8 0 0 4 8 2 8 6 0 4-7 4-9 1"/>
+</g>
+<g fill="#d8b4ac" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">
+ <text x="312.5" y="568">FINAL LEVEL</text>
+ <text x="477.5" y="568">FINAL RANK</text>
+ <text x="642.5" y="568">TOTAL XP</text>
+ <text x="807.5" y="568">MESSAGES</text>
+ <text x="972.5" y="568">POINTS</text>
+</g>
+<!-- Footer -->
+<path d="M365 675h65l10 6 10-6h28M802 675h28l10 6 10-6h65" fill="none" stroke="#d88c79" stroke-opacity=".65" stroke-width="1.2"/>
+<path d="M640 670l6 6-6 6-6-6z" fill="none" stroke="#e8a087" stroke-opacity=".8" stroke-width="1.2"/>
+<text x="640" y="682" text-anchor="middle" fill="#e9a88a" font-family="Arial,sans-serif" font-size="16" letter-spacing="1.1">UNTIL WE MEET AGAIN  •  FAREWELL</text>
+</svg>
