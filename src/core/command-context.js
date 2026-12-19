@@ -105,6 +105,111 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
 }
 
+
+const CAROUSEL_FALLBACK_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAA EAAAABACAIAAAAlC+aJAAAAWklEQVR42u3PQQ0AAAgEIPPP2hk8hgQ0k1m52w1g3gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAm4W5W0AAd8+65YAAAAASUVORK5CYII='.replace(/\\s/g, ''),
+  'base64'
+);
+
+function safeCarouselUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function carouselImageBuffer(card) {
+  if (Buffer.isBuffer(card.image)) return card.image;
+  const url = safeCarouselUrl(card.imageUrl);
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      const allowed = parsed.hostname === 'i.ytimg.com'
+        || parsed.hostname.endsWith('.ytimg.com')
+        || (parsed.hostname === 'www.google.com' && parsed.pathname === '/s2/favicons');
+      if (allowed) {
+        const response = await fetch(url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizBot/1.0)' },
+          signal: AbortSignal.timeout(8000)
+        });
+        const type = response.headers.get('content-type') || '';
+        const declaredSize = Number(response.headers.get('content-length') || 0);
+        if (response.ok && type.startsWith('image/') && declaredSize <= 4 * 1024 * 1024) {
+          const data = Buffer.from(await response.arrayBuffer());
+          if (data.length > 0 && data.length <= 4 * 1024 * 1024) return data;
+        }
+      }
+    } catch {}
+  }
+  return CAROUSEL_FALLBACK_PNG;
+}
+
+export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
+  const selected = cards.filter(card => card && card.title && card.url).slice(0, 10);
+  if (selected.length < 2) {
+    const text = [body, ...selected.map((card, i) => (i + 1) + '. ' + card.title + '\\n' + card.url + (card.body ? '\\n' + card.body : ''))]
+      .filter(Boolean).join('\\n\\n');
+    return sock.sendMessage(chatId, { text }, { quoted: message });
+  }
+
+  const prepared = await Promise.all(selected.map(async card => {
+    const imageBuffer = await carouselImageBuffer(card);
+    const media = await prepareWAMessageMedia(
+      { image: imageBuffer },
+      { upload: sock.waUploadToServer }
+    );
+    const targetUrl = safeCarouselUrl(card.url);
+    const buttons = targetUrl ? [{
+      name: 'cta_url',
+      buttonParamsJson: JSON.stringify({
+        display_text: String(card.buttonText || 'Buka hasil').slice(0, 20),
+        url: targetUrl,
+        merchant_url: targetUrl
+      })
+    }] : [];
+    return {
+      header: {
+        title: String(card.title).slice(0, 60),
+        subtitle: String(card.subtitle || card.domain || '').slice(0, 60),
+        hasMediaAttachment: true,
+        imageMessage: media.imageMessage
+      },
+      body: { text: String(card.body || '').slice(0, 950) },
+      footer: { text: String(card.footer || footer || app.config.botName || 'OCARLIZ BOT').slice(0, 60) },
+      nativeFlowMessage: {
+        buttons,
+        messageParamsJson: '{}'
+      }
+    };
+  }));
+
+  try {
+    return await sock.relayMessage(
+      chatId,
+      {
+        messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+        interactiveMessage: {
+          body: { text: String(body || title || 'Hasil pencarian').slice(0, 900) },
+          footer: { text: String(footer || app.config.botName || 'OCARLIZ BOT').slice(0, 60) },
+          header: { hasMediaAttachment: false },
+          carouselMessage: { cards: prepared, messageVersion: 1 }
+        }
+      },
+      { additionalNodes: FLOW_NODE, ...(message?.key ? { quoted: message.key } : {}) }
+    );
+  } catch (error) {
+    app.logger.warn({ err: error, cards: prepared.length }, 'Carousel delivery failed; using text fallback');
+    const lines = [body || title || 'Hasil pencarian'];
+    selected.forEach((card, index) => lines.push(
+      '\\n' + (index + 1) + '. *' + card.title + '*\\n' + card.url
+      + (card.body ? '\\n' + card.body : '')
+    ));
+    return sock.sendMessage(chatId, { text: lines.join('\\n') }, { quoted: message });
+  }
+}
+
 export function createCommandContext({ app, sock, message, serialized, plugin, user, group, isOwner, isAdmin }) {
   const baseUrl = app.publicBaseUrl || (app.cloudflareTunnel?.enabled ? '' : app.config.publicBaseUrl);
   const pageName = plugin.hidden || plugin.ownerOnly ? 'menu' : plugin.name;
@@ -149,6 +254,7 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     chatId: serialized.chatId, senderId: serialized.senderId, senderName: serialized.pushName,
     args: serialized.args, query: serialized.query, prefix: serialized.prefixUsed || app.config.prefix, prefixes: app.config.prefixes,
     reply: (text, options) => send(text, options),
+    carousel: (payload) => sendCarouselMessage({ app, sock, chatId: serialized.chatId, message, ...payload }),
     react: async emoji => sock.sendMessage(serialized.chatId, { react: { text: emoji, key: message.key } }),
     mention: jid => '@' + String(jid).split('@')[0],
     commandUrl,
