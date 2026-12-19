@@ -1,5 +1,5 @@
 import { MetricsCache } from '../core/cache.js';
-import { isGroupJid, safeMentionJid } from '../utils/jid.js';
+import { isGroupJid, safeMentionJid, resolveParticipantIdentity } from '../utils/jid.js';
 
 export class GroupService {
   constructor({ databases, logger, config }) {
@@ -44,7 +44,14 @@ export class GroupService {
     if (!record) return null;
     const list = new Map((record.participants || []).map(p => [p.id, p]));
     for (const raw of participants) {
-      const participant = typeof raw === 'string' ? { id: raw } : { id: raw.id || raw.lid || raw.phoneNumber || raw.participantPn, phoneNumber: raw.phoneNumber || raw.participantPn || (String(raw.id || '').endsWith('@s.whatsapp.net') ? raw.id : null), lid: raw.lid || (String(raw.id || '').endsWith('@lid') ? raw.id : null), admin: raw.admin || null };
+      const identity = resolveParticipantIdentity(raw);
+      const source = typeof raw === 'string' ? { id: raw } : (raw || {});
+      const participant = {
+        id: identity.jid || source.id || source.lid || source.phoneNumber,
+        phoneNumber: identity.pn,
+        lid: identity.lid,
+        admin: source.admin || null
+      };
       if (!participant.id) continue;
       if (action === 'add' || action === 'modify') list.set(participant.id, { ...list.get(participant.id), ...participant });
       if (action === 'remove' || action === 'leave') list.delete(participant.id);
