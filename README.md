@@ -60,7 +60,7 @@ These operational values are maintained in `config.js` under `ai`. Edit that obj
 
 Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
 
-## 3. Free data sources and device telemetry
+## 4. Free data sources and device telemetry
 
 - **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `config.js` under `weather`.
 - **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
@@ -70,7 +70,7 @@ Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OC
 
 Speed tests are not run automatically on every dashboard request.
 
-## 4. Command basics
+## 5. Command basics
 
 Default prefix: `.`
 
@@ -132,7 +132,7 @@ $ db
 
 `$` is a diagnostics allowlist, not a general operating-system shell. `=> eval` is intentionally disabled. Do not connect arbitrary shell or JavaScript execution to remote chat input, even for a single owner account.
 
-## 5. Cooldown, energy and XP policy
+## 6. Cooldown, energy and XP policy
 
 A worker thread classifies new command plugins once. The chosen cooldown and its reason are stored in `data/cooldown-policies.json`'s database namespace (`cooldown-policies.json`). Existing policies survive process restarts; a newly loaded plugin gets one new worker decision. The lightweight `ping` policy is 3 seconds. Network, rendering and group-mutation commands receive a longer policy based on declared plugin capabilities.
 
@@ -142,7 +142,7 @@ A separate worker job estimates dynamic energy cost, XP award, AI closeness, moo
 
 The worker policy engine is a deterministic/heuristic decision agent running in worker threads. It is not a second LLM. Its job is to keep policy decisions off the main WhatsApp event loop and return bounded values.
 
-## 6. Persistence and recovery
+## 7. Persistence and recovery
 
 Each domain has a separate JSON database namespace:
 
@@ -165,17 +165,17 @@ The archive threshold defaults to **1 GiB per active namespace**. If the `rar` e
 
 For reliable persistence, use a filesystem with atomic rename semantics and enough free disk space for a temporary snapshot plus the archive. Keep `data/` and `sessions/` backed up securely.
 
-## 7. LID / PN handling
+## 8. LID / PN handling
 
 Baileys 7.x uses LID JIDs as valid primary identities. This project keeps the primary `remoteJid` / `participant` for addressing, and reads `remoteJidAlt`, `participantAlt`, or `participantPn` as alternate metadata when WhatsApp supplies them. Observed LID–PN pairs are recorded in `jid-mappings.json`.
 
 It is **not possible to turn off WhatsApp's LID system** or reliably convert every `@lid` into a phone-number JID. A PN mapping is not guaranteed for every historical or inbound identity. The bot never invents a phone number from a LID.
 
-## 8. Contact privacy
+## 9. Contact privacy
 
 The contact directory is opt-in. A user must send `.contact optin` in a private chat, and the phone-number JID must be present in the message metadata. `.contact optout` removes that record. `.findfriend` only selects users who opted in. The bot does not bulk-harvest all group members' phone numbers or bypass LID privacy.
 
-## 9. Group metadata and moderation
+## 10. Group metadata and moderation
 
 Group metadata is fetched only when no local record exists. Participant add/remove/modify events update the local participant list; group update events update the locally cached subject and description. Baileys receives this cache via `cachedGroupMetadata` to avoid repeated metadata fetches.
 
@@ -183,13 +183,13 @@ New groups start muted. The owner must use `.mute off` to enable normal bot use 
 
 Private anti-spam observes all text traffic. A burst is five messages in five seconds; five warning incidents trigger a 24-hour bot-response ban. While banned, only `.status` is allowed. Group anti-spam checks commands only.
 
-## 10. Website
+## 11. Website
 
 Configure `publicBaseUrl`, `cloudflareTunnelMode`, and `cloudflaredPath` in the root `config.js`. With a localhost URL and `cloudflareTunnelMode: 'auto'`, OCARLIZ starts its own Cloudflare Quick Tunnel after the local dashboard begins listening. On Termux, it attempts to install `cloudflared` from the Termux package repository if the binary is missing. Set `cloudflaredPath` only when the executable is installed outside PATH. Use `cloudflareTunnelMode: 'false'` to disable tunnelling or `'true'` to force it.\n\nThe generated dashboard link includes a random access path and sets an HttpOnly cookie before redirecting to the requested page. Treat the authorized link as private. Quick Tunnels have temporary hostnames and end when the tunnel process stops; they are intended for previews and development, not stable production hosting. Website cards show the same public command names, categories and usage format as the WhatsApp menu; owner-only commands are omitted.
 
 The web Tic-Tac-Toe runs locally in the browser against an AI opponent. Coin wagers and confirmed user-vs-user matches are handled in the WhatsApp game session. The public website does not pretend that an anonymous browser player is a verified WhatsApp account.
 
-## 11. Development checks
+## 12. Development checks
 
 ```bash
 npm run check
@@ -198,7 +198,7 @@ npm test
 
 The included automated tests cover database checkpoint/WAL recovery and worker-thread policy decisions. They do not simulate WhatsApp's servers, real pairing, button rendering across all clients, group admin permissions, or external weather/speed-test availability. Validate those in a test WhatsApp group before production use.
 
-## 12. Important deployment notes
+## 13. Important deployment notes
 
 1. Run the bot on an always-on process host (VPS, container, or local device); keep Node alive.
 2. Use a stable HTTPS reverse proxy/domain for production. The automatic Cloudflare Quick Tunnel is temporary and may change its hostname after a restart.
