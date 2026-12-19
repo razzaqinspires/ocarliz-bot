@@ -1,4 +1,5 @@
 import { prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
+import { createCanvas } from '@napi-rs/canvas';
 import { safeText } from '../utils/text.js';
 
 const FLOW_NODE = [{
@@ -106,10 +107,56 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
 }
 
 
-const CAROUSEL_FALLBACK_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAWklEQVR42u3PQQ0AAAgEIPPP2hk8hgQ0k1m52w1g3gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAm4W5W0AAd8+65YAAAAASUVORK5CYII=',
-  'base64'
-);
+const CAROUSEL_FALLBACK_PNG = (() => {
+  const canvas = createCanvas(800, 450);
+  const ctx = canvas.getContext('2d');
+  const background = ctx.createLinearGradient(0, 0, 800, 450);
+  background.addColorStop(0, '#061326');
+  background.addColorStop(0.55, '#0c2b45');
+  background.addColorStop(1, '#151b3a');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, 800, 450);
+
+  const glow = ctx.createRadialGradient(610, 120, 10, 610, 120, 310);
+  glow.addColorStop(0, 'rgba(52, 211, 235, .28)');
+  glow.addColorStop(1, 'rgba(52, 211, 235, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(300, 0, 500, 420);
+
+  ctx.strokeStyle = 'rgba(117, 190, 225, .10)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= 800; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 450); ctx.stroke();
+  }
+  for (let y = 0; y <= 450; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke();
+  }
+
+  const ring = ctx.createLinearGradient(280, 150, 520, 310);
+  ring.addColorStop(0, '#5ce2ef');
+  ring.addColorStop(.55, '#7cbaff');
+  ring.addColorStop(1, '#a58aff');
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(400, 194, 65, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(102, 221, 239, .55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(400, 194, 91, 30, -.48, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e9f9ff';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText('OCARLIZ SEARCH', 400, 320);
+  ctx.fillStyle = '#88aac4';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('PREVIEW IMAGE UNAVAILABLE', 400, 354);
+  return canvas.toBuffer('image/png');
+})();
 
 function safeCarouselUrl(value) {
   try {
