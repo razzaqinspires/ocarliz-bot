@@ -305,7 +305,7 @@ export class CanvasService {
     text('PHONE JID',110,334,'bold 13px OcarlizSans, sans-serif','#76cfff',180);
     text(jid||'Nomor tidak tersedia',110,363,'17px OcarlizSans, sans-serif','#bdd4e9',440);
     text('MEMBER STATUS',110,424,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
-    text(action==='add'?'WELCOME / ACTIVE':'LEFT THE COMMUNITY','110',454,'bold 18px OcarlizSans, sans-serif','#e7f4ff',440);
+    text(action==='add'?'WELCOME / ACTIVE':'LEFT THE COMMUNITY',110,454,'bold 18px OcarlizSans, sans-serif','#e7f4ff',440);
     text('PROFILE PHOTO',110,512,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
     text(avatarLoaded?'PHOTO AVAILABLE':'DEFAULT AVATAR • NO PHOTO',110,541,'15px OcarlizSans, sans-serif','#a9c4dc',440);
 
