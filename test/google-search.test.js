@@ -69,3 +69,18 @@ test('Google result parser keeps thumbnails scoped to their matching result bloc
   assert.match(results[0].snippet, /Description one/);
   assert.match(results[1].snippet, /Description two/);
 });
+
+test('Google and DuckDuckGo redirect URLs are unwrapped to canonical result URLs', () => {
+  assert.equal(
+    cleanSearchUrl('/url?q=https%3A%2F%2Fexample.com%2Fhalo%3Futm_source%3Dgoogle'),
+    'https://example.com/halo'
+  );
+  assert.equal(
+    cleanSearchUrl('https://www.google.com/url?sa=t&url=https%3A%2F%2Fexample.com%2Fstory'),
+    'https://example.com/story'
+  );
+  assert.equal(
+    cleanSearchUrl('https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpost%3Ffbclid%3Dx'),
+    'https://example.com/post'
+  );
+});
