@@ -133,9 +133,11 @@ export default {
 
     // Canonical plugin commands and every executable alias are shown.
     for (const plugin of plugins) {
-      addEntry(plugin.name, plugin.category, plugin.ownerOnly, true);
+      addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, true);
       for (const alias of plugin.aliases || []) {
-        addEntry(alias, plugin.category, plugin.ownerOnly, true);
+        const aliasName = String(alias).toLowerCase();
+        const category = plugin.commandCategories?.[aliasName] || plugin.category;
+        addEntry(aliasName, category, plugin.ownerOnly, true);
       }
     }
 
