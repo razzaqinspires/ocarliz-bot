@@ -150,6 +150,20 @@ export default {
 
       if (action === 'home' || action === 'help') return showHome(ctx);
 
+      if (action === 'add' && args.length) {
+        const parts = args.join(' ').split('|').map(value => value.trim());
+        const code = String(parts[0] || '').toUpperCase();
+        const method = code === 'BANK'
+          ? { code, bankName: parts[1], accountNumber: parts[2], accountName: parts[3] }
+          : { code, accountNumber: parts[1], accountName: parts[2] };
+        if (code === 'BANK' && parts.length < 4) return ctx.reply('Data bank belum lengkap.');
+        if (code !== 'BANK' && (!METHODS.some(item => item.code === code) || parts.length < 3)) return ctx.reply('Data metode pembayaran belum lengkap.');
+        method.accountNumber = validateAccountNumber(method.accountNumber);
+        if (!method.accountName || method.accountName.length < 2 || method.accountName.length > 60) return ctx.reply('Nama pemilik akun tidak valid.');
+        await service.addMethod(method);
+        return showHome(ctx, 'Metode ' + code + ' berhasil disimpan.');
+      }
+
       if (action === 'add') {
         return ctx.reply('*TAMBAH METODE PEMBAYARAN*\nPilih metode yang ingin ditambahkan.', {
           nativeButtons: [{
@@ -258,20 +272,6 @@ export default {
           }],
           footer: 'OCARLIZ BOT  •  OWNER PAYMENT CONFIGURATION'
         });
-      }
-
-      // Backward-compatible add/remove/update text syntax remains supported.
-      if (action === 'legacy-add') {
-        const parts = args.join(' ').split('|').map(value => value.trim());
-        const code = String(parts[0] || '').toUpperCase();
-        const method = code === 'BANK'
-          ? { code, bankName: parts[1], accountNumber: parts[2], accountName: parts[3] }
-          : { code, accountNumber: parts[1], accountName: parts[2] };
-        if (code === 'BANK' && parts.length < 4) return ctx.reply('Data bank belum lengkap.');
-        if (code !== 'BANK' && (!METHODS.some(item => item.code === code) || parts.length < 3)) return ctx.reply('Data metode pembayaran belum lengkap.');
-        method.accountNumber = validateAccountNumber(method.accountNumber);
-        await service.addMethod(method);
-        return showHome(ctx, 'Metode ' + code + ' berhasil disimpan.');
       }
 
       return showHome(ctx, 'Pilih pengaturan melalui tombol. Gunakan tombol batal saat mengisi data untuk menghentikan proses.');
