@@ -14,10 +14,10 @@ function parseOptions(args) {
 
 export default {
   name: 'gsearch',
-  aliases: ['search', 'googlesearch', 'igsearch'],
+  aliases: ['search', 'googlesearch'],
   category: 'SEARCH',
   usage: '<kata kunci> [--provider auto|google|ddg|news] [--limit 1-10]',
-  description: 'Pencarian web multi-provider Google, DuckDuckGo, dan Google News; gunakan .igsearch untuk pencarian Instagram.',
+  description: 'Pencarian web multi-provider Google, DuckDuckGo, dan Google News.',
   capabilities: ['network'],
   complexity: 3,
   cooldown: 15,
