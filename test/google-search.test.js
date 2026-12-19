@@ -53,3 +53,19 @@ test('escaped Google News HTML is stripped before carousel text is rendered', ()
   assert.equal(clean, 'Film Halo diumumkan Meteora Web');
   assert.doesNotMatch(clean, /https?:\/\/|<a|&nbsp;|oc=5/i);
 });
+
+test('Google result parser keeps thumbnails scoped to their matching result block', () => {
+  const results = parseGoogle([
+    '<div class="MjjYud"><a href="https://one.example/story"><h3>One result</h3></a>',
+    '<img src="https://encrypted-tbn0.gstatic.com/images?q=thumb-one">',
+    '<div class="VwiC3b">Description one</div></div>',
+    '<div class="MjjYud"><a href="https://two.example/story"><h3>Two result</h3></a>',
+    '<img src="https://encrypted-tbn0.gstatic.com/images?q=thumb-two">',
+    '<div class="VwiC3b">Description two</div></div>'
+  ].join(''));
+  assert.equal(results.length, 2);
+  assert.match(results[0].imageUrl, /thumb-one/);
+  assert.match(results[1].imageUrl, /thumb-two/);
+  assert.match(results[0].snippet, /Description one/);
+  assert.match(results[1].snippet, /Description two/);
+});
