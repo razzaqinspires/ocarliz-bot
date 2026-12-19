@@ -454,10 +454,15 @@ export class MessageHandler {
           text: 'Restart otomatis belum tersedia pada runtime ini. Jalankan npm start dari terminal.'
         });
       }
-      const timer = setTimeout(() => {
-        this.app.requestRestart().catch(error => {
+      const timer = setTimeout(async () => {
+        try {
+          await this.app.requestRestart();
+        } catch (error) {
           this.app.logger.error({ err: error }, 'Owner-requested restart failed');
-        });
+          await sock.sendMessage(serialized.chatId, {
+            text: 'Restart gagal dijalankan. Bot tetap aktif. Detail: ' + String(error.message || error).slice(0, 240)
+          }).catch(() => {});
+        }
       }, 1200);
       timer.unref?.();
     }
