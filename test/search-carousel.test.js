@@ -5,7 +5,7 @@ import { googleSearch } from '../src/services/google-search.js';
 import igsearch from '../src/plugins/user/igsearch.js';
 import youtube from '../src/plugins/user/youtube.js';
 import { YouTubeService } from '../src/services/youtube-service.js';
-import { sendCarouselMessage } from '../src/core/command-context.js';
+import { sendCarouselMessage, buildCarouselButton } from '../src/core/command-context.js';
 
 function context({ args = [], command = '', carouselResult = null } = {}) {
   const calls = { carousel: null, replies: [], reactions: [] };
@@ -40,6 +40,9 @@ test('googleSearch is exported and gsearch sends results through the carousel in
     await gsearch.execute(ctx);
     assert.ok(calls.carousel, 'expected carousel payload');
     assert.equal(calls.carousel.cards.length, 2);
+    assert.equal(calls.carousel.cards[0].buttons[0].type, 'webview');
+    assert.equal(calls.carousel.cards[0].buttons[0].text, 'Buka Ocarliz');
+    assert.equal(calls.carousel.cards[1].title, 'PENCARIAN DI OCARLIZ');
     assert.match(calls.carousel.body, /Provider:/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -110,4 +113,23 @@ test('carousel helper falls back to a readable message when fewer than two cards
   });
   assert.equal(calls.length, 1);
   assert.match(calls[0][1].text, /https:\/\/example.com/);
+});
+
+test('carousel URL CTA is serialized as WhatsApp in-app open_webview', () => {
+  const action = buildCarouselButton({
+    type: 'webview',
+    text: 'Buka Ocarliz',
+    title: 'OCARLIZ SEARCH',
+    url: 'https://ocarliz.example/access/token/search?type=google&q=halo'
+  });
+  assert.equal(action.name, 'open_webview');
+  const params = JSON.parse(action.buttonParamsJson);
+  assert.equal(params.title, 'OCARLIZ SEARCH');
+  assert.equal(params.link.in_app_webview, true);
+  assert.match(params.link.url, /\/search\?type=google/);
+});
+
+test('carousel URL CTA rejects unsafe schemes and credentials', () => {
+  assert.equal(buildCarouselButton({ type: 'webview', text: 'Unsafe', url: 'javascript:alert(1)' }), null);
+  assert.equal(buildCarouselButton({ type: 'webview', text: 'Unsafe', url: 'https://user:pass@example.com' }), null);
 });
