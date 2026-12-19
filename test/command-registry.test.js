@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { CommandRegistry } from '../src/core/command-registry.js';
@@ -16,7 +16,10 @@ async function fixture(t) {
 }
 
 function pluginSource(name, aliases = [], description = name) {
-  return \`export default { name: \${JSON.stringify(name)}, aliases: \${JSON.stringify(aliases)}, category: 'TEST', description: \${JSON.stringify(description)}, async execute() {} };\`;
+  return "export default { name: " + JSON.stringify(name)
+    + ", aliases: " + JSON.stringify(aliases)
+    + ", category: 'TEST', description: " + JSON.stringify(description)
+    + ", async execute() {} };";
 }
 
 test('registry hot reload replaces plugin metadata and aliases without duplicates', async t => {
