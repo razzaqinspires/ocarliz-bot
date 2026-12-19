@@ -394,7 +394,7 @@ Commands:
 
 Instagram discovery is search-engine indexing, not direct Instagram account access. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
 
-Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available and the bundled `assets/search-fallback.svg` image otherwise. Website/source CTAs use WhatsApp `open_webview` actions; the final carousel card provides a next-page action when more results exist.
+Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `open_webview` actions; the final carousel card provides a next-page action when more results exist.
 
 ### Ocarliz Search Studio
 
