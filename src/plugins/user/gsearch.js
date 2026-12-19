@@ -2,8 +2,7 @@ import { googleSearch as runGoogleSearch } from '../../services/google-search.js
 
 function parseOptions(args = []) {
   const tokens = [...args];
-  const options = { mode: 'web', provider: 'auto', limit: 7 };
-
+  const options = { mode: 'web', provider: 'auto', limit: 7, page: 1 };
   for (let i = 0; i < tokens.length;) {
     const token = String(tokens[i]).toLowerCase();
     if (token === '--provider' && tokens[i + 1]) {
@@ -11,9 +10,9 @@ function parseOptions(args = []) {
       tokens.splice(i, 2);
       continue;
     }
-    if (token === '--limit' && tokens[i + 1]) {
+    if (['--limit', '--page'].includes(token) && tokens[i + 1]) {
       const value = Number(tokens[i + 1]);
-      options.limit = Number.isFinite(value) ? Math.max(1, Math.min(10, Math.trunc(value))) : 7;
+      options[token.slice(2)] = Number.isFinite(value) ? Math.max(1, Math.min(token === '--page' ? 20 : 10, Math.trunc(value))) : options[token.slice(2)];
       tokens.splice(i, 2);
       continue;
     }
@@ -24,47 +23,48 @@ function parseOptions(args = []) {
     }
     i += 1;
   }
-
   return { query: tokens.join(' ').trim(), options };
 }
 
-function resultCards(result) {
-  const cards = (result.results || []).slice(0, 5).map((item, index) => ({
-    title: String(item.title || 'Hasil pencarian').slice(0, 60),
-    subtitle: item.domain || 'Web result',
-    body: [
-      String(item.snippet || 'Buka hasil untuk membaca halaman lengkap.').slice(0, 600),
-      '',
-      'Sumber: ' + (item.source || result.meta?.providerUsed || 'Web')
-    ].join('\n'),
-    url: item.url,
-    imageUrl: item.domain
-      ? 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(item.domain) + '&sz=128'
-      : null,
-    buttonText: 'Buka halaman',
-    footer: 'OCARLIZ BOT · GOOGLE SEARCH'
-  }));
+function websiteSearchUrl(ctx, query, page, provider) {
+  const base = String(ctx.publicUrl || ctx.app.publicBaseUrl || '').replace(/\/+$/, '');
+  if (!base) return null;
+  try {
+    const url = new URL(base);
+    if (['localhost', '127.0.0.1', '::1'].includes(url.hostname.toLowerCase())) return null;
+    const params = new URLSearchParams({ type: provider === 'news' ? 'news' : 'google', q: query, page: String(page) });
+    return base + '/search?' + params.toString();
+  } catch { return null; }
+}
 
-  // Native carousel clients expect multiple cards; add a query summary for one-result searches.
-  if (cards.length === 1) {
-    cards.push({
-      title: 'SEARCH SUMMARY',
-      subtitle: 'Satu hasil ditemukan',
-      body: 'Query: ' + result.query + '\nProvider: ' + (result.meta?.providerUsed || 'auto')
-        + '\nDurasi: ' + (result.meta?.durationMs || 0) + ' ms',
-      buttons: [{ type: 'quick_reply', text: 'Cari lagi', id: '.gsearch ' + result.query }],
-      footer: 'OCARLIZ BOT · SEARCH'
-    });
-  }
-  return cards;
+function resultCard(ctx, item, result, query, page, index, provider) {
+  const siteUrl = websiteSearchUrl(ctx, query, page, provider);
+  const buttons = [];
+  if (siteUrl) buttons.push({ type: 'webview', text: 'Buka Ocarliz', title: 'OCARLIZ SEARCH', url: siteUrl });
+  buttons.push({ type: 'webview', text: 'Buka sumber', title: 'Hasil pencarian', url: item.url });
+  return {
+    title: String(item.title || 'Hasil pencarian').slice(0, 60),
+    subtitle: String(item.domain || 'Web result').slice(0, 60),
+    body: [
+      String(item.snippet || 'Ringkasan belum tersedia. Buka halaman sumber untuk membaca informasi lengkap.').slice(0, 650),
+      '',
+      'Sumber: ' + String(item.source || result.meta?.providerUsed || 'Web').toUpperCase(),
+      item.publishedAt ? 'Diterbitkan: ' + item.publishedAt : '',
+      'Hasil ' + (index + 1) + ' · Halaman ' + page
+    ].filter(Boolean).join('\n'),
+    url: item.url,
+    imageUrl: item.imageUrl || null,
+    buttons,
+    footer: 'OCARLIZ BOT · GOOGLE SEARCH'
+  };
 }
 
 export default {
   name: 'gsearch',
   aliases: ['search', 'googlesearch'],
   category: 'SEARCH',
-  usage: '<kata kunci> [--provider auto|google|ddg|news] [--news] [--limit 1-10]',
-  description: 'Pencarian web Google, DuckDuckGo, dan Google News dengan hasil carousel.',
+  usage: '<kata kunci> [--news] [--provider auto|google|ddg|news] [--limit 1-10] [--page 1-20]',
+  description: 'Pencarian web Google, DuckDuckGo, dan Google News dengan carousel serta halaman pencarian Ocarliz.',
   capabilities: ['network'],
   complexity: 3,
   cooldown: 15,
@@ -74,39 +74,68 @@ export default {
     if (!query) {
       return ctx.reply([
         'Contoh penggunaan:',
-        '.gsearch berita teknologi Indonesia',
-        '.googlesearch AI Indonesia --news',
+        '.gsearch halo',
+        '.gsearch berita teknologi Indonesia --news',
         '.gsearch teknologi Medan --provider google',
-        '.gsearch berita ekonomi --limit 5'
+        '.gsearch teknologi --limit 5 --page 2'
       ].join('\n'));
     }
 
     try {
-      if (typeof runGoogleSearch !== 'function') {
-        throw new Error('Modul google-search tidak mengekspor fungsi googleSearch. Perbarui repository dan restart bot.');
-      }
       await ctx.react('🔎');
       const result = await runGoogleSearch(query, options);
       if (!Array.isArray(result.results) || result.results.length === 0) {
         return ctx.reply([
-          '*WEB SEARCH*',
-          'Tidak ada hasil yang dapat ditampilkan untuk: ' + query,
+          '*GOOGLE SEARCH*',
+          'Tidak ada hasil organik untuk: ' + query,
           'Provider: ' + (result.meta?.providerUsed || 'tidak tersedia'),
-          'Coba kata kunci atau provider berbeda.'
+          'Coba provider berbeda atau buka pencarian Ocarliz.'
         ].join('\n'));
       }
 
-      const cards = resultCards(result);
+      const page = result.page || options.page;
+      const cards = result.results.slice(0, 5).map((item, index) =>
+        resultCard(ctx, item, result, query, page, index, options.provider)
+      );
+      if (result.meta?.hasNextPage) {
+        const nextPage = page + 1;
+        const siteUrl = websiteSearchUrl(ctx, query, nextPage, options.provider);
+        const nextButtons = [];
+        if (siteUrl) nextButtons.push({ type: 'webview', text: 'Lanjut di Ocarliz', title: 'OCARLIZ SEARCH', url: siteUrl });
+        nextButtons.push({
+          type: 'quick_reply',
+          text: 'Lanjutkan',
+          id: '.gsearch ' + query + ' --page ' + nextPage + ' --limit ' + options.limit
+            + (options.provider === 'news' ? ' --news' : '')
+        });
+        cards.push({
+          title: 'LANJUTKAN PENCARIAN',
+          subtitle: 'Halaman ' + nextPage,
+          body: 'Masih ingin melihat hasil lain? Lanjutkan pencarian *' + query + '* ke halaman berikutnya.',
+          buttons: nextButtons,
+          footer: 'OCARLIZ BOT · NEXT PAGE'
+        });
+      } else if (cards.length === 1) {
+        const siteUrl = websiteSearchUrl(ctx, query, page, options.provider);
+        cards.push({
+          title: 'PENCARIAN DI OCARLIZ',
+          subtitle: 'Hasil terpilih',
+          body: 'Buka halaman pencarian Ocarliz untuk melihat hasil dan mencari kata kunci lain.',
+          buttons: siteUrl ? [{ type: 'webview', text: 'Buka Ocarliz', title: 'OCARLIZ SEARCH', url: siteUrl }] : [],
+          footer: 'OCARLIZ BOT · SEARCH'
+        });
+      }
+
       return ctx.carousel({
         title: 'Google Search',
         body: 'Halo ' + (ctx.senderName || 'User') + ', hasil pencarian untuk: *' + query + '*\n'
           + 'Provider: ' + (result.meta?.providerUsed || 'auto')
-          + ' · ' + result.meta.count + ' hasil'
+          + ' · ' + result.meta.count + ' hasil · Halaman ' + page
           + (result.meta.cacheHit ? ' · cache' : '')
-          + '\nGeser kartu untuk membuka hasil.',
+          + '\nGeser kartu untuk membaca ringkasan dan membuka sumber di dalam WhatsApp.',
         footer: 'OCARLIZ BOT · GOOGLE SEARCH',
         cards,
-        fallbackText: cards.map(card => card.title + '\n' + (card.url || '')).join('\n\n')
+        fallbackText: cards.map(card => card.title + (card.url ? '\n' + card.url : '')).join('\n\n')
       });
     } catch (error) {
       ctx.app.logger.warn({ err: error, query }, 'Google Search command failed');
