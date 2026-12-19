@@ -11,3 +11,10 @@
 - Local relative-import scan: pass.
 
 Live Baileys pairing, WhatsApp button rendering, group admin operations, Ollama inference, and external network services still require testing in the target environment.
+
+## Owner CLI and runtime hardening — 2026-12-19
+
+- Added the restricted project CLI for sequential Git, syntax-check, test, and coordinated-restart workflows.
+- Added detached restart supervision and owner-facing restart failure reporting.
+- Restricted JavaScript evaluation to private owner chats; group messages are rejected before evaluation.
+- CI validation is tracked by the repository's GitHub Actions workflow. Live WhatsApp pairing and client-specific interactive rendering still require device testing.
