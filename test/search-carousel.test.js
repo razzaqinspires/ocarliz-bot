@@ -13,8 +13,9 @@ function context({ args = [], command = '', carouselResult = null } = {}) {
     args,
     serialized: { command, isGroup: false },
     plugin: { name: command },
-    app: { logger: { warn() {} }, config: { botName: 'OCARLIZ BOT' } },
+    app: { logger: { warn() {} }, publicBaseUrl: 'https://ocarliz.example/access/test-token', config: { botName: 'OCARLIZ BOT' } },
     sock: { async sendMessage(...args) { calls.sent = args; return {}; } },
+    publicUrl: 'https://ocarliz.example/access/test-token',
     chatId: '6281234567890@s.whatsapp.net',
     message: { key: { remoteJid: '6281234567890@s.whatsapp.net', id: 'TEST' } },
     async react(value) { calls.reactions.push(value); },
@@ -58,7 +59,9 @@ test('igsearch uses carousel cards for public Instagram discovery results', asyn
     const { ctx, calls } = context({ args: ['ocarliz-ig-test-' + Date.now(), 'posts'] });
     await igsearch.execute(ctx);
     assert.ok(calls.carousel, 'expected carousel payload');
-    assert.equal(calls.carousel.cards[0].buttonText, 'Buka Instagram');
+    assert.equal(calls.carousel.cards[0].buttons[0].type, 'webview');
+    assert.equal(calls.carousel.cards[0].buttons[0].text, 'Buka Ocarliz');
+    assert.equal(calls.carousel.cards[0].buttons[1].text, 'Buka Instagram');
     assert.match(calls.carousel.body, /POSTS/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -73,6 +76,9 @@ test('YouTube search emits result cards with thumbnails and watch actions', asyn
     channel: 'Test Channel',
     durationSec: 120,
     views: 1234,
+    likes: 120,
+    description: 'Full video description for test metadata.',
+    uploadDate: '20261219',
     thumbnail: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg'
   }];
   try {
@@ -81,6 +87,11 @@ test('YouTube search emits result cards with thumbnails and watch actions', asyn
     assert.ok(calls.carousel, 'expected carousel payload');
     assert.equal(calls.carousel.cards[0].url, 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
     assert.equal(calls.carousel.cards[0].imageUrl, 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg');
+    assert.equal(calls.carousel.cards[0].buttons[0].type, 'webview');
+    assert.equal(calls.carousel.cards[0].buttons[0].text, 'Buka Ocarliz');
+    assert.equal(calls.carousel.cards[0].buttons[1].text, 'Tonton');
+    assert.match(calls.carousel.cards[0].body, /Tayangan: 1.234/);
+    assert.match(calls.carousel.cards[0].body, /Full video description/);
   } finally {
     YouTubeService.prototype.search = originalSearch;
   }
