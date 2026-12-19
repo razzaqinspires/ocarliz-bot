@@ -15,24 +15,45 @@ export default{
   try{
    if(command==='ytstatus'){const d=await yt.doctor();return ctx.reply('*YOUTUBE TOOLKIT*\nyt-dlp: '+(d['yt-dlp']?.available?'READY '+d['yt-dlp'].version:'NOT INSTALLED')+'\nFFmpeg: '+(d.ffmpeg?.available?'READY':'NOT INSTALLED')+'\nBatas file: 50 MB');}
    if(command==='ytsearch'||command==='youtube'||command==='yt'){
-    const {query,limit}=parse(ctx.args);if(!query)return ctx.reply('Gunakan: .ytsearch <kata kunci> [--limit 5]');
+    const {query,limit}=parse(ctx.args);
+    if(!query)return ctx.reply('Gunakan: .ytsearch <kata kunci> [--limit 5]');
     await ctx.react('🔎');
     const items=await yt.search(query,{limit});
     if(!items.length)return ctx.reply('Tidak ditemukan video untuk: '+query);
     const cards=items.slice(0,5).map((v,i)=>({
-     title:(i+1)+'. '+v.title,
-     subtitle:v.channel||'YouTube',
-     body:'Durasi: '+formatDuration(v.durationSec)+'\\nViews: '+(v.views??'-')+'\\n\\nUnduh audio: .ytmp3 '+v.url+'\\nUnduh video: .ytmp4 '+v.url,
+     title:(i+1)+'. '+String(v.title||'YouTube video').slice(0,52),
+     subtitle:String(v.channel||'YouTube').slice(0,60),
+     body:[
+      'Durasi: '+formatDuration(v.durationSec),
+      'Views: '+(v.views??'-'),
+      '',
+      'Video: '+v.url
+     ].join('\\n'),
      url:v.url,
      imageUrl:v.thumbnail,
-     buttonText:'Tonton di YouTube',
+     buttons:[
+      {type:'url',text:'Tonton',url:v.url},
+      {type:'quick_reply',text:'Download MP3',id:'.ytmp3 '+v.url},
+      {type:'quick_reply',text:'Download MP4',id:'.ytmp4 '+v.url}
+     ],
      footer:'OCARLIZ BOT · YOUTUBE SEARCH'
     }));
+    if(cards.length===1){
+     cards.push({
+      title:'SEARCH SUMMARY',
+      subtitle:'Satu video ditemukan',
+      body:'Query: '+query+'\\nGeser kembali untuk melihat video yang ditemukan.',
+      buttons:[{type:'quick_reply',text:'Cari lagi',id:'.ytsearch '+query}],
+      footer:'OCARLIZ BOT · YOUTUBE TOOLKIT'
+     });
+    }
     return ctx.carousel({
      title:'YouTube Search',
-     body:'Hasil video untuk: '+query+'\\n'+items.length+' video ditemukan. Geser kartu untuk memilih video.',
+     body:'Halo '+(ctx.senderName||'User')+', hasil video untuk: *'+query+'*\\n'
+      +items.length+' video ditemukan. Geser kartu untuk memilih video.',
      footer:'OCARLIZ BOT · YOUTUBE TOOLKIT',
-     cards
+     cards,
+     fallbackText:cards.map(card=>card.title+'\\n'+(card.url||'')).join('\\n\\n')
     });
    }
    const parsed=parse(ctx.args);const raw=parsed.query;if(!raw)return ctx.reply('Sertakan URL YouTube. Contoh: .ytmp3 https://youtu.be/VIDEO_ID');
