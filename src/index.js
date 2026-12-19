@@ -66,7 +66,7 @@ async function restartBot() {
         "    child.unref();",
         "  }",
         "}, 300);"
-      ].join('\\n');
+      ].join('\n');
 
       const supervisor = spawn(process.execPath, [
         '-e',
