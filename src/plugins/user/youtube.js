@@ -113,23 +113,35 @@ export default {
           };
         });
 
-        const siteNext = websiteSearchUrl(ctx, query, page + 1);
-        const nextButtons = [];
-        if (siteNext) nextButtons.push({
-          type: 'webview', text: 'Lanjut di Ocarliz', title: 'OCARLIZ YOUTUBE SEARCH', url: siteNext
-        });
-        nextButtons.push({
-          type: 'quick_reply',
-          text: 'Lanjutkan',
-          id: '.ytsearch ' + query + ' --page ' + (page + 1) + ' --limit ' + limit
-        });
-        cards.push({
-          title: 'LANJUTKAN PENCARIAN',
-          subtitle: 'Halaman ' + (page + 1),
-          body: 'Lihat video lainnya untuk pencarian *' + query + '*. Tekan Lanjutkan untuk mengambil kumpulan video berikutnya.',
-          buttons: nextButtons,
-          footer: 'OCARLIZ BOT · NEXT PAGE'
-        });
+        if (items.hasNextPage) {
+          const nextPage = page + 1;
+          const siteNext = websiteSearchUrl(ctx, query, nextPage);
+          const nextButtons = [];
+          if (siteNext) nextButtons.push({
+            type: 'webview', text: 'Lanjut di Ocarliz', title: 'OCARLIZ YOUTUBE SEARCH', url: siteNext
+          });
+          nextButtons.push({
+            type: 'quick_reply',
+            text: 'Lanjutkan',
+            id: '.ytsearch ' + query + ' --page ' + nextPage + ' --limit ' + limit
+          });
+          cards.push({
+            title: 'LANJUTKAN PENCARIAN',
+            subtitle: 'Halaman ' + nextPage,
+            body: 'Lihat video lainnya untuk pencarian *' + query + '*. Tekan Lanjutkan untuk mengambil kumpulan video berikutnya.',
+            buttons: nextButtons,
+            footer: 'OCARLIZ BOT · NEXT PAGE'
+          });
+        } else if (cards.length === 1) {
+          const siteUrl = websiteSearchUrl(ctx, query, page);
+          cards.push({
+            title: 'OCARLIZ SEARCH STUDIO',
+            subtitle: 'Pencarian video',
+            body: 'Buka Search Studio untuk mencari video lain atau melihat detail hasil ini.',
+            buttons: siteUrl ? [{ type: 'webview', text: 'Buka Ocarliz', title: 'OCARLIZ YOUTUBE SEARCH', url: siteUrl }] : [],
+            footer: 'OCARLIZ BOT · SEARCH'
+          });
+        }
 
         return ctx.carousel({
           title: 'YouTube Search',
