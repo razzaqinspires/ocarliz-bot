@@ -36,7 +36,7 @@ export class YouTubeService{
   const n=Math.max(1,Math.min(10,Number(limit)||5));
   const safePage=Math.max(1,Math.min(20,Number(page)||1));
   const start=(safePage-1)*n+1;
-  const end=start+n-1;
+  const end=start+n;
   const key=q.toLowerCase()+'|'+n+'|'+safePage;
   const hit=this.cache.get(key);
   if(hit&&hit.expires>Date.now())return hit.data;
@@ -46,9 +46,12 @@ export class YouTubeService{
     '--playlist-start',String(start),'--playlist-end',String(end),
     'ytsearch'+end+':'+q
   ],{timeoutMs:90000});
-  const items=stdout.split(/\r?\n/).filter(Boolean).map(line=>{
+  const extracted=stdout.split(/\r?\n/).filter(Boolean).map(line=>{
     try{return item(JSON.parse(line));}catch{return null;}
   }).filter(entry=>entry?.url);
+  const hasNextPage=extracted.length>n;
+  const items=extracted.slice(0,n);
+  Object.defineProperty(items,'hasNextPage',{value:hasNextPage,enumerable:false});
   this.cache.set(key,{expires:Date.now()+180000,data:items});
   return items;
 }
