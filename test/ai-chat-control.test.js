@@ -4,8 +4,9 @@ import { MessageHandler } from '../src/events/message-handler.js';
 import aichatPlugin from '../src/plugins/owner/aichat.js';
 import premiumAiPlugin from '../src/plugins/user/premiumai.js';
 
-function makeApp({ aiChatEnabled = false } = {}) {
-  const globalSettings = { aiChatEnabled, antiSpam: false };
+function makeApp({ aiChatEnabled = false, omitAiChatSetting = false } = {}) {
+  const globalSettings = { antiSpam: false };
+  if (!omitAiChatSetting) globalSettings.aiChatEnabled = aiChatEnabled;
   const records = new Map();
   let aiCalls = 0;
   const ownerConfig = {
@@ -150,7 +151,7 @@ test('premium AI does not start model work while the global switch is OFF', asyn
 });
 
 test('global AI defaults to ON for existing installations without a saved value', async () => {
-  const { app } = makeApp({ aiChatEnabled: undefined });
+  const { app } = makeApp({ omitAiChatSetting: true });
   const db = app.databases.get('owner-config');
   assert.notEqual(db.get('global', {}).aiChatEnabled, false);
 });
