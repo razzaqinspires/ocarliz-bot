@@ -386,7 +386,7 @@ export class CanvasService {
     });
 
     // Player progression panel: left/right anchors and bar width are proportional to W.
-    const progress = Math.max(0, Math.min(100, Number(arguments[0]?.progress) || 0));
+    const progressPct = Math.max(0, Math.min(100, Number(progress) || 0));
     const levelX = pxX(.70);
     const rightX = pxX(.92);
     drawText('LEVEL ' + level, levelX, pxY(.382), {
@@ -399,7 +399,7 @@ export class CanvasService {
       Number(nextLevelXp).toLocaleString('id-ID') + ' XP', levelX, pxY(.451), {
         font: 'bold 22px OcarlizSans, sans-serif', color: '#f0f7fc', maxWidth: pxX(.16)
       });
-    drawText(progress.toFixed(1) + '% PROGRESS', rightX, pxY(.451), {
+    drawText(progressPct.toFixed(1) + '% PROGRESS', rightX, pxY(.451), {
       font: '19px OcarlizSans, sans-serif', color: '#b2c7d5', align: 'right', maxWidth: pxX(.18)
     });
     const barX = pxX(.70);
@@ -407,7 +407,7 @@ export class CanvasService {
     const barMaxW = pxX(.22);
     const barH = pxY(.015);
     rounded(barX, barY, barMaxW, barH, barH / 2, 'rgba(4,20,35,.72)', 'rgba(145,195,215,.42)', 1);
-    const fillW = Math.max(0, (barMaxW - 8) * clamp01(progress));
+    const fillW = Math.max(0, (barMaxW - 8) * clamp01(progressPct));
     if (fillW > 0) {
       const barGradient = ctx.createLinearGradient(barX, 0, barX + barMaxW, 0);
       barGradient.addColorStop(0, '#42b9ee');
