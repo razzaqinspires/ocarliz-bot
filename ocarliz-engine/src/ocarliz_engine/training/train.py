@@ -132,7 +132,7 @@ def main() -> None:
         _, loss = model(x, y)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), training_config.grad_clip)
         optimizer.step()
 
         if step == 1 or step % training_config.eval_interval == 0 or step == training_config.max_steps:
