@@ -68,3 +68,61 @@ test('an outgoing private message to another person is never classified as Ebot 
   // The guard returns before touching application services or entering AI/anti-spam.
   await assert.doesNotReject(() => handler.handleMessage(sock, outgoing));
 });
+
+
+test('group command anti-spam reads global controls in the command handler scope', async () => {
+  const ownerConfig = {
+    get(key, fallback) {
+      if (key === 'access-mode') return { mode: 'public', ebotEnabled: false };
+      if (key === 'global') return { antiSpam: true };
+      return fallback;
+    }
+  };
+  const usersDb = { async set() {} };
+  let antiSpamChecked = false;
+  const app = {
+    config: { prefix: '.', prefixes: ['.'] },
+    logger: { error() {}, warn() {} },
+    isOwner: () => false,
+    databases: {
+      get(name) {
+        if (name === 'owner-config') return ownerConfig;
+        if (name === 'users') return usersDb;
+        if (name === 'jid-mappings') return { async set() {} };
+        throw new Error('Unexpected database: ' + name);
+      }
+    },
+    users: { async ensure() { return { xp: 0, energy: 100 }; } },
+    groups: {
+      async ensure() { return { antiSpam: true, botMuted: false }; }
+    },
+    moderation: {
+      getPrivateBan: () => null,
+      async moderateGroupMessage() { return false; },
+      async checkGroupCommandSpam() {
+        antiSpamChecked = true;
+        return { blocked: true };
+      }
+    },
+    registry: {
+      get(name) {
+        return name === 'ping' ? { name: 'ping', ownerOnly: false, groupOnly: false, adminOnly: false } : null;
+      }
+    }
+  };
+  const handler = new MessageHandler(app);
+  const sock = {};
+  const message = {
+    key: {
+      remoteJid: '120363012345678901@g.us',
+      participant: '6281112223333@s.whatsapp.net',
+      id: 'group-command-test',
+      fromMe: false
+    },
+    pushName: 'Tester',
+    message: { conversation: '.ping' }
+  };
+
+  await handler.handleMessage(sock, message);
+  assert.equal(antiSpamChecked, true);
+});
