@@ -74,7 +74,17 @@ function imageFromMarkup(markup) {
   }
   return null;
 }
-export function parseGoogle(html) {
+export function googleResultContext(source, anchorIndex, anchorEnd) {
+  const marker = /<div\b[^>]*class=["'][^"']*(?:MjjYud|\bg\b)[^"']*["'][^>]*>/gi;
+  const before = source.slice(0, anchorIndex);
+  const starts = [...before.matchAll(marker)];
+  const start = starts.length ? starts[starts.length - 1].index : Math.max(0, anchorIndex - 1800);
+  marker.lastIndex = anchorEnd;
+  const next = marker.exec(source);
+  const end = next ? next.index : Math.min(source.length, Math.max(anchorEnd + 2400, start + 3600));
+  return source.slice(start, end);
+}
+function parseGoogle(html) {
   const source = String(html || '');
   const out = [];
   const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
@@ -88,9 +98,7 @@ export function parseGoogle(html) {
     if (!url || title.length < 2) continue;
     const host = domainOf(url);
     if (!host || host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.gstatic.com')) continue;
-    const from = Math.max(0, match.index - 1600);
-    const to = Math.min(source.length, anchors.lastIndex + 2400);
-    const context = source.slice(from, to);
+    const context = googleResultContext(source, match.index, anchors.lastIndex);
     const snippetMatch = context.match(/<div[^>]+class=["'][^"']*(?:VwiC3b|yXK7lf|s3v9rd|IsZvec)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     const snippet = stripSearchMarkup(snippetMatch?.[1] || '');
     out.push({ title, url, snippet, imageUrl: imageFromMarkup(context), domain: host, source: 'google' });
