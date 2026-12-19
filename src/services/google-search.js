@@ -10,9 +10,23 @@ let lastRequestAt = 0;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function decode(value = '') {
-  return String(value).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  return String(value)
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([a-f0-9]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
-function strip(value = '') { return decode(String(value).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim(); }
+function strip(value = '') {
+  return decode(String(value)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')).trim();
+}
+function attr(tag, name) {
+  const match = String(tag).match(new RegExp('(?:^|\\s)' + name + '\\s*=\\s*["\\']([^"\\']+)["\\']', 'i'));
+  return match ? decode(match[1]) : '';
+}
 export function cleanSearchUrl(raw = '') {
   let value = decode(String(raw).trim());
   try {
@@ -20,8 +34,8 @@ export function cleanSearchUrl(raw = '') {
     if (value.startsWith('//')) value = 'https:' + value;
     if (value.includes('duckduckgo.com/l/?')) value = new URL(value).searchParams.get('uddg') || value;
     const url = new URL(value);
-    if (!['http:', 'https:'].includes(url.protocol)) return null;
-    for (const key of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','igshid']) url.searchParams.delete(key);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    for (const key of ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','igshid','gclid']) url.searchParams.delete(key);
     return url.toString();
   } catch { return null; }
 }
@@ -35,46 +49,84 @@ function unique(items) {
     seen.add(key); return true;
   });
 }
-function parseGoogle(html) {
-  const out = [];
-  const blocks = html.match(/<div[^>]+class="[^"]*g[^"]*"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi) || [];
-  for (const block of blocks) {
-    const link = block.match(/<a[^>]+href="([^"]+)"[^>]*>[\s\S]*?<h3[^>]*>([\s\S]*?)<\/h3>/i);
-    if (!link) continue;
-    const url = cleanSearchUrl(link[1]), title = strip(link[2]);
-    if (!url || !title || url.includes('google.com/search')) continue;
-    const snippet = strip((block.match(/<div[^>]+class="[^"]*VwiC3b[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [,''])[1]);
-    out.push({ title, url, snippet, domain: domainOf(url), source: 'google' });
+function imageFromMarkup(markup) {
+  const images = [...String(markup).matchAll(/<img\b[^>]*>/gi)].map(match => {
+    const tag = match[0];
+    return attr(tag, 'data-src') || attr(tag, 'src') || attr(tag, 'data-iurl') || attr(tag, 'data-thumburl');
+  }).filter(Boolean);
+  for (const raw of images) {
+    try {
+      const url = new URL(raw, 'https://www.google.com');
+      if (url.protocol !== 'https:') continue;
+      const host = url.hostname.toLowerCase();
+      if (host === 'encrypted-tbn0.gstatic.com' || host.endsWith('.gstatic.com')
+        || host.endsWith('.bing.net') || host === 'external-content.duckduckgo.com'
+        || host === 'images.unsplash.com') return url.toString();
+    } catch {}
   }
-  if (!out.length) {
-    const re = /<a[^>]+href="(\/url\?[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi; let m;
-    while ((m = re.exec(html))) { const url = cleanSearchUrl(m[1]), title = strip(m[2]); if (url && title.length > 2 && !url.includes('google.com')) out.push({ title, url, snippet: '', domain: domainOf(url), source: 'google' }); }
+  return null;
+}
+function parseGoogle(html) {
+  const source = String(html || '');
+  const out = [];
+  const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = anchors.exec(source))) {
+    const markup = match[2] || '';
+    if (!/<h[23]\b/i.test(markup)) continue;
+    const rawHref = attr('<a ' + match[1] + '>', 'href');
+    const url = cleanSearchUrl(rawHref);
+    const title = strip((markup.match(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i) || [,''])[1]);
+    if (!url || title.length < 2) continue;
+    const host = domainOf(url);
+    if (!host || host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.gstatic.com')) continue;
+    const from = Math.max(0, match.index - 1600);
+    const to = Math.min(source.length, anchors.lastIndex + 2400);
+    const context = source.slice(from, to);
+    const snippetMatch = context.match(/<div[^>]+class=["'][^"']*(?:VwiC3b|yXK7lf|s3v9rd|IsZvec)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    const snippet = strip(snippetMatch?.[1] || '');
+    out.push({ title, url, snippet, imageUrl: imageFromMarkup(context), domain: host, source: 'google' });
   }
   return unique(out);
 }
 function parseDdg(html) {
-  const out = [], re = /<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>([\s\S]*?)(?=<a[^>]+class="[^"]*result__a[^"]*"|$)/gi; let m;
-  while ((m = re.exec(html))) {
-    const url = cleanSearchUrl(m[1]), title = strip(m[2]);
-    const snippet = strip((m[3].match(/(?:class="[^"]*result__snippet[^"]*"[^>]*>)([\s\S]*?)(?:<\/(?:a|div)>)/i) || [,''])[1]);
-    if (url && title) out.push({ title, url, snippet, domain: domainOf(url), source: 'duckduckgo' });
+  const source = String(html || '');
+  const out = [];
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = re.exec(source))) {
+    const tag = '<a ' + match[1] + '>';
+    if (!/result__a/.test(attr(tag, 'class'))) continue;
+    const url = cleanSearchUrl(attr(tag, 'href'));
+    const title = strip(match[2]);
+    if (!url || !title) continue;
+    const from = Math.max(0, match.index - 500);
+    const context = source.slice(from, Math.min(source.length, re.lastIndex + 1500));
+    const snippetMatch = context.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
+    out.push({ title, url, snippet: strip(snippetMatch?.[1] || ''), imageUrl: imageFromMarkup(context), domain: domainOf(url), source: 'duckduckgo' });
   }
   return unique(out);
 }
 function parseNews(xml) {
-  const out = [], re = /<item>([\s\S]*?)<\/item>/gi; let m;
-  while ((m = re.exec(xml))) {
-    const item = m[1], title = strip((item.match(/<title>([\s\S]*?)<\/title>/i) || [,''])[1]);
+  const out = [];
+  const re = /<item>([\s\S]*?)<\/item>/gi;
+  let match;
+  while ((match = re.exec(xml))) {
+    const item = match[1];
+    const title = strip((item.match(/<title>([\s\S]*?)<\/title>/i) || [,''])[1]);
     const url = cleanSearchUrl((item.match(/<link>([\s\S]*?)<\/link>/i) || [,''])[1]);
     const snippet = strip((item.match(/<description>([\s\S]*?)<\/description>/i) || [,''])[1]);
-    const publishedAt = ((item.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [,''])[1] || '').trim();
-    if (url && title) out.push({ title, url, snippet, publishedAt, domain: domainOf(url), source: 'google-news-rss' });
+    const publishedAt = strip((item.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [,''])[1]);
+    const imageUrl = cleanSearchUrl((item.match(/<media:thumbnail[^>]+url=["']([^"']+)/i) || [,''])[1])
+      || cleanSearchUrl((item.match(/<enclosure[^>]+url=["']([^"']+)/i) || [,''])[1]);
+    if (url && title) out.push({ title, url, snippet, publishedAt, imageUrl, domain: domainOf(url), source: 'google-news-rss' });
   }
   return unique(out);
 }
 function queryFor(raw, mode) {
   const q = String(raw || '').trim();
   if (!q) throw new Error('Masukkan kata kunci pencarian.');
+  if (q.length > 250) throw new Error('Kata kunci maksimal 250 karakter.');
   if (mode === 'posts') return q + ' site:instagram.com/p/';
   if (mode === 'reels') return q + ' site:instagram.com/reel/';
   if (mode === 'profiles') return q + ' site:instagram.com -inurl:/p/ -inurl:/reel/';
@@ -84,7 +136,7 @@ function score(items, query) {
   const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 1);
   return items.map((item, index) => {
     const haystack = (item.title + ' ' + item.snippet + ' ' + item.url).toLowerCase();
-    return { ...item, score: Number((10 - index * .35 + terms.reduce((n, term) => n + (haystack.includes(term) ? 1.5 : 0), 0)).toFixed(2)) };
+    return { ...item, score: Number((10 - index * .25 + terms.reduce((n, term) => n + (haystack.includes(term) ? 1.5 : 0), 0)).toFixed(2)) };
   }).sort((a,b) => b.score - a.score);
 }
 function state(name) {
@@ -92,7 +144,7 @@ function state(name) {
   return providerState.get(name);
 }
 async function request(url, options, timeoutMs) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
   if (!response.ok) {
     const error = new Error('HTTP ' + response.status);
     if ([403,429,503].includes(response.status)) error.noRetry = true;
@@ -101,28 +153,43 @@ async function request(url, options, timeoutMs) {
   return response.text();
 }
 async function providerSearch(name, query, opts) {
-  const { lang, region, limit, timeoutMs } = opts;
+  const { lang, region, limit, page, timeoutMs } = opts;
   if (name === 'google') {
-    const params = new URLSearchParams({ q: query, num: String(Math.min(30, Math.max(10, limit))), hl: lang, gl: region, gbv: '1' });
-    const html = await request('https://www.google.com/search?' + params, { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' } }, timeoutMs);
+    const params = new URLSearchParams({ q: query, num: String(Math.min(30, Math.max(10, limit))), hl: lang, gl: region, start: String((page - 1) * limit) });
+    const html = await request('https://www.google.com/search?' + params, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' }
+    }, timeoutMs);
     if (/unusual traffic|captcha|sorry\/index/i.test(html)) { const e = new Error('Google meminta verifikasi CAPTCHA.'); e.noRetry = true; throw e; }
-    return parseGoogle(html).slice(0, limit);
+    const results = parseGoogle(html);
+    if (!results.length) throw new Error('Google tidak mengembalikan hasil organik yang dapat dibaca.');
+    return results.slice(0, limit);
   }
   if (name === 'ddg') {
-    const body = new URLSearchParams({ q: query, kl: region.toLowerCase() === 'id' ? 'id-id' : 'wt-wt' });
-    const html = await request('https://html.duckduckgo.com/html/', { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() }, timeoutMs);
+    const body = new URLSearchParams({ q: query, kl: region.toLowerCase() === 'id' ? 'id-id' : 'wt-wt', s: String((page - 1) * 30) });
+    const html = await request('https://html.duckduckgo.com/html/', {
+      method: 'POST',
+      headers: { 'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    }, timeoutMs);
     return parseDdg(html).slice(0, limit);
   }
-  const params = new URLSearchParams({ q: query, hl: lang + '-' + region, gl: region, ceid: region + ':' + lang });
-  const xml = await request('https://news.google.com/rss/search?' + params, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizSearch/1.0)' } }, timeoutMs);
-  return parseNews(xml).slice(0, limit);
+  if (name === 'news') {
+    const params = new URLSearchParams({ q: query, hl: lang + '-' + region, gl: region, ceid: region + ':' + lang });
+    const xml = await request('https://news.google.com/rss/search?' + params, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizSearch/1.0)' } }, timeoutMs);
+    return parseNews(xml).slice(0, limit);
+  }
+  throw new Error('Provider tidak didukung.');
 }
-export async function googleSearch(rawQuery, { mode = 'web', provider = 'auto', limit = 7, lang = 'id', region = 'ID', timeoutMs = 10000 } = {}) {
+export async function googleSearch(rawQuery, {
+  mode = 'web', provider = 'auto', limit = 7, page = 1,
+  lang = 'id', region = 'ID', timeoutMs = 10000
+} = {}) {
   const query = queryFor(rawQuery, mode);
   const safeLimit = Math.max(1, Math.min(10, Number(limit) || 7));
-  const providers = provider === 'auto' ? (mode === 'web' ? ['google','ddg','news'] : ['google','ddg']) : [provider];
+  const safePage = Math.max(1, Math.min(20, Number(page) || 1));
+  const providers = provider === 'auto' ? ['google', 'ddg'] : [provider];
   if (providers.some(name => !['google','ddg','news'].includes(name))) throw new Error('Provider harus auto, google, ddg, atau news.');
-  const key = crypto.createHash('sha256').update(JSON.stringify({ query, providers, safeLimit, lang, region })).digest('hex');
+  const key = crypto.createHash('sha256').update(JSON.stringify({ query, providers, safeLimit, safePage, lang, region })).digest('hex');
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return { ...cached.value, meta: { ...cached.value.meta, cacheHit: true } };
   const diskFile = path.join(CACHE_DIR, key + '.json');
@@ -133,24 +200,29 @@ export async function googleSearch(rawQuery, { mode = 'web', provider = 'auto', 
   const started = Date.now(), attempts = [];
   let results = [], providerUsed = null;
   for (const name of providers) {
-    const s = state(name);
-    if (s.openedAt && Date.now() - s.openedAt < 5 * 60_000) { attempts.push({ provider: name, status: 'circuit_open' }); continue; }
+    const circuit = state(name);
+    if (circuit.openedAt && Date.now() - circuit.openedAt < 5 * 60_000) { attempts.push({ provider: name, status: 'circuit_open' }); continue; }
     try {
-      const delay = Math.max(0, 1600 - (Date.now() - lastRequestAt));
-      if (delay) await sleep(delay + Math.floor(Math.random() * 300));
+      const delay = Math.max(0, 1200 - (Date.now() - lastRequestAt));
+      if (delay) await sleep(delay + Math.floor(Math.random() * 250));
       lastRequestAt = Date.now();
-      const found = await providerSearch(name, query, { lang, region, limit: safeLimit, timeoutMs });
-      s.failures = 0; s.openedAt = 0;
+      const found = await providerSearch(name, query, { lang, region, limit: safeLimit, page: safePage, timeoutMs });
+      circuit.failures = 0;
+      circuit.openedAt = 0;
       attempts.push({ provider: name, status: 'ok', count: found.length });
       if (found.length) { results = found; providerUsed = name; break; }
     } catch (error) {
-      s.failures += 1; if (s.failures >= 2) s.openedAt = Date.now();
+      circuit.failures += 1;
+      if (circuit.failures >= 2) circuit.openedAt = Date.now();
       attempts.push({ provider: name, status: 'error', message: error.message });
       if (error.noRetry) continue;
     }
   }
   const ranked = score(unique(results), query).slice(0, safeLimit);
-  const output = { query, results: ranked, meta: { providerUsed, cacheHit: false, count: ranked.length, durationMs: Date.now() - started, attempts } };
+  const output = {
+    query, page: safePage, limit: safeLimit, results: ranked,
+    meta: { providerUsed, cacheHit: false, count: ranked.length, durationMs: Date.now() - started, attempts, hasNextPage: ranked.length >= safeLimit }
+  };
   if (ranked.length) {
     const entry = { expiresAt: Date.now() + CACHE_TTL, value: output };
     cache.set(key, entry);
