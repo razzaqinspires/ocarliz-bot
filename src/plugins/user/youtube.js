@@ -82,7 +82,7 @@ export default {
         const items = await yt.search(query, { limit, page });
         if (!items.length) return ctx.reply('Tidak ditemukan video untuk: ' + query + ' (halaman ' + page + ').');
 
-        const cards = items.slice(0, 5).map((video, index) => {
+        const cards = items.slice(0, items.hasNextPage ? 9 : 10).map((video, index) => {
           const siteUrl = websiteSearchUrl(ctx, query, page, video.id);
           const buttons = [];
           if (siteUrl) buttons.push({
