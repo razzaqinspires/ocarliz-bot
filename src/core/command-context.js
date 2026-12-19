@@ -221,7 +221,7 @@ export function buildCarouselButton(button) {
     return {
       name: 'open_webview',
       buttonParamsJson: JSON.stringify({
-        title: String(button.title || text || 'Ocarliz Search').slice(0, 60),
+        title: text || 'Buka tautan',
         link: { in_app_webview: true, url }
       })
     };
