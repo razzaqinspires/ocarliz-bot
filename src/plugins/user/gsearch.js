@@ -1,3 +1,5 @@
+import { googleSearch } from '../../services/google-search.js';
+
 function parseOptions(args) {
   const tokens = [...args];
   const options = { mode: 'web', provider: 'auto', limit: 7 };
@@ -57,8 +59,35 @@ export default {
       ].join('\n'));
     }
 
-    const result = await googleSearch(query, options);
-    return ctx.reply(formatResults(result));
+    try {
+      await ctx.react('🔎');
+      const result = await googleSearch(query, options);
+      if (!result.results?.length) return ctx.reply(formatResults(result));
+
+      const cards = result.results.slice(0, 5).map(item => ({
+        title: item.title || 'Hasil pencarian',
+        subtitle: item.domain || 'Web result',
+        body: item.snippet || 'Buka hasil untuk melihat halaman lengkap.',
+        url: item.url,
+        imageUrl: item.domain
+          ? 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(item.domain) + '&sz=128'
+          : null,
+        buttonText: 'Buka halaman',
+        footer: 'OCARLIZ BOT · GOOGLE SEARCH'
+      }));
+
+      return ctx.carousel({
+        title: 'Google Search',
+        body: 'Hasil pencarian untuk: ' + query + '\\nProvider: ' + (result.meta?.providerUsed || 'auto')
+          + ' · ' + (result.meta?.count ?? cards.length) + ' hasil'
+          + (result.meta?.cacheHit ? ' · cache' : ''),
+        footer: 'OCARLIZ BOT · SEARCH ENGINE',
+        cards
+      });
+    } catch (error) {
+      ctx.app.logger.warn({ err: error }, 'Google search command failed');
+      return ctx.reply('Google Search gagal diproses: ' + String(error.message || error).slice(0, 500));
+    }
   }
 };
 
