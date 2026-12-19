@@ -59,14 +59,13 @@ function imageFromMarkup(markup) {
       const url = new URL(raw, 'https://www.google.com');
       if (url.protocol !== 'https:') continue;
       const host = url.hostname.toLowerCase();
-      if (host === 'encrypted-tbn0.gstatic.com' || host.endsWith('.gstatic.com')
-        || host.endsWith('.bing.net') || host === 'external-content.duckduckgo.com'
+      if (host === 'encrypted-tbn0.gstatic.com' || host.endsWith('.bing.net') || host === 'external-content.duckduckgo.com'
         || host === 'images.unsplash.com') return url.toString();
     } catch {}
   }
   return null;
 }
-function parseGoogle(html) {
+export function parseGoogle(html) {
   const source = String(html || '');
   const out = [];
   const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
