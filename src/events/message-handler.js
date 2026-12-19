@@ -381,6 +381,12 @@ export class MessageHandler {
     if (!isOwner) return;
     const text = serialized.text.trim();
 
+    if (serialized.isGroup) {
+      return sock.sendMessage(serialized.chatId, {
+        text: 'Owner CLI hanya boleh digunakan melalui chat pribadi dengan bot.'
+      }, { quoted: message });
+    }
+
     if (text.startsWith('=>')) {
       const source = text.slice(2).trim();
       const safeActions = new Set(['help', 'health', 'memory', 'uptime', 'workers', 'db']);
@@ -402,12 +408,6 @@ export class MessageHandler {
         return plugin.execute(context);
       }
       return this._runOwnerEval(sock, message, serialized, user, group, source);
-    }
-
-    if (serialized.isGroup) {
-      return sock.sendMessage(serialized.chatId, {
-        text: 'Owner CLI hanya boleh digunakan melalui chat pribadi dengan bot.'
-      }, { quoted: message });
     }
 
     const source = text.slice(1).trim();
