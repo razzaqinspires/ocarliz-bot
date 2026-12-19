@@ -55,7 +55,7 @@ function summaryFor(item) {
   }
   return [
     item.domain || new URL(item.url).hostname,
-    item.publishedAt ? 'Published: ' + item.publishedAt : '',
+    item.uploadDate ? 'Published: ' + formatUploadDate(item.uploadDate) : '',
     item.source ? 'Source: ' + item.source : ''
   ].filter(Boolean).join(' · ');
 }
