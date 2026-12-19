@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071427">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Ocarliz Search — pencarian web, Instagram publik, dan YouTube.">
+  <title>Search Studio · Ocarliz BOT</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/ocarliz-logo.svg">
+  <link rel="stylesheet" href="/search.css">
+  <script defer src="/search.js"></script>
+</head>
+<body>
+  <div class="search-ambient ambient-one"></div><div class="search-ambient ambient-two"></div>
+  <header class="search-topbar">
+    <a class="search-brand" href="/"><img src="/assets/ocarliz-logo.svg" alt=""><span>OCARLIZ <b>SEARCH</b></span></a>
+    <div class="search-top-actions"><span class="secure-label"><i></i> SECURE SEARCH STUDIO</span><a class="back-link" href="/">Control Center ↗</a></div>
+  </header>
+  <main class="search-shell">
+    <section class="search-hero">
+      <div class="eyebrow">DISCOVERY ENGINE · WEB / SOCIAL / VIDEO</div>
+      <h1>Find what<br><span>moves you.</span></h1>
+      <p>Satu ruang pencarian untuk web, Instagram publik, dan YouTube. Hasil terkurasi dengan preview, metadata, dan akses sumber.</p>
+      <div class="search-trust"><span>01 · GOOGLE & WEB</span><span>02 · INSTAGRAM INDEX</span><span>03 · YOUTUBE VIDEO</span></div>
+    </section>
+    <section class="search-console" aria-label="Search form">
+      <div class="console-heading"><div><span class="console-kicker">OCARLIZ DISCOVERY</span><h2>Search workspace</h2></div><span class="console-live"><i></i> ENGINE READY</span></div>
+      <div class="search-tabs" role="tablist" aria-label="Search category">
+        <button type="button" class="search-tab active" data-type="google" role="tab" aria-selected="true"><span>⌕</span> Google Search</button>
+        <button type="button" class="search-tab" data-type="instagram" role="tab" aria-selected="false"><span>◎</span> Instagram</button>
+        <button type="button" class="search-tab" data-type="youtube" role="tab" aria-selected="false"><span>▷</span> YouTube</button>
+      </div>
+      <form id="search-form" class="search-form">
+        <label class="search-input-wrap"><span class="input-icon">⌕</span><input id="search-query" name="q" type="search" maxlength="250" placeholder="Cari topik, nama, atau kata kunci…" autocomplete="off" required><button type="button" id="clear-query" aria-label="Clear search">×</button></label>
+        <div class="search-options">
+          <label id="instagram-mode-wrap" class="option-control hidden"><span>CONTENT TYPE</span><select id="instagram-mode"><option value="posts">Posts</option><option value="reels">Reels</option><option value="profiles">Profiles</option></select></label>
+          <label id="provider-wrap" class="option-control"><span>PROVIDER</span><select id="search-provider"><option value="auto">Auto fallback</option><option value="google">Google</option><option value="ddg">DuckDuckGo</option><option value="news">Google News</option></select></label>
+          <label class="option-control"><span>RESULTS</span><select id="search-limit"><option value="5">5 results</option><option value="7" selected>7 results</option><option value="10">10 results</option></select></label>
+          <button id="search-submit" class="search-submit" type="submit"><span>Search</span><b>↗</b></button>
+        </div>
+      </form>
+      <div class="console-foot"><span>PRIVATE SESSION GATE</span><span>OCARLIZ BOT · BY ARIFI RAZZAQ</span></div>
+    </section>
+    <section id="results-section" class="results-section" hidden>
+      <div class="results-head"><div><div class="eyebrow">SEARCH RESULTS</div><h2 id="results-title">Results</h2><p id="results-summary" class="results-summary"></p></div><div class="results-meta" id="results-meta"></div></div>
+      <div id="results-grid" class="results-grid"></div>
+      <div id="results-pagination" class="results-pagination"></div>
+    </section>
+    <section id="empty-state" class="empty-state"><div class="empty-orbit"><span>✦</span></div><h3>Search across your world.</h3><p>Pilih kategori, masukkan kata kunci, lalu jalankan pencarian. Preview gambar akan memakai fallback Ocarliz jika sumber tidak menyediakan thumbnail.</p></section>
+    <div id="search-status" class="search-status" aria-live="polite"></div>
+  </main>
+  <footer class="search-footer"><span>© <span id="year"></span> OCARLIZ BOT</span><span>SEARCH STUDIO · BUILD FOR DISCOVERY</span><a href="/">Back to Control Center ↑</a></footer>
+</body>
+</html>
