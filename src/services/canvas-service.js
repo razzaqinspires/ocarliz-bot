@@ -236,17 +236,108 @@ export class CanvasService {
     });
   }
 
-  async welcome({ name, group, action, pictureUrl }) {
-    const { canvas, ctx } = await this.#base(1280, 720);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 54px OcarlizSans, sans-serif'; ctx.fillText(action === 'add' ? 'WELCOME' : 'GOODBYE', 80, 150);
-    ctx.fillStyle = '#a7ddff'; ctx.font = 'bold 38px OcarlizSans, sans-serif'; ctx.fillText(String(name).slice(0, 32), 82, 220);
-    ctx.fillStyle = '#eaf5ff'; ctx.font = '27px OcarlizSans, sans-serif'; ctx.fillText(String(group).slice(0, 42), 82, 285);
-    ctx.font = '22px OcarlizSans, sans-serif'; ctx.fillText(action === 'add' ? 'Selamat bergabung di komunitas.' : 'Terima kasih telah menjadi bagian dari grup.', 82, 355);
-    if (pictureUrl) {
-      try { const image = await loadImage(pictureUrl); ctx.save(); ctx.beginPath(); ctx.arc(1045, 330, 115, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(image, 930, 215, 230, 230); ctx.restore(); }
-      catch { /* profile picture URLs are optional */ }
+  async welcome({
+    name, group, action, pictureUrl, jid = '', level = 1, rank = 'BRONZE',
+    xp = 0, currentXp = 0, nextLevelXp = 100, progress = 0,
+    totalMessages = 0, points = 0
+  }) {
+    const width = 1600, height = 900;
+    const { canvas, ctx } = await this.#base(width, height);
+    const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+    const roundRect = (x,y,w,h,r,fill,stroke='rgba(119,190,255,.22)') => {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle=fill; ctx.fill();
+      if (stroke) { ctx.lineWidth=1.5; ctx.strokeStyle=stroke; ctx.stroke(); }
+    };
+    const text = (value,x,y,font,color,maxWidth=Infinity) => {
+      let output=String(value ?? '—');
+      ctx.font=font;
+      while(output.length>2 && ctx.measureText(output).width>maxWidth) output=output.slice(0,-2)+'…';
+      ctx.fillStyle=color; ctx.fillText(output,x,y);
+    };
+    const line = (x1,y1,x2,y2,color='rgba(113,190,255,.25)',width=1) => {
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+    };
+
+    // Modern dark glass panel with a restrained technical grid and edge rails.
+    const wash=ctx.createLinearGradient(0,0,width,height);
+    wash.addColorStop(0,'#061327'); wash.addColorStop(.52,'#0b1d38'); wash.addColorStop(1,'#15112e');
+    ctx.fillStyle=wash; ctx.fillRect(0,0,width,height);
+    ctx.strokeStyle='rgba(111,181,255,.045)'; ctx.lineWidth=1;
+    for(let x=0;x<width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
+    for(let y=0;y<height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+    for(const [x,y,r] of [[1430,160,290],[120,740,250]]){
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r);
+      glow.addColorStop(0,'rgba(40,158,255,.20)');glow.addColorStop(1,'rgba(40,158,255,0)');
+      ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2);
     }
-    ctx.fillStyle = '#98c9eb'; ctx.font = '20px OcarlizSans, sans-serif'; ctx.fillText('OCARLIZ BOT  •  COMMUNITY SYSTEM', 82, 650);
+    roundRect(34,30,1532,840,30,'rgba(3,12,29,.72)','rgba(104,184,255,.34)');
+    // Brand header.
+    try { const logo=await loadImage(LOGO); ctx.drawImage(logo,66,56,64,64); } catch {}
+    text('OCARLIZ BOT  /  COMMUNITY SYSTEM',152,83,'bold 18px OcarlizSans, sans-serif','#75d9ff',1150);
+    text(action==='add'?'NEW MEMBER ARRIVED':'MEMBER DEPARTED',152,132,'bold 39px OcarlizSans, sans-serif','#f3f8ff',1280);
+    text(String(group||'WhatsApp Community'),152,166,'17px OcarlizSans, sans-serif','#9dbbd8',1250);
+    line(66,192,1534,192,'rgba(107,190,255,.38)',2);
+
+    // Profile avatar with a deterministic fallback when the member hides their photo.
+    const cx=800,cy=390,radius=126;
+    ctx.save();
+    ctx.beginPath();ctx.arc(cx,cy,radius+12,0,Math.PI*2);
+    ctx.strokeStyle='rgba(86,206,255,.26)';ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.clip();
+    let avatarLoaded=false;
+    if(pictureUrl){
+      try{const avatar=await loadImage(pictureUrl);ctx.drawImage(avatar,cx-radius,cy-radius,radius*2,radius*2);avatarLoaded=true;}catch{}
+    }
+    if(!avatarLoaded){
+      const avatarBg=ctx.createLinearGradient(cx-radius,cy-radius,cx+radius,cy+radius);
+      avatarBg.addColorStop(0,'#163c67');avatarBg.addColorStop(1,'#33265f');
+      ctx.fillStyle=avatarBg;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
+      // Minimal line-art user glyph and initials fallback.
+      ctx.beginPath();ctx.arc(cx,cy-35,38,0,Math.PI*2);ctx.fillStyle='rgba(163,220,255,.88)';ctx.fill();
+      ctx.beginPath();ctx.roundRect(cx-76,cy+18,152,104,70);ctx.fillStyle='rgba(163,220,255,.88)';ctx.fill();
+      ctx.fillStyle='rgba(4,18,42,.86)';ctx.font='bold 25px OcarlizSans, sans-serif';ctx.textAlign='center';
+      ctx.fillText(String(name||'U').trim().split(/\\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()||'U',cx,cy+108);
+      ctx.textAlign='left';
+    }
+    ctx.restore();
+    // Identity and status.
+    text(String(name||'Anggota'),110,292,'bold 38px OcarlizSans, sans-serif','#ffffff',440);
+    text('PHONE JID',110,334,'bold 13px OcarlizSans, sans-serif','#76cfff',180);
+    text(jid||'Nomor tidak tersedia',110,363,'17px OcarlizSans, sans-serif','#bdd4e9',440);
+    text('MEMBER STATUS',110,424,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
+    text(action==='add'?'WELCOME / ACTIVE':'LEFT THE COMMUNITY','110',454,'bold 18px OcarlizSans, sans-serif','#e7f4ff',440);
+    text('PROFILE PHOTO',110,512,'bold 13px OcarlizSans, sans-serif','#76cfff',220);
+    text(avatarLoaded?'PHOTO AVAILABLE':'DEFAULT AVATAR • NO PHOTO',110,541,'15px OcarlizSans, sans-serif','#a9c4dc',440);
+
+    text('PLAYER IDENTITY',1110,292,'bold 14px OcarlizSans, sans-serif','#76cfff',360);
+    text('LEVEL  '+level,1110,344,'bold 35px OcarlizSans, sans-serif','#ffffff',360);
+    text('RANK  '+String(rank).toUpperCase(),1110,382,'bold 20px OcarlizSans, sans-serif','#f3ca78',360);
+    text(Number(xp).toLocaleString('id-ID')+' TOTAL XP',1110,432,'bold 19px OcarlizSans, sans-serif','#dcecff',360);
+    text(Number(currentXp).toLocaleString('id-ID')+' / '+Number(nextLevelXp).toLocaleString('id-ID')+' XP TO NEXT LEVEL',1110,466,'13px OcarlizSans, sans-serif','#9bb8d3',360);
+    roundRect(1110,484,360,10,5,'rgba(255,255,255,.12)',null);
+    roundRect(1110,484,360*clamp(progress)/100,10,5,'#50d4f4',null);
+    text(clamp(progress).toFixed(1)+'% PROGRESS',1110,523,'13px OcarlizSans, sans-serif','#9bdfff',360);
+
+    // Decorative connector rails and small vector status marks.
+    line(66,590,1534,590,'rgba(107,190,255,.32)',2);
+    text('MEMBER PROGRESSION',76,626,'bold 14px OcarlizSans, sans-serif','#76cfff',500);
+    const stats=[
+      {label:'LEVEL',value:String(level),accent:'#65d8ff'},
+      {label:'RANK',value:String(rank).toUpperCase(),accent:'#f3ca78'},
+      {label:'TOTAL XP',value:Number(xp).toLocaleString('id-ID'),accent:'#b7a2ff'},
+      {label:'MESSAGES',value:Number(totalMessages).toLocaleString('id-ID'),accent:'#66dfc2'},
+      {label:'POINTS',value:Number(points).toLocaleString('id-ID'),accent:'#8ec5ff'}
+    ];
+    const sx=76,sy=650,sw=274,sg=18;
+    stats.forEach((item,i)=>{
+      const x=sx+i*(sw+sg);
+      roundRect(x,sy,sw,112,16,'rgba(9,29,55,.88)','rgba(95,173,232,.24)');
+      text(item.label,x+18,sy+30,'bold 12px OcarlizSans, sans-serif','#91aec9',sw-36);
+      text(item.value,x+18,sy+72,'bold 25px OcarlizSans, sans-serif',item.accent,sw-36);
+      line(x+18,sy+88,x+sw-18,sy+88,'rgba(120,190,242,.20)',1);
+    });
+    text('OCARLIZ BOT  •  WELCOME EXPERIENCE  •  MEMBER PROFILE & XP TRACKING',76,817,'13px OcarlizSans, sans-serif','#8aa9c5',1430);
+    text(action==='add'?'WELCOME ABOARD':'THANK YOU FOR BEING PART OF THIS COMMUNITY',76,844,'bold 14px OcarlizSans, sans-serif','#b7d9f2',1430);
     return canvas.toBuffer('image/png');
   }
   async itemDrop({ item, group, rarity }) {
