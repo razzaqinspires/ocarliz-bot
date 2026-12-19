@@ -147,45 +147,50 @@ async function carouselImageBuffer(card) {
 }
 
 export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
-  const selected = cards.filter(card => card && card.title && card.url).slice(0, 10);
-  if (selected.length < 2) {
-    const text = [body, ...selected.map((card, i) => (i + 1) + '. ' + card.title + '\\n' + card.url + (card.body ? '\\n' + card.body : ''))]
-      .filter(Boolean).join('\\n\\n');
-    return sock.sendMessage(chatId, { text }, { quoted: message });
-  }
+  const selected = cards.filter(card => card && card.title && safeCarouselUrl(card.url)).slice(0, 10);
+  const nl = String.fromCharCode(10);
+  const textFallback = () => {
+    const lines = [body || title || 'Hasil pencarian'];
+    selected.forEach((card, index) => lines.push(
+      nl + (index + 1) + '. *' + String(card.title) + '*' + nl + card.url
+      + (card.body ? nl + String(card.body) : '')
+    ));
+    return sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
+  };
 
-  const prepared = await Promise.all(selected.map(async card => {
-    const imageBuffer = await carouselImageBuffer(card);
-    const media = await prepareWAMessageMedia(
-      { image: imageBuffer },
-      { upload: sock.waUploadToServer }
-    );
-    const targetUrl = safeCarouselUrl(card.url);
-    const buttons = targetUrl ? [{
-      name: 'cta_url',
-      buttonParamsJson: JSON.stringify({
-        display_text: String(card.buttonText || 'Buka hasil').slice(0, 20),
-        url: targetUrl,
-        merchant_url: targetUrl
-      })
-    }] : [];
-    return {
-      header: {
-        title: String(card.title).slice(0, 60),
-        subtitle: String(card.subtitle || card.domain || '').slice(0, 60),
-        hasMediaAttachment: true,
-        imageMessage: media.imageMessage
-      },
-      body: { text: String(card.body || '').slice(0, 950) },
-      footer: { text: String(card.footer || footer || app.config.botName || 'OCARLIZ BOT').slice(0, 60) },
-      nativeFlowMessage: {
-        buttons,
-        messageParamsJson: '{}'
-      }
-    };
-  }));
+  if (selected.length < 2) return textFallback();
 
   try {
+    const prepared = await Promise.all(selected.map(async card => {
+      const imageBuffer = await carouselImageBuffer(card);
+      const media = await prepareWAMessageMedia(
+        { image: imageBuffer },
+        { upload: sock.waUploadToServer }
+      );
+      const targetUrl = safeCarouselUrl(card.url);
+      return {
+        header: {
+          title: String(card.title).slice(0, 60),
+          subtitle: String(card.subtitle || card.domain || '').slice(0, 60),
+          hasMediaAttachment: true,
+          imageMessage: media.imageMessage
+        },
+        body: { text: String(card.body || '').slice(0, 950) },
+        footer: { text: String(card.footer || footer || app.config.botName || 'OCARLIZ BOT').slice(0, 60) },
+        nativeFlowMessage: {
+          buttons: [{
+            name: 'cta_url',
+            buttonParamsJson: JSON.stringify({
+              display_text: String(card.buttonText || 'Buka hasil').slice(0, 20),
+              url: targetUrl,
+              merchant_url: targetUrl
+            })
+          }],
+          messageParamsJson: '{}'
+        }
+      };
+    }));
+
     return await sock.relayMessage(
       chatId,
       {
@@ -197,16 +202,11 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
           carouselMessage: { cards: prepared, messageVersion: 1 }
         }
       },
-      { additionalNodes: FLOW_NODE, ...(message?.key ? { quoted: message.key } : {}) }
+      { additionalNodes: FLOW_NODE }
     );
   } catch (error) {
-    app.logger.warn({ err: error, cards: prepared.length }, 'Carousel delivery failed; using text fallback');
-    const lines = [body || title || 'Hasil pencarian'];
-    selected.forEach((card, index) => lines.push(
-      '\\n' + (index + 1) + '. *' + card.title + '*\\n' + card.url
-      + (card.body ? '\\n' + card.body : '')
-    ));
-    return sock.sendMessage(chatId, { text: lines.join('\\n') }, { quoted: message });
+    app.logger.warn({ err: error, cards: selected.length }, 'Carousel preparation/delivery failed; using text fallback');
+    return textFallback();
   }
 }
 
