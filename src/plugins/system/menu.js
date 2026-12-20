@@ -77,7 +77,7 @@ export default {
 
     const addEntry = (name, category, ownerOnly, adminOnly = false) => {
       const commandName = String(name || '').toLowerCase().replace(/^\./, '');
-      if (!/^[a-z0-9_-]{1,32}$/.test(commandName) || seen.has(commandName)) return;
+      if (!/^[a-z0-9_-]{1,32}(?: [a-z0-9_-]{1,32})*$/.test(commandName) || seen.has(commandName)) return;
       if (hiddenCommands.includes(commandName)) return;
       seen.add(commandName);
       entries.push({
@@ -92,6 +92,12 @@ export default {
     // Only canonical plugin commands are shown. Executable aliases remain usable but hidden from the menu.
     for (const plugin of plugins) {
       addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, plugin.adminOnly);
+      for (const subcommand of plugin.menuCommands || []) {
+        const commandPath = String(subcommand || '').trim().toLowerCase();
+        if (/^[a-z0-9_-]+(?: [a-z0-9_-]+)*$/.test(commandPath)) {
+          addEntry(plugin.name + ' ' + commandPath, plugin.category, plugin.ownerOnly, plugin.adminOnly);
+        }
+      }
     }
 
     const grouped = new Map();
