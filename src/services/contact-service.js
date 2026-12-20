@@ -285,11 +285,13 @@ export class ContactService {
       const contacts = this.#contacts();
       const previous = contacts.get(key) || await this.#saveIdentity(identity, { name, source: 'private' });
       if (!previous) return null;
+      const wasOptedIn = Boolean(previous.optIn);
       const record = {
         ...previous,
         name: cleanName(name) || previous.name,
+        sources: { ...(previous.sources || {}), privateChat: true },
         optIn: Boolean(enabled),
-        optInAt: enabled ? (previous.optInAt || Date.now()) : previous.optInAt || null,
+        optInAt: enabled ? (wasOptedIn ? (previous.optInAt || Date.now()) : Date.now()) : previous.optInAt || null,
         optOutAt: enabled ? null : Date.now(),
         updatedAt: Date.now()
       };
