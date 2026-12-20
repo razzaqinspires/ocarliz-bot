@@ -37,3 +37,29 @@ test('menu banner accepts only the three latest owner-supplied random variants',
   }
   await assert.rejects(() => canvas.menuBanner({ template: 'generated-layout' }), /Unknown official menu template/);
 });
+
+test('menu banner paints live command totals and category labels over the original template', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const canvas = new CanvasService();
+  const sourcePath = new URL('../assets/menu/templates/ocarliz-menu-purple.png', import.meta.url);
+  const source = await readFile(sourcePath);
+  const rendered = await canvas.menuBanner({
+    template: 'purple',
+    total: 80,
+    categoryCount: 9,
+    menuGroups: [
+      { key: 'USER', label: 'AKUN & PROFIL', commands: Array(14).fill({ name: '.profile' }) },
+      { key: 'SYSTEM', label: 'SISTEM & INFORMASI', commands: Array(12).fill({ name: '.status' }) },
+      { key: 'GROUP', label: 'MANAJEMEN GRUP', commands: Array(10).fill({ name: '.group' }) },
+      { key: 'SEARCH', label: 'SEARCH & DISCOVERY', commands: Array(9).fill({ name: '.gsearch' }) },
+      { key: 'GAME', label: 'PERMAINAN', commands: Array(8).fill({ name: '.ttt' }) },
+      { key: 'DOWNLOADER', label: 'DOWNLOADER', commands: Array(7).fill({ name: '.ytmp3' }) },
+      { key: 'ACCESSIBILITY', label: 'AKSESIBILITAS', commands: Array(6).fill({ name: '.aichat' }) }
+    ]
+  });
+  assert.ok(Buffer.isBuffer(rendered));
+  assert.notDeepEqual(rendered, source, 'rendered menu should include live text, not a raw blank template');
+  const decoded = await loadImage(rendered);
+  assert.equal(decoded.width, 1536);
+  assert.equal(decoded.height, 864);
+});
