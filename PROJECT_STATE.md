@@ -96,9 +96,16 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - Source edits and commits are present on the feature branch.
 - Added tests cover single-select payload structure, sender/chat/kind-bound token consumption, V2 search-to-detail flows, and parsing both list/native-flow click responses.
 - Updated existing carousel test expectations for `cta_url`.
-- Automated unit tests, syntax check, GitHub Actions CI, and target-host WhatsApp button rendering are **pending**.
+- GitHub Actions CI #573 passed on code/test commit `3af08a455a65f3d912e985c6b8a8d07559ce4d09` (run ID `50586599880`).
+  - Node.js 22.24.0: `npm run check` passed, 102/102 JavaScript files.
+  - `npm test`: 133 passed, 0 failed.
+  - Python compile check passed.
+  - OCARLIZ Engine Python tests: 9 run, 8 passed, 1 skipped because the optional PyTorch training extra is not installed.
+- GitHub PR #1 is open against `main`; it has not been merged.
+- Target-host WhatsApp Android/Termux button rendering remains **pending**.
 - User's Termux worktree could not be inspected from this session; the branch/commit/worktree state on the user's device is unknown.
 - No real Instagram publication was performed or attempted.
+- The successful CI run reported 15 npm audit findings during `npm ci` (5 moderate, 8 high, 2 critical). No automatic dependency upgrades or `npm audit fix` were run in this patch.
 - Do not merge this branch to `main` until check/test and WhatsApp render verification are complete.
 
 ### Next steps
