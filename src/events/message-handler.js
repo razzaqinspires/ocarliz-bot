@@ -166,7 +166,16 @@ export class MessageHandler {
     user.lastActivityAt = Date.now();
     await this.app.databases.get('users').set(serialized.senderId, user);
     if (serialized.senderPn && serialized.senderLid) {
-      await this.app.databases.get('jid-mappings').set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
+      const mappings = this.app.databases.get('jid-mappings');
+      await mappings.set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
+      const reverseKey = 'pn:' + serialized.senderPn;
+      const reverse = mappings.get(reverseKey, { pn: serialized.senderPn, lids: [] });
+      await mappings.set(reverseKey, {
+        pn: serialized.senderPn,
+        lids: [...new Set([...(reverse.lids || []), serialized.senderLid])],
+        observedAt: Date.now(),
+        source: 'message-alternate-jid'
+      });
     }
 
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
