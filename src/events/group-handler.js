@@ -34,13 +34,13 @@ export class GroupEventHandler {
         const mappings = this.app.databases.get('jid-mappings');
         await mappings.set(lid, { lid, pn, observedAt: Date.now(), source: 'group-participants.update' });
         const reverseKey = 'pn:' + pn;
-        const reverse = mappings.get(reverseKey, { pn, lids: [] });
-        await mappings.set(reverseKey, {
+        await mappings.update(reverseKey, current => ({
+          ...current,
           pn,
-          lids: [...new Set([...(reverse.lids || []), lid])],
+          lids: [...new Set([...(current.lids || []), lid])],
           observedAt: Date.now(),
           source: 'group-participants.update'
-        });
+        }), { pn, lids: [] });
       }
 
       // Prefer the phone-number JID for mention, profile lookup and user records.
