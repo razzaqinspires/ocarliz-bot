@@ -106,7 +106,7 @@ export class CanvasService {
     };
 
     try {
-      const template = await loadImage(path.join(ROOT, 'menu-template.svg'));
+      const template = await loadImage(path.join(ROOT, 'menu', 'template.svg'));
       ctx.drawImage(template, 0, 0, W, H);
     } catch {
       const bg = ctx.createLinearGradient(0, 0, W, H);
