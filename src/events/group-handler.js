@@ -31,8 +31,15 @@ export class GroupEventHandler {
       }
       if (pn && !lid && isLidJid(participant.id)) lid = participant.id;
       if (pn && lid) {
-        await this.app.databases.get('jid-mappings').set(lid, {
-          lid, pn, observedAt: Date.now(), source: 'group-participants.update'
+        const mappings = this.app.databases.get('jid-mappings');
+        await mappings.set(lid, { lid, pn, observedAt: Date.now(), source: 'group-participants.update' });
+        const reverseKey = 'pn:' + pn;
+        const reverse = mappings.get(reverseKey, { pn, lids: [] });
+        await mappings.set(reverseKey, {
+          pn,
+          lids: [...new Set([...(reverse.lids || []), lid])],
+          observedAt: Date.now(),
+          source: 'group-participants.update'
         });
       }
 
