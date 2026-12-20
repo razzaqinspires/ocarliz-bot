@@ -272,7 +272,7 @@ export class MessageHandler {
       chatId: serialized.chatId,
       messageId: message.key?.id || null
     };
-    this.app.logger.info(commandTrace, 'Command received');
+    this.app.logger?.info?.(commandTrace, 'Command received');
 
     let commandName = serialized.command;
     let args = serialized.args;
@@ -327,12 +327,15 @@ export class MessageHandler {
     }
     // While muted, only an exact .mute on/off from the owner or validated Ebot may pass.
     if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) {
-      this.app.logger.info({ ...commandTrace, command: plugin.name }, 'Command skipped: group bot is muted');
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command skipped: group bot is muted');
       return;
     }
     if (serialized.isGroup && group?.antiSpam && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkGroupCommandSpam(serialized.chatId, serialized.senderId, text => this.#reply(sock, serialized.chatId, message, text, plugin.name), serialized.prefixUsed || this.app.config.prefix);
-      if (spam.blocked) return;
+      if (spam.blocked) {
+        this.app.logger?.warn?.({ ...commandTrace, command: plugin.name }, 'Command blocked: group anti-spam');
+        return;
+      }
     }
 
     let canRun;
@@ -348,7 +351,7 @@ export class MessageHandler {
       return;
     }
     if (!canRun) {
-      this.app.logger.info({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt }, 'Command blocked: cooldown');
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt }, 'Command blocked: cooldown');
       return;
     }
 
@@ -375,9 +378,9 @@ export class MessageHandler {
         await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user, previousLevel, currentLevel }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
       }
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
-      this.app.logger.info({ ...commandTrace, command: plugin.name }, 'Command execution started');
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command execution started');
       const executionResult = await plugin.execute(context);
-      this.app.logger.info({
+      this.app.logger?.info?.({
         ...commandTrace,
         command: plugin.name,
         durationMs: Date.now() - commandStartedAt,
