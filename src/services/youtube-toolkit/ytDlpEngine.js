@@ -103,7 +103,7 @@ export function normalizeSearchItem(raw = {}) {
     || (id ? 'https://www.youtube.com/watch?v=' + id : null);
   const thumbnails = Array.isArray(raw.thumbnails) ? raw.thumbnails.filter(item => item?.url) : [];
   const bestThumbnail = thumbnails.sort((a, b) =>
-    (finite(b.width) || 0) * (finite(b.height) || 0) - (finite(a.width) || 0) * (finite(a.height) || 0)
+    (finite(a.width) || 0) * (finite(a.height) || 0) - (finite(b.width) || 0) * (finite(b.height) || 0)
   ).at(-1);
   const views = finite(raw.view_count ?? raw.views);
   return {
