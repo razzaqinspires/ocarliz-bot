@@ -2,9 +2,12 @@ import { isLidJid, isPnJid, jidNumber, normalizeJid, resolveParticipantIdentity 
 
 function normalizePhoneJid(value) {
   if (typeof value !== 'string') return null;
-  const normalized = normalizeJid(value.trim());
+  const input = value.trim();
+  const normalized = normalizeJid(input);
   if (isPnJid(normalized)) return normalized;
-  const digits = normalized.replace(/\D/g, '');
+  // Values carrying a JID suffix (@lid, @g.us, etc.) are never phone numbers.
+  if (input.includes('@')) return null;
+  const digits = input.replace(/\D/g, '');
   return /^\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
 }
 
