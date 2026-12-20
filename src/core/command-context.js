@@ -82,7 +82,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
       );
     } catch (error) {
-      app.logger.warn({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed; using readable fallback');
+      app.logger?.warn?.({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed; using readable fallback');
     }
   }
 
@@ -92,7 +92,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
       try {
         const params = JSON.parse(button.buttonParamsJson);
         for (const section of params.sections || []) {
-          for (const item of section.rows || []) fallbackLines.push('› ' + item.title + ': ' + item.id);
+          for (const item of section.rows || []) {
+            fallbackLines.push('› ' + item.title + (item.description ? ' — ' + item.description : ''));
+          }
         }
       } catch {}
     }
