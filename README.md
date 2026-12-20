@@ -491,7 +491,8 @@ The setup script also migrates the earlier OCARLIZ copy from `data/nexora/auth_i
 .nexoraig doctor
 .nexoraig session
 
-.nexoraig search <keyword or phrase>
+.nexoraig search <keyword or phrase> [--type all|reel|post|profile]
+.nexoraig users <account search phrase>
 .nexoraig reels <hashtag1> [hashtag2 ...]
 .nexoraig discover <hashtag1> [hashtag2 ...]
 .nexoraig saved
@@ -517,7 +518,8 @@ The setup script also migrates the earlier OCARLIZ copy from `data/nexora/auth_i
 .nexoraig autopilot stop
 ```
 
-- `search` uses the NEXORA CLI's public indexed search. The whole phrase is passed as one query, so multi-word searches such as `man ana` are valid. Search selection/download is forcibly disabled for the WhatsApp path.
+- `search` uses the NEXORA CLI's public indexed search. The whole phrase is passed as one query, so multi-word searches such as `man ana` are valid. Optional `--type` filters by all/reel/post/profile. Search selection/download is forcibly disabled for the WhatsApp path.
+- `users` searches Instagram accounts through the authenticated session.
 - `reels` performs authenticated hashtag Reel search and `discover` runs the recent-Reels discovery operation. `saved`, `profile`, and `caption` are read-only metadata lookups.
 - `permission` delegates to NEXORA's persistent Permission Gate and audit log. Disabling the gate is a debugging bypass, not creator consent. While it is disabled, the WhatsApp service blocks download, pipeline, and Autopilot start/once.
 - `download` always adds `--no-upload`. `pipeline` prepares a local job with `pending_approval`; neither command publishes to Instagram.
