@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { NexoraInstagramService, buildNexoraCliArgs, normalizeNexoraHashtags, normalizeNexoraInstagramUrl } from '../src/services/nexora-instagram-service.js';
+import { NexoraInstagramService, buildNexoraCliArgs, buildNexoraPythonArgs, normalizeNexoraHashtags, normalizeNexoraInstagramUrl } from '../src/services/nexora-instagram-service.js';
 
 test('normalizes and deduplicates NEXORA hashtags', () => {
   assert.deepEqual(normalizeNexoraHashtags(['#robotic', 'engine', '#ROBOTIC']), ['robotic', 'engine']);
@@ -21,7 +21,7 @@ test('accepts only canonical HTTPS Instagram URLs and optionally enforces Reel p
 });
 
 test('keeps natural-language search as one query; never treats spaces as hashtags', () => {
-  assert.deepEqual(buildNexoraCliArgs('search', ['man', 'ana']), ['search', 'man ana', '--type', 'all']);
+  assert.deepEqual(buildNexoraCliArgs('search', ['man', 'ana']), ['search', 'man ana', '--type', 'all']);\n  assert.deepEqual(buildNexoraCliArgs('search', ['man', 'ana', '--type', 'profile']), ['search', 'man ana', '--type', 'profile']);\n  assert.throws(() => buildNexoraCliArgs('search', ['man', '--type', 'unknown']), /Tipe pencarian/);\n  assert.deepEqual(buildNexoraPythonArgs('search-users', ['man', 'ana']), ['search-users', '--query', 'man ana', '--limit', '10']);\n  assert.throws(() => buildNexoraPythonArgs('search-users', []), /kata kunci/);
 });
 
 test('download command is always non-publishing', () => {
