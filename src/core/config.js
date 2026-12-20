@@ -19,6 +19,7 @@ const settings = {
   ...privateSettings,
   ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
+  nexoraInstagram: { enabled: false, root: '', ...(privateSettings.nexoraInstagram ?? {}) },
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
 };
 
@@ -64,6 +65,7 @@ const settingsSchema = z.object({
   autoReactionDefault: z.boolean(),
   defaultGroupMuted: z.boolean(),
   welcomeDefault: z.boolean(),
+  nexoraInstagram: z.object({ enabled: z.boolean().default(false), root: z.string().default('') }).default({ enabled: false, root: '' }),
   logging: z.object({
     level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
     pretty: z.boolean(),
@@ -122,6 +124,7 @@ export const config = freeze({
     maxHistory: raw.ai.maxHistory
   }),
   weather: freeze({ ...raw.weather }),
+  nexoraInstagram: freeze({ enabled: raw.nexoraInstagram.enabled, root: raw.nexoraInstagram.root.trim() }),
   dataDir: resolve(raw.dataDir),
   archiveThresholdBytes: raw.archiveThresholdBytes,
   workerCount: raw.workerCount,
