@@ -12,7 +12,8 @@
     "dev": "node --watch src/index.js",
     "check": "node scripts/check.mjs",
     "test": "node --test",
-    "pair": "node src/index.js --pair"
+    "pair": "node src/index.js --pair",
+    "menu:assets:check": "node scripts/check-menu-assets.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",
