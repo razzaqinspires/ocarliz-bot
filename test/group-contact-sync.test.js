@@ -100,6 +100,30 @@ test('same person in two groups keeps one global contact until last group member
   assert.equal(contacts.stats().total, 0);
 });
 
+test('admin lookup resolves PN to a cached LID-only group participant', async t => {
+  const { groups, databases } = await fixture(t);
+  const groupId = '120363000000000031@g.us';
+  const lid = '123456789012345@lid';
+  const pn = '6287778889990@s.whatsapp.net';
+  const sock = {
+    async groupMetadata() {
+      return { subject: 'LID Group', participants: [{ id: lid, admin: 'admin' }] };
+    }
+  };
+
+  await groups.ensure(sock, groupId);
+  assert.equal(groups.isAdmin(groups.get(groupId), pn), false);
+
+  await databases.get('jid-mappings').set(lid, { lid, pn });
+  await databases.get('jid-mappings').update('pn:' + pn, current => ({
+    ...current,
+    pn,
+    lids: [...new Set([...(current.lids || []), lid])]
+  }), { pn, lids: [] });
+
+  assert.equal(groups.isAdmin(groups.get(groupId), pn), true);
+});
+
 test('only anti-link and anti-bad-word move to the group-admin permission tier', () => {
   assert.equal(antilink.ownerOnly, undefined);
   assert.equal(antilink.adminOnly, true);
