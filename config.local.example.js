@@ -11,6 +11,7 @@ export default Object.freeze({
   // Optional. Leave empty to enter the pairing number interactively in Termux.
   pairingNumber: '',
 
-  // Optional, disabled by default. Configure only on a host with the NEXORA repository.
-  nexoraInstagram: Object.freeze({ enabled: false, root: '' })
+  // Optional override. If ~/ocarliz-bot and ~/nexora-instagram-cli are sibling folders,
+  // the bot detects NEXORA automatically. Set this only for a custom installation path.
+  nexoraInstagram: Object.freeze({ enabled: true, root: '' })
 });
