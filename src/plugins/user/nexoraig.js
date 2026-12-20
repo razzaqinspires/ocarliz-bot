@@ -1,67 +1,84 @@
-function formatResult(result) {
-  return [result.stdout, result.stderr].filter(Boolean).join('\n').trim() || (result.ok ? '[OK]' : '[No output]');
+function formatSearchResult(payload) {
+  const groups = Array.isArray(payload?.hashtags) ? payload.hashtags : [];
+  const lines = ['*NEXORA INSTAGRAM SEARCH*', 'Account: @' + (payload?.username || 'unknown'), ''];
+  for (const group of groups) {
+    lines.push('*' + group.hashtag + '* · ' + group.resultCount + ' result(s)');
+    for (const item of (group.results || []).slice(0, 8)) {
+      const views = Number.isFinite(Number(item.viewCount)) ? Number(item.viewCount).toLocaleString('en-US') + ' views' : 'views unavailable';
+      lines.push('• ' + (item.title || 'Instagram Reel').slice(0, 100));
+      lines.push('  @' + (item.username || 'unknown') + ' · ' + views);
+      lines.push('  ' + item.url);
+    }
+    if (!group.results?.length) lines.push('• No matching Reel returned (' + group.status + ').');
+    lines.push('');
+  }
+  return lines.join('\n').trim().slice(0, 12000);
 }
 
 export default {
   name: 'nexoraig',
   aliases: ['igcli', 'instagramcli'],
   category: 'OWNER',
-  usage: 'status|login|doctor|permission status|enable|disable|queue|once|autopilot status|start|stop',
-  description: 'Owner controls for the local NEXORA Instagram CLI integration.',
+  usage: 'status|doctor|session|search <hashtag...>',
+  description: 'Owner controls for the NEXORA Instagram session and read-only search.',
   ownerOnly: true,
   hidden: false,
-  menuCommands: [
-    'status', 'login', 'doctor', 'permission status', 'permission enable',
-    'permission disable', 'queue', 'once', 'autopilot status', 'autopilot start', 'autopilot stop'
-  ],
+  menuCommands: ['status', 'doctor', 'session', 'search'],
   capabilities: ['network'],
-  complexity: 4,
+  complexity: 3,
   cooldown: 5,
 
   async execute(ctx) {
-    const [action = 'status', sub = ''] = ctx.args;
+    const [action = 'status', ...values] = ctx.args;
     const service = ctx.app.nexoraInstagram;
     try {
       if (action === 'help') return ctx.reply([
-        '*NEXORA INSTAGRAM CONTROL*',
+        '*NEXORA INSTAGRAM*',
         '.nexoraig status',
-        '.nexoraig login',
         '.nexoraig doctor',
-        '.nexoraig permission status|enable|disable',
-        '.nexoraig queue',
-        '.nexoraig once',
-        '.nexoraig autopilot status|start|stop',
+        '.nexoraig session',
+        '.nexoraig search <hashtag1> [hashtag2 ...]',
         '',
-        'Login is terminal-only. WhatsApp Autopilot runs dry-run and never publishes to Instagram.'
+        'Search is read-only. No media is downloaded or published.'
       ].join('\n'));
 
       await ctx.react('⏳');
       if (action === 'status') {
-        const s = await service.status();
+        const status = await service.status();
         return ctx.reply([
-          '*NEXORA INSTAGRAM STATUS*',
-          'Integration: ' + (s.enabled ? 'ENABLED' : 'DISABLED'),
-          'Ready: ' + (s.ready ? 'YES' : 'NO'),
-          'Root: ' + s.root,
-          s.error || '',
-          '', '*AUTH*', s.auth || 'N/A',
-          '', '*PERMISSION GATE*', s.permission || 'N/A',
-          '', '*QUEUE*', s.queue || 'N/A',
-          '', '*AUTOPILOT*', JSON.stringify(s.autopilot, null, 2)
+          '*NEXORA SESSION STATUS*',
+          'Session: ' + String(status.session || 'unavailable').toUpperCase(),
+          'Ready: ' + (status.ready ? 'YES' : 'NO'),
+          'Path: ' + status.root,
+          status.sessionBytes === null ? '' : 'Size: ' + status.sessionBytes + ' bytes',
+          status.permissions ? 'Permissions: ' + status.permissions : '',
+          status.error || ''
         ].filter(Boolean).join('\n'));
       }
-      if (action === 'login') {
-        const i = service.loginInstructions();
-        return ctx.reply(['*NEXORA LOGIN · TERMINAL ONLY*', 'Run in the NEXORA host terminal:', '```bash', i.command, '```', i.note].join('\n'));
+      if (action === 'doctor') {
+        const result = await service.doctor();
+        return ctx.reply([
+          '*NEXORA DOCTOR*',
+          'Status: ' + (result.ok ? 'OK' : 'FAILED'),
+          'Python: ' + (result.python || 'unknown'),
+          'instagrapi: ' + (result.instagrapi || 'not-installed'),
+          'Required: ' + (result.required || '3.2.26'),
+          result.stderr || ''
+        ].filter(Boolean).join('\n'));
       }
-      if (action === 'doctor') return ctx.reply('*NEXORA DOCTOR*\n' + formatResult(await service.doctor()));
-      if (action === 'permission') return ctx.reply('*NEXORA PERMISSION GATE*\n' + formatResult(await service.permission(sub || 'status')));
-      if (action === 'queue') return ctx.reply('*NEXORA QUEUE*\n' + formatResult(await service.queue()));
-      if (action === 'once') return ctx.reply('*NEXORA AUTOPILOT · ONCE · DRY-RUN*\n' + formatResult(await service.once({ dryRun: true })));
-      if (action === 'autopilot') {
-        if (!sub || sub === 'status') return ctx.reply('*NEXORA AUTOPILOT*\n' + JSON.stringify(service.autopilotState, null, 2));
-        if (sub === 'start') return ctx.reply('*NEXORA AUTOPILOT*\nDry-run loop started; 15-minute interval. No Instagram publishing.\n' + JSON.stringify(await service.startAutopilot(), null, 2));
-        if (sub === 'stop') return ctx.reply('*NEXORA AUTOPILOT*\n' + JSON.stringify(service.stopAutopilot(), null, 2));
+      if (action === 'session') {
+        const info = service.loginInstructions();
+        return ctx.reply([
+          '*NEXORA SESSION FILE*',
+          info.path,
+          '',
+          info.note
+        ].join('\n'));
+      }
+      if (action === 'search') {
+        if (!values.length) return ctx.reply('Usage: .nexoraig search <hashtag1> [hashtag2 ...]');
+        const payload = await service.searchHashtagReels(values);
+        return ctx.reply(formatSearchResult(payload));
       }
       return ctx.reply('Unknown subcommand. Use .nexoraig help.');
     } catch (error) {
