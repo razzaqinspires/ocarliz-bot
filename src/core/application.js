@@ -23,6 +23,7 @@ import { ItemDropScheduler } from '../services/item-drop-scheduler.js';
 import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
+import { NexoraInstagramService } from '../services/nexora-instagram-service.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -78,6 +79,7 @@ export class OcarlizApplication {
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
+    this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: this.logger });
     this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
     this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: this.logger });
@@ -100,6 +102,7 @@ export class OcarlizApplication {
   async close() {
     this.logger.info('Ocarliz BOT shutting down…');
     this.itemDrops?.close();
+    this.nexoraInstagram?.close();
     await this.cloudflareTunnel?.close();
     await this.socketManager?.close();
     await this.hotReloader?.close();
