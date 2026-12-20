@@ -95,11 +95,6 @@ export class GroupService {
       const mapped = mappings.get(identity.lid);
       if (mapped?.pn) aliases.add(mapped.pn);
     }
-    if (identity.pn) {
-      for (const [lid, mapped] of mappings.entries()) {
-        if (mapped?.pn === identity.pn) aliases.add(lid);
-      }
-    }
     return aliases;
   }
 
