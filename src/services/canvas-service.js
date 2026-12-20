@@ -94,8 +94,8 @@ export class CanvasService {
     let image;
     try {
       image = await loadImage(file);
-    } catch (error) {
-      throw new Error('Official menu PNG asset is missing: ' + file, { cause: error });
+    } catch {
+      return null;
     }
     if (image.width !== 1536 || image.height !== 864) {
       throw new Error('Official menu template must be 1536x864: ' + file);
