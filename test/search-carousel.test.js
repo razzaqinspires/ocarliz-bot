@@ -117,7 +117,7 @@ test('carousel helper falls back to a readable message when fewer than two cards
   assert.doesNotMatch(calls[0][1].text, /https:\/\/example.com/);
 });
 
-test('carousel URL CTA is serialized as WhatsApp in-app open_webview', () => {
+test('carousel URL CTA is serialized as a native-flow cta_url', () => {
   const action = buildCarouselButton({
     type: 'webview',
     text: 'Buka Ocarliz',
