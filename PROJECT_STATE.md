@@ -326,3 +326,10 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - Test unit memeriksa argumen CLI LIVE dan memastikan service tidak menjalankan preflight Permission Gate.
 - CI dan smoke test perangkat masih menunggu hasil.
 - Tidak ada upload Instagram nyata yang dijalankan.
+
+
+### Status CI — WhatsApp Autopilot LIVE once
+- PR #2: https://github.com/razzaqinspires/ocarliz-bot/pull/2.
+- CI belum berjalan karena workflow `.github/workflows/ci.yml` pada base branch hanya memicu `pull_request` untuk base `main`, sedangkan PR ini menargetkan `feature/search-v2-button-list` agar tidak memasukkan seluruh feature branch ke main.
+- Test baru sudah ditambahkan, tetapi belum boleh dinyatakan lulus sebelum pengguna menjalankan `npm run check` dan `npm test` di checkout branch ini atau workflow CI diubah secara terpisah.
+- Tidak ada publikasi Instagram nyata.
