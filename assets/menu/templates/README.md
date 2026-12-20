@@ -1,28 +1,25 @@
 # Official Ocarliz Menu PNG Variants
 
-The menu renderer expects the owner's four original, fully composed 1536 × 864 PNG images in this folder:
+The menu renderer uses exactly three owner-supplied PNG files in this folder:
 
 - `ocarliz-menu-purple.png`
 - `ocarliz-menu-red.png`
 - `ocarliz-menu-green.png`
-- `ocarliz-menu-cyan.png`
 
-Each PNG is selected as a complete background with uniform random choice on every `.menu` invocation. The renderer must not redraw, tint, crop, stretch, regenerate, or overlay a substitute design. Keep the original 16:9 pixels intact.
+All files are 1536 × 864 (16:9). On each `.menu` invocation, the bot selects one of the three images uniformly at random and sends the image as-is. The renderer does not redraw, tint, crop, stretch, regenerate, or overlay substitute artwork.
 
 ## Coordinate reference
 
-Canvas: 1536 × 864 px. All coordinates below refer to the source image's top-left origin.
+Coordinates use the original image's top-left corner as origin.
 
-| Region | Approximate coordinates | Treatment |
+| Region | Position | Treatment |
 |---|---:|---|
-| Corner frame and grid | full canvas | preserve as part of source image |
-| Neural network emblem | center (270, 432), radius ≈ 204 | preserve |
-| Status pill | x 1075, y 42, w 414, h 40 | preserve |
-| Main title / identity | x 497–1047, y 345–490 | preserve |
-| Catalogue panel | x 1095, y 321, w 373, h 226 | preserve |
-| Lower category rail | x 170, y 716, w 1196, h 76 | preserve |
-| Footer | centered x 768, y ≈ 819 | preserve |
+| Canvas | 1536 × 864 | Preserve native aspect ratio |
+| Neural emblem | center (270, 432), radius ≈ 204 | Embedded in image |
+| Status pill | x 1075, y 42, 414 × 40 | Embedded in image |
+| Catalogue panel | x 1095, y 321, 373 × 226 | Embedded in image |
+| Main identity area | x 497–1047, y 345–490 | Embedded in image |
+| Category rail | x 170, y 716, 1196 × 76 | Embedded in image |
+| Footer | center x 768, y ≈ 819 | Embedded in image |
 
-All title text, catalogue labels, category tabs, status indicators, and visual ornamentation are already embedded in the owner's source PNGs. The runtime may append the live command directory as a normal WhatsApp text message, but it must not paint over the source image.
-
-If one selected PNG is missing, the command sends the text directory with a clear asset warning instead of substituting a generated banner.
+The command directory is sent as a regular WhatsApp text message after the banner. It must not paint text over these final composed images. If a PNG is missing, the command may send the text directory with an asset warning; it must never generate a substitute design.
