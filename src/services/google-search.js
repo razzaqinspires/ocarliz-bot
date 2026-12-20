@@ -124,6 +124,26 @@ export function parseGoogle(html) {
   }
   return unique(out);
 }
+
+export function parseBing(html) {
+  const source = String(html || '');
+  const blocks = [...source.matchAll(/<li\\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\\s\\S]*?)<\\/li>/gi)];
+  const out = [];
+  for (const block of blocks) {
+    const markup = block[1];
+    const anchor = markup.match(/<h2\\b[^>]*>\\s*<a\\b([^>]*)>([\\s\\S]*?)<\\/a>\\s*<\\/h2>/i);
+    if (!anchor) continue;
+    const url = cleanSearchUrl(attr('<a ' + anchor[1] + '>', 'href'));
+    const title = stripSearchMarkup(anchor[2]);
+    const snippetMatch = markup.match(/<p\\b[^>]*>([\\s\\S]*?)<\\/p>/i)
+      || markup.match(/class=["'][^"']*b_caption[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i);
+    const snippet = stripSearchMarkup(snippetMatch?.[1] || '');
+    if (!url || !title || /(^|\\.)bing\\.com$/i.test(domainOf(url))) continue;
+    out.push({ title, url, snippet, imageUrl: imageFromMarkup(markup), domain: domainOf(url), source: 'bing' });
+  }
+  return unique(out);
+}
+
 function parseDdg(html) {
   const source = String(html || '');
   const out = [];
@@ -208,6 +228,15 @@ async function providerSearch(name, query, opts) {
     }, timeoutMs);
     return parseDdg(html).slice(0, limit);
   }
+  if (name === 'bing') {
+    const params = new URLSearchParams({ q: query, count: String(Math.min(30, Math.max(10, limit))), first: String(offset + 1), mkt: lang + '-' + region });
+    const html = await request('https://www.bing.com/search?' + params, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' }
+    }, timeoutMs);
+    const results = parseBing(html);
+    if (!results.length) throw new Error('Bing tidak mengembalikan hasil organik yang dapat dibaca.');
+    return results.slice(0, limit);
+  }
   if (name === 'news') {
     const params = new URLSearchParams({ q: query, hl: lang + '-' + region, gl: region, ceid: region + ':' + lang });
     const xml = await request('https://news.google.com/rss/search?' + params, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizSearch/1.0)' } }, timeoutMs);
@@ -222,8 +251,8 @@ export async function googleSearch(rawQuery, {
   const query = queryFor(rawQuery, mode);
   const safeLimit = Math.max(1, Math.min(10, Number(limit) || 7));
   const safePage = Math.max(1, Math.min(20, Number(page) || 1));
-  const providers = provider === 'auto' ? ['google', 'ddg'] : [provider];
-  if (providers.some(name => !['google','ddg','news'].includes(name))) throw new Error('Provider harus auto, google, ddg, atau news.');
+  const providers = provider === 'auto' ? ['google', 'ddg', 'bing'] : [provider];
+  if (providers.some(name => !['google','ddg','bing','news'].includes(name))) throw new Error('Provider harus auto, google, ddg, atau news.');
   const key = crypto.createHash('sha256').update(JSON.stringify({ query, providers, safeLimit, safePage, lang, region })).digest('hex');
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return { ...cached.value, meta: { ...cached.value.meta, cacheHit: true } };
@@ -245,7 +274,7 @@ export async function googleSearch(rawQuery, {
       circuit.failures = 0;
       circuit.openedAt = 0;
       attempts.push({ provider: name, status: 'ok', count: found.length });
-      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }
+      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }\n      throw new Error(name.toUpperCase() + ' tidak menemukan hasil yang dapat dibaca.');
     } catch (error) {
       circuit.failures += 1;
       if (circuit.failures >= 2) circuit.openedAt = Date.now();
