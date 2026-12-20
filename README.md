@@ -105,9 +105,9 @@ Group setup and moderation commands:
 ```text
 .mute on|off                 # owner only; new groups are muted by default
 .welcome on|off              # group admin or owner
-.antilink on|off             # owner only
+.antilink on|off             # group admin or owner
 .antispam on|off             # owner only
-.badword on|off               # owner only
+.badword on|off               # group admin or owner
 .groupname <new name>        # group admin or owner
 .groupdesc <new description> # group admin or owner
 .setgrouppic                 # reply to an image; group admin or owner
@@ -284,6 +284,7 @@ Each domain has a separate JSON database namespace:
 - `cooldown-policies.json`
 - `group-metadata.json`
 - `contacts.json`
+- `contact-index.json`
 - `moderation.json`
 - `economy.json`
 - `games.json`
@@ -304,15 +305,28 @@ Baileys 7.x uses LID JIDs as valid primary identities. This project keeps the pr
 
 It is **not possible to turn off WhatsApp's LID system** or reliably convert every `@lid` into a phone-number JID. A PN mapping is not guaranteed for every historical or inbound identity. The bot never invents a phone number from a LID.
 
-## 9. Contact privacy
+## 9. Contact directory and Find Friend
 
-The contact directory is opt-in. A user must send `.contact optin` in a private chat, and the phone-number JID must be present in the message metadata. `.contact optout` removes that record. `.findfriend` only selects users who opted in. The bot does not bulk-harvest all group members' phone numbers or bypass LID privacy.
+The contact directory is an internal JSON index populated from verified identities observed in group metadata snapshots, group/private messages, Baileys address-book events, and LID↔PN mapping events.
+
+- `contacts.json` stores one canonical record per known person, preferring a verified PN key and retaining LID/JID aliases, group memberships, display name, source flags, and consent state.
+- `contact-index.json` maps normalized JIDs and phone numbers to the canonical record so lookup does not need to scan every contact.
+- `jid-mappings.json` stores LID→PN mappings and a reverse PN→LID alias index for permission checks.
+- `group-metadata.json` stores each group's member list, `participantCount`, and `contactSyncVersion`.
+
+Each existing group receives one initial participant snapshot to seed/migrate the contact directory. Once `contactSyncVersion` is stored, the bot does not repeatedly fetch the full roster; participant add/remove/modify/promote/demote events update the group roster and contact membership incrementally. A person present in multiple groups remains one global contact; removing them from one group does not remove their other group memberships.
+
+Private/group message and address-book events also enrich the same record when WhatsApp supplies a valid identity. A LID is never converted into a guessed phone number. If no verified PN is available, the identity remains LID-only until Baileys supplies a mapping.
+
+Internal indexing is separate from public discovery permission. `.findfriend` only displays a name/phone profile after that person explicitly sends `.contact optin` in a private chat. `.contact optout` immediately hides the profile from Find Friend while keeping the internal record needed for future group membership synchronization. Use `.contact status` to inspect directory counts and your consent state.
 
 ## 10. Group metadata and moderation
 
-Group metadata is fetched only when no local record exists. Participant add/remove/modify events update the local participant list; group update events update the locally cached subject and description. Baileys receives this cache via `cachedGroupMetadata` to avoid repeated metadata fetches.
+A group's full participant metadata is fetched once for its initial local snapshot or legacy migration. Afterwards, participant add/remove/modify/promote/demote events maintain the member list, the global contact directory, admin roles, and `participantCount` incrementally. Group subject/description updates are persisted separately. Baileys receives the cached metadata via `cachedGroupMetadata` to avoid unnecessary repeat fetches.
 
-New groups start muted. The owner must use `.mute off` to enable normal bot use in that group. Welcome and departure cards use separate visual renderers and assets: `assets/welcome-template.svg` for the blue/cyan arrival card and `assets/leave-template.svg` for the warm burgundy/copper farewell card. Both use profile pictures when available and fall back to a monogram avatar; the leave card records final level, rank, total XP, messages, and points. Anti-link only targets WhatsApp group invite links. Anti-link and anti-badword each track five warnings per participant; on the fifth, the bot attempts removal and needs group-admin permissions. The default bad-word set can be changed in `src/services/moderation-service.js` or by adding a group-specific `badWords` array in its metadata record.
+New groups start muted. The owner must use `.mute off` to enable normal bot use in that group. Welcome and departure cards use separate visual renderers and assets: `assets/welcome-template.svg` for the blue/cyan arrival card and `assets/leave-template.svg` for the warm burgundy/copper farewell card. Both use profile pictures when available and fall back to a monogram avatar; the leave card records final level, rank, total XP, messages, and points.
+
+Only `.antilink on|off` and `.badword on|off` allow either a group admin or the bot owner to change their group settings. Other owner-only controls remain owner-only; other `adminOnly` commands keep their existing group-admin restriction. The menu uses the shield symbol `🛡️` to mark commands that require a group admin or owner. Anti-link only targets WhatsApp group invite links. Anti-link and anti-badword each track five warnings per participant; on the fifth, the bot attempts removal and needs the bot itself to have group-admin permissions. The default bad-word set can be changed in `src/services/moderation-service.js` or by adding a group-specific `badWords` array in its metadata record.
 
 Private anti-spam observes all text traffic. A burst is five messages in five seconds; five warning incidents trigger a 24-hour bot-response ban. While banned, only `.status` is allowed. Group anti-spam checks commands only.
 
