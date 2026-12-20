@@ -235,9 +235,24 @@ export function buildCarouselButton(button) {
   return null;
 }
 
+export function normalizeCarouselCard(card = {}) {
+  const title = String(card.title || 'Hasil pencarian').replace(/[\\r\\n]+/g, ' ').trim().slice(0, 60);
+  const subtitle = String(card.subtitle || card.domain || card.channel || '').replace(/[\\r\\n]+/g, ' ').trim().slice(0, 60);
+  const body = String(card.body || card.description || 'Buka kartu ini untuk melihat informasi lengkap.').slice(0, 950);
+  const buttons = (Array.isArray(card.buttons) ? card.buttons : [])
+    .map(button => ({ ...button, text: String(button?.text || '').trim().slice(0, 20) }))
+    .filter(button => buildCarouselButton(button)).slice(0, 3);
+  const url = safeCarouselUrl(card.url);
+  if (url && !buttons.some(button => button.url === url) && buttons.length < 3) {
+    buttons.push({ type: 'webview', text: card.buttonText || 'Buka sumber', url });
+  }
+  return { ...card, title, subtitle, body, url, imageUrl: allowedThumbnailUrl(card.imageUrl), buttons };
+}
+
 export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
-  const selected = cards.filter(card => card && card.title
-    && (safeCarouselUrl(card.url) || (card.buttons || []).some(button => buildCarouselButton(button)))).slice(0, 10);
+  const normalizedCards = cards.map(normalizeCarouselCard);
+  const selected = normalizedCards.filter(card => card && card.title
+    && (safeCarouselUrl(card.url) || card.buttons.some(button => buildCarouselButton(button)))).slice(0, 10);
   const nl = String.fromCharCode(10);
   const textFallback = () => {
     const lines = [body || title || 'Hasil pencarian'];
