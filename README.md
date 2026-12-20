@@ -447,8 +447,10 @@ Owner-only WhatsApp commands:
 - `.nexoraig doctor` — checks NEXORA installation and dependencies.
 - `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
 - `.nexoraig queue` — inspect queue state.
-- `.nexoraig once` — one Autopilot dry-run preparation cycle.
-- `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
+- `.nexoraig once` — legacy alias for one non-publishing dry-run preparation cycle.
+- `.nexoraig autopilot once` — execute one live Autopilot cycle. The CLI still requires Permission Gate ENABLED and valid per-Reel content-use permissions. Eligible jobs are processed by the scheduler without a separate manual queue-approval step.
+- `.nexoraig autopilot dry-run` — prepare media and queue jobs without publishing.
+- `.nexoraig autopilot status|start|stop` — inspect or control the recurring dry-run loop (15-minute default).
 
 Configure privately in `config.local.js`:
 ```js
@@ -456,7 +458,7 @@ nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli'
 ```
 Or set `NEXORA_INSTAGRAM_ROOT` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
 
-Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
+Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. Live once is a separate owner-triggered operation; it does not execute during tests. Permission Gate DISABLED is a debugging bypass for preparation only and is not creator consent or authorization to publish third-party media. To publish, enable the Gate and ensure each candidate has valid content-use rights recorded in NEXORA. No per-job queue confirmation is required after that authorization check passes.
 
 ## NEXORA Instagram CLI controls
 
@@ -472,8 +474,10 @@ The owner command directory lists the NEXORA integration and its supported subco
 .nexoraig queue
 .nexoraig once
 .nexoraig autopilot status
+.nexoraig autopilot once
+.nexoraig autopilot dry-run
 .nexoraig autopilot start
 .nexoraig autopilot stop
 ```
 
-The integration is owner-only. Login is performed in the NEXORA host terminal; WhatsApp Autopilot remains dry-run only and does not publish to Instagram.
+The integration is owner-only. Login is performed in the NEXORA host terminal. Only `autopilot once` starts a live one-shot cycle; `once`, `autopilot dry-run`, and the recurring `autopilot start` loop do not publish to Instagram.
