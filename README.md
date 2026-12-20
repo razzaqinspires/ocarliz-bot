@@ -408,13 +408,22 @@ Commands:
 
 Instagram discovery is search-engine indexing, not direct Instagram account access. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
 
-Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `open_webview` actions; the final carousel card provides a next-page action when more results exist.
+Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `cta_url` actions; the final carousel card provides a next-page action when more results exist. Carousel thumbnail uploads have a bounded timeout and fall back to readable text if media preparation or relay fails.
+
+Button-list variants are available separately from the original carousel commands:
+- `.ytsearchv2 <query> [--limit 1-10] [--page 1-20]` (alias `.ytsv2`) — YouTube results in a native-flow `single_select` list; selecting a row opens the video details and watch/download actions.
+- `.gsearchv2 <query> [--news] [--provider auto|google|ddg|bing|news] [--limit 1-10] [--page 1-20]` (alias `.gsv2`) — web/news result list; selecting a row opens the summary and source action.
+- `.igsearchv2 <query> [posts|reels|profiles] [--limit 1-10] [--page 1-20]` (alias `.igsv2`) — indexed public Instagram result list; selecting a row opens the summary and Instagram action.
+
+List selection tokens are temporary, expire after 10 minutes, are bound to the originating chat and sender, and are consumed once. The original `.ytsearch`, `.gsearch`, and `.igsearch` carousel commands remain available.
 
 ### Ocarliz Search Studio
 
 Open `/search` from the Ocarliz website or use the `Buka Ocarliz` action in a search carousel. Search Studio provides Google/web search, public Instagram discovery (posts/reels/profiles), and YouTube search in a responsive interface. It calls the same search services as the WhatsApp bot through `POST /api/search`, keeping search behavior and pagination consistent. The website route and API are protected by the same Cloudflare access-cookie gate as the dashboard.
 
 Website search is rate-limited to 25 requests per client address per five minutes. Owner-only bot controls and private user data are not exposed by Search Studio.
+
+The terminal logger records command receipt, execution start/completion, response delivery, elapsed time, and blocked/error outcomes. Search response logs identify whether delivery used carousel, native-flow, or text fallback.
 
 ## YouTube Toolkit
 
