@@ -52,7 +52,7 @@ export class NexoraInstagramService {
       throw new TypeError('Invalid NEXORA command arguments.');
     }
     if (this.child) throw new Error('NEXORA is processing another request. Wait for it to finish.');
-    if (!fs.isFile?.(BRIDGE_PATH) && !fs.existsSync(BRIDGE_PATH)) throw new Error('NEXORA bridge file is missing: ' + BRIDGE_PATH);
+    if (!fs.existsSync(BRIDGE_PATH)) throw new Error('NEXORA bridge file is missing: ' + BRIDGE_PATH);
 
     return new Promise(resolve => {
       let stdout = '';
