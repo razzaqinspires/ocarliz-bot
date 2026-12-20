@@ -51,19 +51,30 @@ export class ContactService {
 
   #resolveIdentity(value) {
     let identity = identityOf(value);
+    const mappings = this.databases.get('jid-mappings');
     if (identity.lid && !identity.pn) {
-      const mapping = this.databases.get('jid-mappings').get(identity.lid);
+      const mapping = mappings.get(identity.lid);
       const pn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
       if (pn) identity = resolveParticipantIdentity({ id: identity.lid, lid: identity.lid, phoneNumber: pn });
     }
-    return identity;
+
+    const reverse = identity.pn ? mappings.get('pn:' + identity.pn) : null;
+    const mappedLids = (reverse?.lids || []).filter(isLidJid);
+    const aliases = unique([...(identity.aliases || []), ...mappedLids, identity.lid]);
+    return {
+      ...identity,
+      lid: identity.lid || mappedLids[0] || null,
+      aliases
+    };
   }
 
   #keys(identity) {
     return unique([
       identity.pn ? 'pn:' + jidNumber(identity.pn) : null,
       identity.lid ? 'lid:' + identity.lid : null,
-      identity.jid ? 'jid:' + normalizeJid(identity.jid) : null
+      ...(identity.aliases || []).filter(isLidJid).map(lid => 'lid:' + lid),
+      identity.jid ? 'jid:' + normalizeJid(identity.jid) : null,
+      ...(identity.aliases || []).map(alias => 'jid:' + normalizeJid(alias))
     ]);
   }
 
@@ -116,7 +127,7 @@ export class ContactService {
     const matches = new Set();
     const index = this.#index();
     const contacts = this.#contacts();
-    for (const alias of [identity.pn, identity.lid, identity.jid].filter(Boolean)) {
+    for (const alias of [identity.pn, identity.lid, identity.jid, ...(identity.aliases || [])].filter(Boolean)) {
       const key = index.get('jid:' + normalizeJid(alias));
       if (key && contacts.has(key)) matches.add(key);
       if (contacts.has(alias)) matches.add(alias); // legacy keys from earlier opt-in versions
@@ -176,7 +187,8 @@ export class ContactService {
       }),
       identity.jid,
       identity.pn,
-      identity.lid
+      identity.lid,
+      ...(identity.aliases || [])
     ]);
     const resolvedName = cleanName(name) || cleanName(merged.name) || null;
     const record = {
