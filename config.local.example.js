@@ -13,5 +13,5 @@ export default Object.freeze({
 
   // Optional override. If ~/ocarliz-bot and ~/nexora-instagram-cli are sibling folders,
   // the bot detects NEXORA automatically. Set this only for a custom installation path.
-  nexoraInstagram: Object.freeze({ enabled: true, root: '' })
+  nexoraInstagram: Object.freeze({})
 });
