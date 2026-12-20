@@ -174,16 +174,6 @@ function parseNews(xml) {
   }
   return unique(out);
 }
-function queryFor(raw, mode) {
-  const q = String(raw || '').trim();
-  if (!q) throw new Error('Masukkan kata kunci pencarian.');
-  if (q.length > 250) throw new Error('Kata kunci maksimal 250 karakter.');
-  if (mode === 'posts') return q + ' site:instagram.com/p/';
-  if (mode === 'reels') return q + ' site:instagram.com/reel/';
-  if (mode === 'profiles') return q + ' site:instagram.com -inurl:/p/ -inurl:/reel/';
-  return q;
-}
-
 function queryFor(raw, mode = 'web') {
   const query = String(raw || '').trim();
   if (!query) throw new Error('Masukkan kata kunci pencarian.');
