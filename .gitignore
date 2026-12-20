@@ -9,3 +9,5 @@ logs/
 *.log
 coverage/
 .DS_Store
+
+.venv-nexora/
