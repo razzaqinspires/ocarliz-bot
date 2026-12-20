@@ -46,7 +46,7 @@ test('menu displays canonical command names but never displays executable aliase
   assert.match(sentText, /\.admin-tool  🛡️/);
   assert.match(sentText, /🛡️ Admin grup/);
   assert.doesNotMatch(sentText, /\.a\b|\.alpha-short|\.b\b/);
-  assert.match(sentText, /2 perintah utama tersedia dalam 2 kategori/);
+  assert.match(sentText, /3 perintah utama tersedia dalam 3 kategori/);
   assert.equal(bannerArgs.total, 3);
   assert.equal(bannerArgs.categoryCount, 3);
   assert.deepEqual(
