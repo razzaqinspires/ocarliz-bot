@@ -457,3 +457,23 @@ nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli'
 Or set `NEXORA_INSTAGRAM_ROOT` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
 
 Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
+
+## NEXORA Instagram CLI controls
+
+The owner command directory lists the NEXORA integration and its supported subcommands under **KONTROL OWNER**:
+
+```text
+.nexoraig status
+.nexoraig login
+.nexoraig doctor
+.nexoraig permission status
+.nexoraig permission enable
+.nexoraig permission disable
+.nexoraig queue
+.nexoraig once
+.nexoraig autopilot status
+.nexoraig autopilot start
+.nexoraig autopilot stop
+```
+
+The integration is owner-only. Login is performed in the NEXORA host terminal; WhatsApp Autopilot remains dry-run only and does not publish to Instagram.
