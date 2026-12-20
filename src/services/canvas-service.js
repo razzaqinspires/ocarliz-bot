@@ -86,7 +86,7 @@ export class CanvasService {
   async menuBanner({ template = 'purple' }) {
     // The supplied PNG is the complete menu composition. Return its original
     // pixels without overlay, tint, scaling, or a generated substitute.
-    const allowed = new Set(['purple', 'red', 'green', 'cyan']);
+    const allowed = new Set(['purple', 'red', 'green']);
     if (!allowed.has(template)) {
       throw new Error('Unknown official menu template: ' + String(template));
     }
