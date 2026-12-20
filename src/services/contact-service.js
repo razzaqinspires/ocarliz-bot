@@ -275,7 +275,7 @@ export class ContactService {
 
   setDiscoverable(value, enabled, name = null) {
     return this.#serialize(async () => {
-      const identity = identityOf(value);
+      const identity = this.#resolveIdentity(value);
       const matches = this.#findKeys(identity);
       const key = matches[0] || this.#keys(identity)[0];
       if (!key) return null;
@@ -298,14 +298,15 @@ export class ContactService {
   }
 
   get(value) {
-    const identity = identityOf(value);
+    const identity = this.#resolveIdentity(value);
     const keys = this.#findKeys(identity);
     return keys.length ? this.#contacts().get(keys[0]) : null;
   }
 
   findDiscoverable(query = '', { exclude = null, limit = 5 } = {}) {
     const needle = String(query || '').trim().toLowerCase();
-    const excluded = new Set([exclude?.pn, exclude?.lid, exclude?.jid].filter(Boolean).map(normalizeJid));
+    const excludedIdentity = exclude ? this.#resolveIdentity(exclude) : {};
+    const excluded = new Set([excludedIdentity.pn, excludedIdentity.lid, excludedIdentity.jid].filter(Boolean).map(normalizeJid));
     const candidates = this.#contacts().values().filter(record => {
       if (!record || typeof record !== 'object' || record.kind === 'index' || !record.optIn || !record.phone) return false;
       if (this.#aliases(record).some(alias => excluded.has(alias))) return false;
