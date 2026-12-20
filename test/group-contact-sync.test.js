@@ -71,6 +71,7 @@ test('group performs one initial metadata snapshot, then applies incremental add
 
   await groups.updateParticipants(groupId, 'remove', [lidB]);
   assert.equal(groups.get(groupId).participants.length, 2);
+  assert.equal(groups.get(groupId).participantCount, 2);
   assert.equal(contacts.stats().total, 2);
   assert.equal(contacts.get({ id: pnB }), null);
 
@@ -108,4 +109,21 @@ test('only anti-link and anti-bad-word move to the group-admin permission tier',
   assert.equal(mute.ownerOnly, true);
   assert.notEqual(mute.adminOnly, true);
   assert.equal(welcome.adminOnly, true);
+});
+
+test('admin promotion and demotion update group permission metadata incrementally', async t => {
+  const { groups } = await fixture(t);
+  const groupId = '120363000000000021@g.us';
+  const pn = '6285550001111@s.whatsapp.net';
+  const sock = { async groupMetadata() { return { subject: 'Admin Test', participants: [{ id: pn, phoneNumber: pn }] }; } };
+
+  await groups.ensure(sock, groupId);
+  assert.equal(groups.isAdmin(groups.get(groupId), pn), false);
+
+  await groups.updateParticipants(groupId, 'promote', [pn]);
+  assert.equal(groups.get(groupId).participantCount, 1);
+  assert.equal(groups.isAdmin(groups.get(groupId), pn), true);
+
+  await groups.updateParticipants(groupId, 'demote', [pn]);
+  assert.equal(groups.isAdmin(groups.get(groupId), pn), false);
 });
