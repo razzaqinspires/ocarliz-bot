@@ -1,25 +1,20 @@
-# Official Ocarliz Menu PNG Variants
+# Ocarliz Menu — Official Original PNGs
 
-The menu renderer uses exactly three owner-supplied PNG files in this folder:
+Install the three PNG files from `ocarliz-menu-final-png.zip` supplied in the project conversation into this exact directory.
 
+Required files:
 - `ocarliz-menu-purple.png`
 - `ocarliz-menu-red.png`
 - `ocarliz-menu-green.png`
 
-All files are 1536 × 864 (16:9). On each `.menu` invocation, the bot selects one of the three images uniformly at random and sends the image as-is. The renderer does not redraw, tint, crop, stretch, regenerate, or overlay substitute artwork.
+Each source is 1536 × 864 (16:9). Each contains the complete artwork. The random menu renderer selects one full image per `.menu` invocation. It must not generate a new layout, tint the image, crop it, stretch it, repaint embedded labels, or substitute the older SVG design.
 
-## Coordinate reference
+Coordinate reference (top-left origin):
+- Neural emblem: center (270, 432), radius approximately 204.
+- Status pill: (1075, 42), 414 × 40.
+- Catalogue panel: (1095, 321), 373 × 226.
+- Main identity band: x 497–1047, y 345–490.
+- Category rail: (170, 716), 1196 × 76.
+- Footer center: (768, 819).
 
-Coordinates use the original image's top-left corner as origin.
-
-| Region | Position | Treatment |
-|---|---:|---|
-| Canvas | 1536 × 864 | Preserve native aspect ratio |
-| Neural emblem | center (270, 432), radius ≈ 204 | Embedded in image |
-| Status pill | x 1075, y 42, 414 × 40 | Embedded in image |
-| Catalogue panel | x 1095, y 321, 373 × 226 | Embedded in image |
-| Main identity area | x 497–1047, y 345–490 | Embedded in image |
-| Category rail | x 170, y 716, 1196 × 76 | Embedded in image |
-| Footer | center x 768, y ≈ 819 | Embedded in image |
-
-The command directory is sent as a regular WhatsApp text message after the banner. It must not paint text over these final composed images. If a PNG is missing, the command may send the text directory with an asset warning; it must never generate a substitute design.
+The artwork's labels and visual components are part of the image. Live command totals and the detailed command directory remain in the following regular WhatsApp text message. If assets are missing or invalid, the renderer returns no image and the bot sends the text directory with an explicit warning.
