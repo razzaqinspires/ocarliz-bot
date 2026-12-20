@@ -219,10 +219,11 @@ export function buildCarouselButton(button) {
     const url = safeCarouselUrl(button.url);
     if (!url) return null;
     return {
-      name: 'open_webview',
+      name: 'cta_url',
       buttonParamsJson: JSON.stringify({
-        title: text || 'Buka tautan',
-        link: { in_app_webview: true, url }
+        display_text: text || 'Buka tautan',
+        url,
+        merchant_url: url
       })
     };
   }
@@ -314,15 +315,26 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
   const baseUrl = app.publicBaseUrl || (app.cloudflareTunnel?.enabled ? '' : app.config.publicBaseUrl);
   const pageName = plugin.hidden || plugin.ownerOnly ? 'menu' : plugin.name;
   const commandUrl = baseUrl ? baseUrl + '/commands/' + encodeURIComponent(pageName) : undefined;
-  const send = (content, options = {}) => sendCommandMessage({
-    app,
-    sock,
-    chatId: serialized.chatId,
-    message,
-    commandUrl,
-    text: content,
-    options
-  });
+  const send = async (content, options = {}) => {
+    const response = await sendCommandMessage({
+      app,
+      sock,
+      chatId: serialized.chatId,
+      message,
+      commandUrl,
+      text: content,
+      options
+    });
+    app.logger?.info?.({
+      command: plugin.name,
+      senderName: serialized.pushName,
+      chatType: serialized.isGroup ? 'group' : 'private',
+      chatId: serialized.chatId,
+      transport: options.nativeButtons?.length || options.quickReplies?.length || options.urlButton || options.urlButtons?.length ? 'native-flow' : 'message',
+      messageId: response?.key?.id || response?.id || null
+    }, 'Command response sent');
+    return response;
+  };
   const quotedRaw = serialized.quoted?.raw || serialized.quoted?.message || null;
   const quotedMessage = quotedRaw ? {
     key: serialized.quoted.key || { remoteJid: serialized.chatId, id: serialized.quoted.stanzaId },
@@ -359,6 +371,7 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
       sock,
       chatId: serialized.chatId,
       message,
+      command: plugin.name,
       pushName: serialized.pushName,
       ...payload
     }),
