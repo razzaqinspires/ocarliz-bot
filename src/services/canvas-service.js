@@ -84,8 +84,8 @@ export class CanvasService {
   }
 
   async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {
-    // The supplied PNG is the complete menu composition. Return its original
-    // pixels without overlay, tint, scaling, or a generated substitute.
+    // The supplied PNG remains the full composition. Draw only live values
+    // into the intentionally blank title, catalogue and category-tab zones.
     const allowed = new Set(['purple', 'red', 'green']);
     if (!allowed.has(template)) {
       throw new Error('Unknown official menu template: ' + String(template));
@@ -134,7 +134,7 @@ export class CanvasService {
 
     // Main product identity: occupies the empty center strip between the
     // pre-printed architecture captions. The reference artwork remains intact.
-    draw('OCARLIZ BOT', 497, 450, 'bold 88px OcarlizSans, Arial, sans-serif', '#f8fbff', 'left', 540);
+    draw('OCARLIZ BOT', 497, 450, 'bold 76px OcarlizSans, Arial, sans-serif', '#f8fbff', 'left', 550);
 
     // Live command catalogue inside the outlined right panel.
     // The header and panel frame are already part of the original background.
