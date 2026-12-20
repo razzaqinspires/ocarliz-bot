@@ -39,6 +39,7 @@ const CATEGORY_ICONS = {
 };
 
 const OWNER_MARKER = '◆';
+const ADMIN_MARKER = '🛡️';
 
 // Explicit menu tags are retained as a fallback for public aliases that may
 // not be returned as independent entries by CommandRegistry.list().
@@ -74,7 +75,7 @@ export default {
     const entries = [];
     const seen = new Set();
 
-    const addEntry = (name, category, ownerOnly, registered = true) => {
+    const addEntry = (name, category, ownerOnly, adminOnly = false) => {
       const commandName = String(name || '').toLowerCase().replace(/^\./, '');
       if (!/^[a-z0-9_-]{1,32}$/.test(commandName) || seen.has(commandName)) return;
       if (hiddenCommands.includes(commandName)) return;
@@ -84,13 +85,13 @@ export default {
         name: prefix + commandName,
         category: category || 'SYSTEM',
         ownerOnly: Boolean(ownerOnly),
-        registered
+        adminOnly: Boolean(adminOnly)
       });
     };
 
     // Only canonical plugin commands are shown. Executable aliases remain usable but hidden from the menu.
     for (const plugin of plugins) {
-      addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, true);
+      addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, plugin.adminOnly);
     }
 
     const grouped = new Map();
@@ -109,9 +110,8 @@ export default {
       )
     }));
 
-    const hasOwnerCommands = menuGroups.some(group =>
-      group.commands.some(command => command.ownerOnly)
-    );
+    const hasOwnerCommands = menuGroups.some(group => group.commands.some(command => command.ownerOnly));
+    const hasAdminCommands = menuGroups.some(group => group.commands.some(command => command.adminOnly));
 
     const profile = await ctx.app.users.getStatus(ctx.senderId);
     const level = levelFromXp(profile.xp || 0);
@@ -171,13 +171,12 @@ export default {
       ...menuGroups.flatMap(group => [
         group.icon + ' *' + group.label + '*  (' + group.commands.length + ')',
         ...group.commands.map(command =>
-          '› ' + command.name + (command.ownerOnly ? '  ' + OWNER_MARKER : '')
+          '› ' + command.name + (command.ownerOnly ? '  ' + OWNER_MARKER : command.adminOnly ? '  ' + ADMIN_MARKER : '')
         ),
         ''
       ]),
-      ...(hasOwnerCommands
-        ? [OWNER_MARKER + ' Khusus owner — hanya dapat digunakan pemilik bot.', '']
-        : []),
+      ...(hasOwnerCommands ? [OWNER_MARKER + ' Khusus owner — hanya pemilik bot.', ''] : []),
+      ...(hasAdminCommands ? [ADMIN_MARKER + ' Admin grup — hanya admin grup atau owner bot.', ''] : []),
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.',
       '',
       'OCARLIZ BOT  •  ' + template.toUpperCase() + ' THEME',
