@@ -36,3 +36,11 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification
 - Pending GitHub Actions CI for the implementation commit.
 - Target-host Instagram login and WhatsApp client rendering are not verified by offline tests.
+
+## Carousel text sanitizer correction — 20 December 2026
+
+- Root cause: title/subtitle normalization used an over-escaped character class, which matched literal backslashes and the letters `r` and `n`; ordinary words therefore lost those letters.
+- Corrected both normalizers in `src/core/command-context.js` to use `/[\\r\\n]+/g`, replacing actual CR/LF sequences only.
+- Commit: `41420d8aff3d65830a62b1c65176988d8bd9d444`.
+- Verified the updated source on GitHub contains the corrected regex in both title and subtitle paths.
+- Automated Actions run was not returned for this commit; local Termux `npm test` and `npm run check` remain pending. Do not mark the full suite as passed until the user runs them.
