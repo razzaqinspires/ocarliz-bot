@@ -79,9 +79,11 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
   - Documented live once versus dry-run behavior and the remaining content-use authorization requirement.
 
 ### Permission and publication behavior
-- A disabled Permission Gate remains a debugging bypass for preparation/download workflows, not authorization to publish third-party media.
-- Live one-shot passes through to NEXORA `autopilot --once`; the NEXORA CLI requires Permission Gate ENABLED and valid content-use rights for each candidate.
-- There is no separate manual queue-approval step after the authorization check succeeds. This separates creator-rights validation from queue confirmation.
+- With Permission Gate ENABLED, each candidate must have valid content-use permission records.
+- With Gate DISABLED, the explicit owner override bypasses per-Reel permission records and manual queue confirmation; each bypass is written to NEXORA's local audit log.
+- In live mode, previously prepared `pending_approval` jobs are promoted to `queued` with bypass metadata and audit records. Scheduled uploads still pass through media, path, session, and upload validation.
+- Use the bypass only for content the account owner owns or already has permission to publish. The Gate defaults to ENABLED; enabling it restores per-Reel record checks.
+- No separate manual queue-confirmation step is required for live Autopilot once the owner chooses this mode.
 - No real Instagram publication was performed.
 
 ### Validation
@@ -96,3 +98,12 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 2. Pull the PR branch into the target runtime and verify `config.local.js` points to the expected NEXORA checkout.
 3. Verify the local NEXORA CLI HEAD matches the inspected branch and that the reported stale error text no longer appears.
 4. For live publication, enable Permission Gate and ensure discovered content is owned or licensed and has valid records; use `.nexoraig autopilot dry-run` while debugging with the Gate disabled.
+
+
+## NEXORA Permission Gate behavior alignment — 20 December 2026
+
+- Updated `src/plugins/user/nexoraig.js` and README to match the NEXORA CLI owner override behavior.
+- `.nexoraig autopilot once` is live one-shot. When Gate is disabled, it can bypass per-Reel permission registry checks and queue confirmation under the owner override. NEXORA records every bypass locally.
+- Gate enabled continues to require per-Reel permission records. Gate default remains enabled.
+- Dry-run commands remain non-publishing. No real Instagram upload was performed.
+- Related NEXORA CLI PR #3: https://github.com/razzaqinspires/nexora-instagram-cli/pull/3 (draft; CI re-running).
