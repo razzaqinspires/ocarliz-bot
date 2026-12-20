@@ -14,7 +14,7 @@ function prune(now = Date.now()) {
 }
 
 function compact(value, max = 72) {
-  return String(value ?? '').replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 export function saveSearchListSelection({ chatId, senderId, kind, payload, ttlMs = DEFAULT_TTL_MS }) {
