@@ -10,7 +10,7 @@ function normalizePhoneJid(value) {
 
 function identityOf(value = {}) {
   const input = typeof value === 'string' ? { id: value } : { ...(value || {}) };
-  const pn = normalizePhoneJid(input.participantPn || input.phoneNumber || input.pn || input.senderPn || '');
+  const pn = normalizePhoneJid(input.participantPn || input.phoneNumber || input.pn || input.senderPn || input.phoneJid || input.phone || '');
   if (pn) input.phoneNumber = pn;
   const direct = normalizePhoneJid(input.id || input.jid || input.senderId || '');
   if (direct && !input.phoneNumber) input.phoneNumber = direct;
