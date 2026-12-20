@@ -38,7 +38,7 @@ function cleanOutput(value, max = 6000) {
 }
 
 export class NexoraInstagramService {
-  constructor({ config, logger, pythonBin = process.env.PYTHON_BIN || process.env.PYTHON || 'python' }) {
+  constructor({ config, logger, pythonBin = process.env.PYTHON_BIN || process.env.PYTHON || (fs.existsSync(path.join(PROJECT_ROOT, '.venv-nexora', 'bin', 'python')) ? path.join(PROJECT_ROOT, '.venv-nexora', 'bin', 'python') : 'python') }) {
     this.config = config;
     this.logger = logger;
     this.pythonBin = pythonBin;
