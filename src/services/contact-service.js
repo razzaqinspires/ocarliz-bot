@@ -12,9 +12,11 @@ function identityOf(value = {}) {
   const input = typeof value === 'string' ? { id: value } : { ...(value || {}) };
   const pn = normalizePhoneJid(input.participantPn || input.phoneNumber || input.pn || input.senderPn || input.phoneJid || input.phone || '');
   if (pn) input.phoneNumber = pn;
-  const direct = normalizePhoneJid(input.id || input.jid || input.senderId || '');
+  const directValue = input.id || input.jid || input.senderId || '';
+  const direct = normalizePhoneJid(directValue);
   if (direct && !input.phoneNumber) input.phoneNumber = direct;
-  const lid = input.lid || input.senderLid || input.participant || null;
+  if (directValue && !input.id) input.id = normalizeJid(directValue);
+  const lid = input.lid || input.senderLid || input.participant || (isLidJid(input.id) ? input.id : null);
   if (lid) input.lid = normalizeJid(lid);
   return resolveParticipantIdentity(input);
 }
@@ -65,19 +67,31 @@ export class ContactService {
   async rebuildIndex() {
     return this.#serialize(async () => {
       const contacts = this.#contacts();
+      const legacyEntries = contacts.entries();
+      for (const [, record] of legacyEntries) {
+        if (!record || typeof record !== 'object' || record.kind === 'index') continue;
+        const identity = identityOf(record);
+        if (identity.pn || identity.lid) {
+          await this.#saveIdentity(identity, { name: record.name, source: 'migration' });
+        }
+      }
+
       const index = this.#index();
       let written = 0;
       for (const [key, record] of contacts.entries()) {
         if (!record || typeof record !== 'object' || record.kind === 'index') continue;
-        const canonical = key.startsWith('pn:') || key.startsWith('lid:') || key.startsWith('jid:')
-          ? key
-          : this.#keys(identityOf(record))[0] || key;
         for (const alias of this.#aliases(record)) {
-          await index.set('jid:' + alias, canonical);
-          written++;
+          const aliasKey = 'jid:' + alias;
+          if (index.get(aliasKey) !== key) {
+            await index.set(aliasKey, key);
+            written++;
+          }
         }
         const phone = record.phone || jidNumber(record.phoneJid);
-        if (phone) await index.set('phone:' + String(phone).replace(/\D/g, ''), canonical);
+        if (phone && index.get('phone:' + String(phone)) !== key) {
+          await index.set('phone:' + String(phone), key);
+          written++;
+        }
       }
       this.logger?.info?.({ entries: written, contacts: contacts.size }, 'Contact identity index rebuilt');
       return { contacts: contacts.size, aliases: written };
@@ -170,12 +184,32 @@ export class ContactService {
       updatedAt: now
     };
 
+    const previous = existing.find(item => item.key === key)?.value || (existing.length === 1 ? existing[0].value : null);
+    const materialChanged = !previous
+      || previous.jid !== record.jid
+      || previous.phoneJid !== record.phoneJid
+      || previous.phone !== record.phone
+      || previous.lid !== record.lid
+      || previous.name !== record.name
+      || JSON.stringify(previous.groups || []) !== JSON.stringify(record.groups || [])
+      || JSON.stringify(previous.aliases || []) !== JSON.stringify(record.aliases || [])
+      || Boolean(previous.optIn) !== record.optIn
+      || Boolean(previous.sources?.privateChat) !== record.sources.privateChat
+      || Boolean(previous.sources?.addressBook) !== record.sources.addressBook;
+    const refreshDue = !previous || now - Number(previous.lastSeenAt || 0) >= 6 * 60 * 60 * 1000;
+    if (matches.length === 1 && matches[0] === key && !materialChanged && !refreshDue) return previous;
+
     for (const oldKey of matches) {
       if (oldKey !== key) await contacts.delete(oldKey);
     }
     await contacts.set(key, record);
-    for (const alias of aliases) await index.set('jid:' + normalizeJid(alias), key);
-    if (record.phone) await index.set('phone:' + record.phone, key);
+    for (const alias of aliases) {
+      const aliasKey = 'jid:' + normalizeJid(alias);
+      if (index.get(aliasKey) !== key) await index.set(aliasKey, key);
+    }
+    if (record.phone && index.get('phone:' + record.phone) !== key) {
+      await index.set('phone:' + record.phone, key);
+    }
     return record;
   }
 
