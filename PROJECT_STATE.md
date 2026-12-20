@@ -124,7 +124,7 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - OCARLIZ now checks for a sibling ../nexora-instagram-cli directory relative to the bot repository.
 - Auto-discovery is accepted only when package.json, src/cli.js, and python/nexora_instagram_auth/cli.py exist. The service still performs its existing root validation before spawning the CLI.
 - When the sibling installation is detected, the integration defaults to enabled and uses the resolved absolute path.
-- An explicit private config.local.js override still takes precedence, including an explicit disable or a custom root path.
+- A custom private root path still takes precedence. Legacy config.local.js entries with enabled:false no longer block sibling auto-discovery; explicit opt-out uses nexoraInstagram.disabled: true.
 - No private configuration, account data, Instagram session, or credential was added to Git.
 - README and example configuration explain automatic discovery and custom-path override behavior.
 
@@ -137,9 +137,11 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 ### Git status
 - Branch: feature/search-v2-button-list
 - Previous verified branch HEAD: b03073cc9367087bcf61b0ca748a8393f9fe3d68
-- Latest code/config commit: a04c196ec66e0e031946b344038e5d30fc36abc2
+- Initial code/config commit: a04c196ec66e0e031946b344038e5d30fc36abc2
+- Legacy-config compatibility fix: 89fe23479341738673bddb74cddf700645eab178
 - Example configuration correction: 0e252084f66932b9574f77e1174c85fca99bba6e
-- README commit: 18268f307b8c4a72d3a1d2a6a11281d28813a310
+- README update: 0d9e91ce2c159aa05799c9782bb1e94df9031bf6
+- Previous README commit: 18268f307b8c4a72d3a1d2a6a11281d28813a310
 - No merge to main was performed.
 
 ### Verification status
