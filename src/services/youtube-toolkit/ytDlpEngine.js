@@ -21,8 +21,13 @@ export function parseProgressLine(line = '') {
 function appendJavaScriptRuntimeArgs(args) {
   const runtime = String(process.env.YT_DLP_JS_RUNTIME ?? 'node').trim();
   const remoteComponents = String(process.env.YT_DLP_REMOTE_COMPONENTS ?? 'ejs:github').trim();
-  if (runtime && runtime.toLowerCase() !== 'off') args.push('--js-runtimes', runtime);
-  if (remoteComponents && remoteComponents.toLowerCase() !== 'off') args.push('--remote-components', remoteComponents);
+  if (runtime && runtime.toLowerCase() !== 'off') {
+    const runtimeArg = runtime === 'node' ? 'node:' + process.execPath : runtime;
+    args.push('--js-runtimes', runtimeArg);
+  }
+  if (remoteComponents && remoteComponents.toLowerCase() !== 'off') {
+    args.push('--remote-components', remoteComponents);
+  }
   return args;
 }
 
