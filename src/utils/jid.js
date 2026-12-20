@@ -52,8 +52,8 @@ export function safeMentionJid(value) {
 function normalizeIdentityCandidate(value) {
   const normalized = normalizeJid(value);
   if (isPnJid(normalized) || isLidJid(normalized)) return normalized;
-  const digits = String(value || '').replace(/\\D/g, '');
-  return /^\\d{7,15}$/.test(digits) ? digits + PN_SUFFIX : normalized;
+  const digits = String(value || '').replace(/\D/g, '');
+  return /^\d{7,15}$/.test(digits) ? digits + PN_SUFFIX : normalized;
 }
 
 export function resolveParticipantIdentity(participant = {}) {
