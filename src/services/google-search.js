@@ -205,16 +205,24 @@ export class GoogleProvider {
   async search(query, { lang = 'id', region = 'ID', limit = 10, offset = 0, timeoutMs = 10000 } = {}) {
     const params = new URLSearchParams({
       q: query,
-      num: String(Math.min(30, Math.max(10, limit))),
+      num: String(Math.min(50, Math.max(10, limit))),
       hl: lang,
       gl: region,
+      gbv: '1',
       start: String(Math.max(0, offset))
     });
+    const userAgents = [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+    ];
+    const userAgent = userAgents[Math.floor(Math.random() * userAgents.length)];
     const html = await fetchText('https://www.google.com/search?' + params.toString(), {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'User-Agent': userAgent,
         'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9,en;q=0.8',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        Cookie: 'CONSENT=YES+cb.20210720-07-p0.en+FX+410'
       }
     }, timeoutMs);
     if (/unusual traffic|captcha|sorry\/index|automated queries/i.test(html)) {
