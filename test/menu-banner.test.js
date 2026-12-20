@@ -24,7 +24,7 @@ test('menu banner uses the exact PNG asset when installed and never generates a 
   assert.equal(decoded.height, 864);
 });
 
-test('menu banner accepts only the four owner-supplied random variants', async () => {
+test('menu banner accepts only the three latest owner-supplied random variants', async () => {
   const canvas = new CanvasService();
   for (const template of variants) {
     const image = await canvas.menuBanner({ template });
