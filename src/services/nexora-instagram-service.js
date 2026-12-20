@@ -28,7 +28,7 @@ export function isNexoraIntegrationEnabled(config = {}) {
 }
 
 function cleanOutput(value, max = 10000) {
-  return String(value || '').replace(/\\u001b\\[[0-?]*[ -/]*[@-~]/g, '').replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]/g, '').slice(-max);
+  return String(value || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').slice(-max);
 }
 
 function validateRoot(root) {
