@@ -402,7 +402,6 @@ Commands:
 - `.gsearch kata kunci` — general web search.
 - `.gsearch AI Indonesia --news` — Google News RSS.
 - `.gsearch kata kunci --provider auto|google|ddg|bing|news --limit 5 --page 2` — choose provider, result count, and page.
-- `.gsearch kata kunci --provider google|ddg|news --limit 5 --page 2` — choose provider, result count, and page.
 - `.igsearch kata kunci posts` — public Instagram posts indexed by search engines.
 - `.igsearch kata kunci reels` — indexed public Reels.
 - `.igsearch kata kunci profiles` — indexed public profiles.
