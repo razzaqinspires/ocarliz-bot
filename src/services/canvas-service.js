@@ -83,7 +83,7 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
-  async menuBanner({ name, owner = 'Arifi Razzaq', menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE' }) {
+  async menuBanner({ name, owner = 'Arifi Razzaq', menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', palette = {} }) {
     const W = 1536, H = 864;
     const canvas = createCanvas(W, H);
     const ctx = canvas.getContext('2d');
@@ -114,6 +114,17 @@ export class CanvasService {
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     }
 
+    // Apply the selected color treatment over the supplied reference template.
+    // The template's geometry and typography remain intact while every invocation
+    // receives a different accent family.
+    if (palette.overlay) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'color';
+      ctx.fillStyle = palette.overlay;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
     const safeTotal = Math.max(0, Number(total) || 0);
     const safeCategories = Math.max(0, Number(categoryCount) || 0);
     const sorted = [...menuGroups].sort((a, b) => (b.commands?.length || 0) - (a.commands?.length || 0));
@@ -124,7 +135,7 @@ export class CanvasService {
     text(safeTotal.toLocaleString('id-ID') + ' COMMANDS', pxX(.733), pxY(.475),
       'bold 27px OcarlizSans, Arial, sans-serif', '#f2fbff', 'left', pxX(.205));
     text(safeCategories + ' CATEGORIES', pxX(.733), pxY(.516),
-      'bold 17px OcarlizSans, Arial, sans-serif', '#66e4cb', 'left', pxX(.205));
+      'bold 17px OcarlizSans, Arial, sans-serif', palette.accent || '#66e4cb', 'left', pxX(.205));
     text('VISIBLE ENTRIES: ' + totalVisible.toLocaleString('id-ID'),
       pxX(.733), pxY(.545), '14px OcarlizSans, Arial, sans-serif', '#b9d5e4', 'left', pxX(.205));
 
@@ -142,12 +153,12 @@ export class CanvasService {
       const x = railX + index * (chipW + gap);
       const active = index === 0;
       panel(x, railY - 30, chipW, chipH, 9,
-        active ? 'rgba(27,89,112,.92)' : 'rgba(30,53,72,.92)',
-        active ? 'rgba(92,230,246,.88)' : 'rgba(136,178,202,.35)');
+        active ? (palette.panel || 'rgba(27,89,112,.92)') : 'rgba(30,53,72,.92)',
+        active ? (palette.border || 'rgba(92,230,246,.88)') : 'rgba(136,178,202,.35)');
       const label = String(group.label || group.key || 'CATEGORY').toUpperCase();
       text(label, x + chipW / 2, railY - 8,
         'bold 12px OcarlizSans, Arial, sans-serif',
-        active ? '#d9fbff' : '#d2e2ec', 'center', chipW - 12);
+        active ? (palette.secondary || '#d9fbff') : '#d2e2ec', 'center', chipW - 12);
     });
     if (topCategories.length < 7) {
       for (let index = topCategories.length; index < 7; index++) {
@@ -158,7 +169,7 @@ export class CanvasService {
       }
     }
     text('OPERATIONAL  •  ' + String(status).toUpperCase() + '  •  ' + safeTotal + ' COMMANDS READY',
-      W / 2, pxY(.947), '14px OcarlizSans, Arial, sans-serif', '#b5d0df', 'center', pxX(.7));
+      W / 2, pxY(.947), '14px OcarlizSans, Arial, sans-serif', palette.secondary || '#b5d0df', 'center', pxX(.7));
     return canvas.toBuffer('image/png');
   }
 
