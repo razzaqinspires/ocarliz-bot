@@ -83,91 +83,26 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
-  async menuBanner({ name, owner = 'Arifi Razzaq', menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', palette = {} }) {
-    const W = 1536, H = 864;
-    const canvas = createCanvas(W, H);
-    const ctx = canvas.getContext('2d');
-    const pxX = ratio => W * ratio;
-    const pxY = ratio => H * ratio;
-    const panel = (x, y, w, h, r, fill, stroke = 'rgba(107,211,239,.48)') => {
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-      ctx.fillStyle = fill; ctx.fill();
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
-    };
-    const fit = (value, font, maxWidth) => {
-      ctx.font = font;
-      let text = String(value ?? '—');
-      while (text.length > 2 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2) + '…';
-      return text;
-    };
-    const text = (value, x, y, font, color, align = 'left', maxWidth = Infinity) => {
-      ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
-      ctx.textBaseline = 'alphabetic'; ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
-    };
-
+  async menuBanner({ template = 'purple' }) {
+    // The supplied PNG is the complete menu composition. Return its original
+    // pixels without overlay, tint, scaling, or a generated substitute.
+    const allowed = new Set(['purple', 'red', 'green', 'cyan']);
+    if (!allowed.has(template)) {
+      throw new Error('Unknown official menu template: ' + String(template));
+    }
+    const file = path.join(ROOT, 'menu', 'templates', 'ocarliz-menu-' + template + '.png');
+    let image;
     try {
-      const template = await loadImage(path.join(ROOT, 'menu', 'template.svg'));
-      ctx.drawImage(template, 0, 0, W, H);
+      image = await loadImage(file);
     } catch (error) {
-      throw new Error('Official menu template asset is required: assets/menu/template.svg', { cause: error });
+      throw new Error('Official menu PNG asset is missing: ' + file, { cause: error });
     }
-
-    // Apply the selected color treatment over the supplied reference template.
-    // The template's geometry and typography remain intact while every invocation
-    // receives a different accent family.
-    if (palette.overlay) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'color';
-      ctx.fillStyle = palette.overlay;
-      ctx.fillRect(0, 0, W, H);
-      ctx.restore();
+    if (image.width !== 1536 || image.height !== 864) {
+      throw new Error('Official menu template must be 1536x864: ' + file);
     }
-
-    const safeTotal = Math.max(0, Number(total) || 0);
-    const safeCategories = Math.max(0, Number(categoryCount) || 0);
-    const sorted = [...menuGroups].sort((a, b) => (b.commands?.length || 0) - (a.commands?.length || 0));
-    const topCategories = sorted.slice(0, 7);
-    const totalVisible = menuGroups.reduce((sum, group) => sum + (group.commands?.length || 0), 0);
-
-    // Dynamic command inventory in the right-side catalogue panel.
-    text(safeTotal.toLocaleString('id-ID') + ' COMMANDS', pxX(.733), pxY(.475),
-      'bold 27px OcarlizSans, Arial, sans-serif', '#f2fbff', 'left', pxX(.205));
-    text(safeCategories + ' CATEGORIES', pxX(.733), pxY(.516),
-      'bold 17px OcarlizSans, Arial, sans-serif', palette.accent || '#66e4cb', 'left', pxX(.205));
-    text('VISIBLE ENTRIES: ' + totalVisible.toLocaleString('id-ID'),
-      pxX(.733), pxY(.545), '14px OcarlizSans, Arial, sans-serif', '#b9d5e4', 'left', pxX(.205));
-
-    // Add the live greeting below the static product title without obscuring its typography.
-    text('WELCOME, ' + String(name || 'USER').toUpperCase(),
-      pxX(.324), pxY(.655), 'bold 17px OcarlizSans, Arial, sans-serif',
-      '#d6f3fb', 'left', pxX(.34));
-    text('OWNER: ' + owner + (time ? '  •  ' + time : ''),
-      pxX(.324), pxY(.69), '13px OcarlizSans, Arial, sans-serif', '#84b6cc', 'left', pxX(.34));
-
-    // The lower navigation rail shows the seven busiest real command categories.
-    const railX = pxX(.118), railY = pxY(.852), railW = pxX(.764);
-    const gap = 12, chipW = (railW - gap * 6) / 7, chipH = 34;
-    topCategories.forEach((group, index) => {
-      const x = railX + index * (chipW + gap);
-      const active = index === 0;
-      panel(x, railY - 30, chipW, chipH, 9,
-        active ? (palette.panel || 'rgba(27,89,112,.92)') : 'rgba(30,53,72,.92)',
-        active ? (palette.border || 'rgba(92,230,246,.88)') : 'rgba(136,178,202,.35)');
-      const label = String(group.label || group.key || 'CATEGORY').toUpperCase();
-      text(label, x + chipW / 2, railY - 8,
-        'bold 12px OcarlizSans, Arial, sans-serif',
-        active ? (palette.secondary || '#d9fbff') : '#d2e2ec', 'center', chipW - 12);
-    });
-    if (topCategories.length < 7) {
-      for (let index = topCategories.length; index < 7; index++) {
-        const x = railX + index * (chipW + gap);
-        panel(x, railY - 30, chipW, chipH, 9, 'rgba(30,53,72,.56)', 'rgba(136,178,202,.2)');
-        text('COMING SOON', x + chipW / 2, railY - 8,
-          '11px OcarlizSans, Arial, sans-serif', '#7896aa', 'center', chipW - 12);
-      }
-    }
-    text('OPERATIONAL  •  ' + String(status).toUpperCase() + '  •  ' + safeTotal + ' COMMANDS READY',
-      W / 2, pxY(.947), '14px OcarlizSans, Arial, sans-serif', palette.secondary || '#b5d0df', 'center', pxX(.7));
+    const canvas = createCanvas(1536, 864);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
     return canvas.toBuffer('image/png');
   }
 
