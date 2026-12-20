@@ -282,7 +282,7 @@ export class MessageHandler {
       && args.length === 1
       && ['on', 'off'].includes(String(args[0]).toLowerCase());
     const canControlMute = isOwner || isEbotMuteControl;
-    const isAdmin = Boolean(group && (isOwner || isEbotMuteControl || this.app.groups.isAdmin(group, serialized.senderId)));
+    const isAdmin = Boolean(group && (isOwner || isEbotMuteControl || this.app.groups.isAdmin(group, serialized.senderId, serialized.senderPn, serialized.senderLid)));
     if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) return;
     if (plugin.groupOnly && !serialized.isGroup) return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
     if (plugin.adminOnly && !isAdmin) return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
