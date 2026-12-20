@@ -156,3 +156,34 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 2. Run npm ci, npm run check, and npm test.
 3. Restart OCARLIZ, then verify .nexoraig status and .nexoraig doctor.
 4. Only after status reports the integration ready, start .nexoraig autopilot start if desired.
+
+## NEXORA root discovery follow-up — 20 December 2026
+
+### Reported runtime issue
+- Owner reported that WhatsApp still showed Integration DISABLED and Root (not configured) after the previous auto-discovery change.
+- This indicates the actual Termux folder layout was not covered by the original sibling-only candidate, or the local bot was still running an older revision. The report does not establish which condition occurred.
+
+### Follow-up implementation
+- NEXORA root discovery now checks, in order: private config.local.js root, NEXORA_INSTAGRAM_ROOT, the sibling ../nexora-instagram-cli folder, and ~/nexora-instagram-cli.
+- A candidate is accepted only if package.json, src/cli.js, and python/nexora_instagram_auth/cli.py exist.
+- Legacy enabled:false no longer blocks a valid discovered install. Explicit opt-out remains nexoraInstagram.disabled=true.
+- README updated to document the additional discovery candidates.
+- No credentials, Instagram session files, or private config were committed.
+
+### Git
+- Branch: feature/search-v2-button-list
+- Previous verified HEAD: c40cf5a4523c860afab28dce2b5fdb2c137e2c7d
+- Code fix: a9fb6bce75b969d2780bb6870f6db8da05025032
+- README update: 09d7e6b92c08f9214c1e64c34681e1b163929f7c
+
+### Verification
+- GitHub writes succeeded and the updated source was fetched for inspection.
+- CI and Termux runtime verification are pending; do not treat the reported issue as resolved until local status reports Integration ENABLED and Ready YES.
+- `.nexoraig auth` is not a supported command. Use `.nexoraig login` for terminal login instructions.
+- WhatsApp Autopilot remains dry-run only; no Instagram publishing was performed.
+
+### Next action
+1. Pull feature/search-v2-button-list on the Termux bot host.
+2. Run npm run check and npm test.
+3. Restart OCARLIZ and verify .nexoraig status and .nexoraig doctor.
+4. If still disabled, inspect the actual NEXORA path with pwd -P and set NEXORA_INSTAGRAM_ROOT to that absolute path, then restart the bot.
