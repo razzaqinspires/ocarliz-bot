@@ -1,19 +1,66 @@
-import { isPnJid, jidNumber } from '../../utils/jid.js';
+import { isPnJid } from '../../utils/jid.js';
 
 export default {
-  name: 'contact', aliases: ['kontak'], category: 'USER', usage: '[optin|optout|status]', description: 'Mengatur persetujuan penyimpanan kontak agar dapat muncul dalam fitur cari teman.', capabilities: ['database-heavy'], complexity: 1,
+  name: 'contact',
+  aliases: ['kontak'],
+  category: 'USER',
+  usage: '[optin|optout|status]',
+  description: 'Mengatur izin agar nomor dapat ditemukan melalui fitur Find Friend.',
+  capabilities: ['database-heavy'],
+  complexity: 1,
+
   async execute(ctx) {
-    const action = (ctx.args[0] || 'status').toLowerCase();
-    const db = ctx.app.databases.get('contacts');
-    if (action === 'optout') { await db.delete(ctx.senderId); return ctx.reply('Persetujuan kontak dicabut. Data nomor yang tersimpan untuk fitur cari teman telah dihapus.', { quickReplies: [{ text: 'Daftar lagi', id: '.contact optin' }] }); }
-    if (action === 'optin') {
-      if (ctx.serialized.isGroup) return ctx.reply('Untuk persetujuan kontak, gunakan perintah ini di chat pribadi dengan bot.');
-      if (!ctx.serialized.senderPn || !isPnJid(ctx.serialized.senderPn)) return ctx.reply('Nomor telepon tidak tersedia pada metadata pesan ini. Saya tidak akan menebak nomor dari LID.');
-      const contact = { jid: ctx.senderId, phoneJid: ctx.serialized.senderPn, phone: jidNumber(ctx.serialized.senderPn), name: ctx.senderName, optIn: true, updatedAt: Date.now() };
-      await db.set(ctx.senderId, contact);
-      return ctx.reply('Kontak Anda terdaftar dengan persetujuan eksplisit. Anda dapat mencabutnya kapan saja.', { quickReplies: [{ text: 'Cabut persetujuan', id: '.contact optout' }] });
+    const action = String(ctx.args[0] || 'status').toLowerCase();
+    const identity = {
+      id: ctx.senderId,
+      participantPn: ctx.serialized.senderPn,
+      phoneNumber: ctx.serialized.senderPn,
+      lid: ctx.serialized.senderLid
+    };
+    const contacts = ctx.app.contacts;
+
+    if (action === 'optin' || action === 'optout') {
+      if (ctx.serialized.isGroup) {
+        return ctx.reply('Pengaturan izin Find Friend hanya dapat dilakukan melalui chat pribadi dengan bot.');
+      }
+      const phoneJid = ctx.serialized.senderPn || (isPnJid(ctx.senderId) ? ctx.senderId : null);
+      if (!phoneJid || !isPnJid(phoneJid)) {
+        return ctx.reply('Nomor WhatsApp belum tersedia sebagai PN terverifikasi. Saya tidak akan menebak nomor dari LID.');
+      }
+      await contacts?.upsert({ ...identity, phoneNumber: phoneJid }, {
+        name: ctx.senderName,
+        source: 'private'
+      });
+      const enabled = action === 'optin';
+      const updated = await contacts?.setDiscoverable({ ...identity, phoneNumber: phoneJid }, enabled, ctx.senderName);
+      if (!updated) return ctx.reply('Kontak belum dapat disimpan. Coba lagi setelah identitas nomor terdeteksi.');
+      return ctx.reply(
+        enabled
+          ? 'Izin Find Friend aktif. Nama dan nomor Anda dapat muncul pada pencarian teman. Gunakan .contact optout untuk mencabut izin.'
+          : 'Izin Find Friend dicabut. Nomor Anda tidak lagi ditampilkan pada pencarian. Indeks internal tetap dipakai untuk menjaga sinkronisasi anggota grup dan tidak dibagikan melalui Find Friend.',
+        { quickReplies: enabled
+          ? [{ text: 'Cabut izin', id: '.contact optout' }]
+          : [{ text: 'Aktifkan izin', id: '.contact optin' }]
+        }
+      );
     }
-    const current = db.get(ctx.senderId);
-    await ctx.reply(`Status kontak: ${current?.optIn ? 'OPT-IN aktif' : 'belum ikut serta'}.`, { quickReplies: current?.optIn ? [{ text: 'Cabut persetujuan', id: '.contact optout' }] : [{ text: 'Daftar kontak', id: '.contact optin' }] });
+
+    const current = contacts?.get(identity);
+    const discoverable = Boolean(current?.optIn);
+    const stats = contacts?.stats?.() || { total: 0, discoverable: 0 };
+    return ctx.reply(
+      [
+        '*STATUS DIREKTORI KONTAK*',
+        'Indeks tersimpan: ' + stats.total,
+        'Izin Find Friend aktif: ' + stats.discoverable,
+        'Status Anda: ' + (discoverable ? 'OPT-IN aktif' : 'belum memberikan izin tampil'),
+        '',
+        'Gunakan .contact optin untuk mengizinkan nomor ditampilkan, atau .contact optout untuk mencabut izin.'
+      ].join('\n'),
+      { quickReplies: discoverable
+        ? [{ text: 'Cabut izin', id: '.contact optout' }]
+        : [{ text: 'Aktifkan izin', id: '.contact optin' }]
+      }
+    );
   }
 };
