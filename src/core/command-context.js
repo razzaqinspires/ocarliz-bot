@@ -280,7 +280,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
     });
     lines.push(nl + 'Preview carousel tidak tersedia pada sesi ini. Lakukan pencarian melalui Search Studio Ocarliz.');
     const response = await sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
-    app.logger?.info?.({ command, chatId, transport: 'text-fallback', cards: selected.length, messageId: response?.key?.id || response?.id || null }, 'Search response sent');
+    app.logger?.info?.({ command, chatId, transport: 'text-fallback', cards: selected.length, messageId: response?.key?.id || response?.id || (typeof response === 'string' ? response : null) }, 'Search response sent');
     return response;
   };
 
@@ -318,7 +318,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
       },
       { additionalNodes: FLOW_NODE }
     );
-    app.logger?.info?.({ command, chatId, transport: 'carousel', cards: prepared.length, messageId: response?.key?.id || response?.id || null }, 'Search carousel response sent');
+    app.logger?.info?.({ command, chatId, transport: 'carousel', cards: prepared.length, messageId: response?.key?.id || response?.id || (typeof response === 'string' ? response : null) }, 'Search carousel response sent');
     return response;
   } catch (error) {
     app.logger.warn({ err: error, cards: selected.length }, 'Carousel preparation/delivery failed; using text fallback');
@@ -347,7 +347,7 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
       chatType: serialized.isGroup ? 'group' : 'private',
       chatId: serialized.chatId,
       transport: options.nativeButtons?.length || options.quickReplies?.length || options.urlButton || options.urlButtons?.length ? 'native-flow' : 'message',
-      messageId: response?.key?.id || response?.id || null
+      messageId: response?.key?.id || response?.id || (typeof response === 'string' ? response : null)
     }, 'Command response sent');
     return response;
   };
