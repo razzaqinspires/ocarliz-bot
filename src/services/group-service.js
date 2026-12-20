@@ -98,6 +98,10 @@ export class GroupService {
       const mapped = mappings.get(identity.lid);
       if (mapped?.pn) aliases.add(mapped.pn);
     }
+    if (identity.pn) {
+      const reverse = mappings.get('pn:' + identity.pn);
+      for (const lid of reverse?.lids || []) aliases.add(lid);
+    }
     return aliases;
   }
 
