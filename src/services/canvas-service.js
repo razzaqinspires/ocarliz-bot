@@ -83,6 +83,88 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
+  async menuBanner({ name, owner = 'Arifi Razzaq', menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE' }) {
+    const W = 1536, H = 864;
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext('2d');
+    const pxX = ratio => W * ratio;
+    const pxY = ratio => H * ratio;
+    const panel = (x, y, w, h, r, fill, stroke = 'rgba(107,211,239,.48)') => {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+    };
+    const fit = (value, font, maxWidth) => {
+      ctx.font = font;
+      let text = String(value ?? '—');
+      while (text.length > 2 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2) + '…';
+      return text;
+    };
+    const text = (value, x, y, font, color, align = 'left', maxWidth = Infinity) => {
+      ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic'; ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
+    };
+
+    try {
+      const template = await loadImage(path.join(ROOT, 'menu-template.svg'));
+      ctx.drawImage(template, 0, 0, W, H);
+    } catch {
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#050b16'); bg.addColorStop(1, '#0b2435');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    }
+
+    const safeTotal = Math.max(0, Number(total) || 0);
+    const safeCategories = Math.max(0, Number(categoryCount) || 0);
+    const sorted = [...menuGroups].sort((a, b) => (b.commands?.length || 0) - (a.commands?.length || 0));
+    const topCategories = sorted.slice(0, 7);
+    const totalVisible = menuGroups.reduce((sum, group) => sum + (group.commands?.length || 0), 0);
+
+    // Dynamic command inventory in the right-side catalogue panel.
+    text(safeTotal.toLocaleString('id-ID') + ' COMMANDS', pxX(.733), pxY(.475),
+      'bold 27px OcarlizSans, Arial, sans-serif', '#f2fbff', 'left', pxX(.205));
+    text(safeCategories + ' CATEGORIES', pxX(.733), pxY(.516),
+      'bold 17px OcarlizSans, Arial, sans-serif', '#66e4cb', 'left', pxX(.205));
+    text('VISIBLE ENTRIES: ' + totalVisible.toLocaleString('id-ID'),
+      pxX(.733), pxY(.545), '14px OcarlizSans, Arial, sans-serif', '#b9d5e4', 'left', pxX(.205));
+
+    // Replace the generic title lane with the live bot identity and user greeting.
+    text(String(name || 'USER').toUpperCase(), pxX(.324), pxY(.414),
+      'bold 15px OcarlizSans, Arial, sans-serif', '#a9d4e5', 'left', pxX(.34));
+    text('OCARLIZ BOT', pxX(.324), pxY(.52),
+      'bold 78px OcarlizSans, Arial, sans-serif', '#f5fbff', 'left', pxX(.36));
+    text('ENTERPRISE MULTI-AGENT SYSTEM  •  COGNITIVE COMMAND SUITE',
+      pxX(.324), pxY(.565), '18px OcarlizSans, Arial, sans-serif', '#b9d9e8', 'left', pxX(.35));
+    text('OWNER: ' + owner + (time ? '  •  ' + time : ''),
+      pxX(.324), pxY(.598), '13px OcarlizSans, Arial, sans-serif', '#84b6cc', 'left', pxX(.34));
+
+    // The lower navigation rail shows the seven busiest real command categories.
+    const railX = pxX(.118), railY = pxY(.852), railW = pxX(.764);
+    const gap = 12, chipW = (railW - gap * 6) / 7, chipH = 34;
+    topCategories.forEach((group, index) => {
+      const x = railX + index * (chipW + gap);
+      const active = index === 0;
+      panel(x, railY - 30, chipW, chipH, 9,
+        active ? 'rgba(27,89,112,.92)' : 'rgba(30,53,72,.92)',
+        active ? 'rgba(92,230,246,.88)' : 'rgba(136,178,202,.35)');
+      const label = String(group.label || group.key || 'CATEGORY').toUpperCase();
+      text(label, x + chipW / 2, railY - 8,
+        'bold 12px OcarlizSans, Arial, sans-serif',
+        active ? '#d9fbff' : '#d2e2ec', 'center', chipW - 12);
+    });
+    if (topCategories.length < 7) {
+      for (let index = topCategories.length; index < 7; index++) {
+        const x = railX + index * (chipW + gap);
+        panel(x, railY - 30, chipW, chipH, 9, 'rgba(30,53,72,.56)', 'rgba(136,178,202,.2)');
+        text('COMING SOON', x + chipW / 2, railY - 8,
+          '11px OcarlizSans, Arial, sans-serif', '#7896aa', 'center', chipW - 12);
+      }
+    }
+    text('OPERATIONAL  •  ' + String(status).toUpperCase() + '  •  ' + safeTotal + ' COMMANDS READY',
+      W / 2, pxY(.947), '14px OcarlizSans, Arial, sans-serif', '#b5d0df', 'center', pxX(.7));
+    return canvas.toBuffer('image/png');
+  }
+
   async menu({ name, owner = 'Arifi Razzaq', level = 1, progress = 0, weather, menuGroups = [], total = 0, categoryCount = menuGroups.length, time, status = 'ONLINE', energy = 100, xp = 0, coins = 0, points = 0, rank = 'BRONZE', warnings = 0, uptime = '—' }) {
     const hasOwnerCommands = menuGroups.some(group =>
       (group.commands || []).some(command => typeof command === 'object' && command.ownerOnly)
