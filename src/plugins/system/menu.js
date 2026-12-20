@@ -210,7 +210,7 @@ export default {
     };
 
     // Retain a full directory poster for the text-message fallback.
-    const fallbackImage = await ctx.app.canvas.menu(imageOptions);
+    const fallbackImage = await ctx.app.canvas.menuBanner(imageOptions);
 
     const body = [
       '*' + botName + ' — COMMAND CENTER*',
@@ -235,6 +235,14 @@ export default {
         : []),
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.'
     ].join('\n');
+
+    // Send the enterprise command-center banner once, before the category carousel.
+    await ctx.reply(
+      '*' + botName + ' — ENTERPRISE COMMAND CENTER*\n'
+        + entries.length + ' commands • ' + categories.length + ' categories • '
+        + 'Top ' + Math.min(7, menuGroups.length) + ' categories below.',
+      { image: fallbackImage, footer }
+    );
 
     const cardGroups = splitGroups(menuGroups);
     const baseUrl = safeBaseUrl(ctx.publicUrl || ctx.app.publicBaseUrl || ctx.app.config.publicBaseUrl);
@@ -363,10 +371,8 @@ export default {
     } catch (error) {
       ctx.app.logger.warn({ err: error }, 'Menu carousel delivery failed; using readable text fallback');
       const chunks = body.match(/[\s\S]{1,3200}/g) || [body];
-      for (let index = 0; index < chunks.length; index += 1) {
-        await ctx.reply(chunks[index], index === 0
-          ? { image: fallbackImage, footer }
-          : { footer });
+      for (const chunk of chunks) {
+        await ctx.reply(chunk, { footer });
       }
     }
   }
