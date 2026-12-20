@@ -127,18 +127,18 @@ export function parseGoogle(html) {
 
 export function parseBing(html) {
   const source = String(html || '');
-  const blocks = [...source.matchAll(/<li\\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\\s\\S]*?)<\\/li>/gi)];
+  const blocks = [...source.matchAll(/<li\b[^>]*class=["'][^"']*b_algo[^"']*["'][^>]*>([\s\S]*?)<\/li>/gi)];
   const out = [];
   for (const block of blocks) {
     const markup = block[1];
-    const anchor = markup.match(/<h2\\b[^>]*>\\s*<a\\b([^>]*)>([\\s\\S]*?)<\\/a>\\s*<\\/h2>/i);
+    const anchor = markup.match(/<h2\b[^>]*>\s*<a\b([^>]*)>([\s\S]*?)<\/a>\s*<\/h2>/i);
     if (!anchor) continue;
     const url = cleanSearchUrl(attr('<a ' + anchor[1] + '>', 'href'));
     const title = stripSearchMarkup(anchor[2]);
-    const snippetMatch = markup.match(/<p\\b[^>]*>([\\s\\S]*?)<\\/p>/i)
-      || markup.match(/class=["'][^"']*b_caption[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i);
+    const snippetMatch = markup.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)
+      || markup.match(/class=["'][^"']*b_caption[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     const snippet = stripSearchMarkup(snippetMatch?.[1] || '');
-    if (!url || !title || /(^|\\.)bing\\.com$/i.test(domainOf(url))) continue;
+    if (!url || !title || /(^|\.)bing\.com$/i.test(domainOf(url))) continue;
     out.push({ title, url, snippet, imageUrl: imageFromMarkup(markup), domain: domainOf(url), source: 'bing' });
   }
   return unique(out);
