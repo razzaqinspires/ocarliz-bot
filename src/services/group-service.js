@@ -83,6 +83,9 @@ export class GroupService {
   }
 
   async save(record) {
+    record.participants = Array.isArray(record.participants) ? record.participants : [];
+    record.participantCount = record.participants.length;
+    record.participantCountUpdatedAt = Date.now();
     this.cache.set(record.id, record);
     await this.databases.get('group-metadata').set(record.id, record);
     return record;
@@ -110,9 +113,12 @@ export class GroupService {
       const matches = current.filter(item =>
         [item.id, item.phoneNumber, item.lid].filter(Boolean).some(alias => aliases.has(alias))
       );
-      if (action === 'add' || action === 'modify') {
+      if (['add', 'modify', 'promote', 'demote'].includes(action)) {
         const merged = matches.reduce((result, item) => ({ ...result, ...item }), {});
-        const next = { ...merged, ...participant, admin: participant.admin || merged.admin || null };
+        const admin = action === 'promote' ? (participant.admin || 'admin')
+          : action === 'demote' ? null
+          : participant.admin || merged.admin || null;
+        const next = { ...merged, ...participant, admin, adminUpdatedAt: ['promote', 'demote'].includes(action) ? Date.now() : merged.adminUpdatedAt };
         for (const item of matches) current.splice(current.indexOf(item), 1);
         current.push(next);
         if (this.contacts && action === 'add') await this.contacts.addGroupMember(chatId, raw);
