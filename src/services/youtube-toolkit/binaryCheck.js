@@ -26,10 +26,30 @@ function probeBinary(binary, args) {
   });
 }
 
-export async function checkBinaries({ ytDlpBin = process.env.YT_DLP_BIN || 'yt-dlp', ffmpegBin = process.env.FFMPEG_BIN || 'ffmpeg' } = {}) {
+export async function checkBinaries({
+  ytDlpBin = process.env.YT_DLP_BIN || 'yt-dlp',
+  ffmpegBin = process.env.FFMPEG_BIN || 'ffmpeg',
+  jsRuntime = process.env.YT_DLP_JS_RUNTIME || 'node'
+} = {}) {
   const [ytDlp, ffmpeg] = await Promise.all([
     probeBinary(ytDlpBin, ['--version']),
     probeBinary(ffmpegBin, ['-version'])
   ]);
-  return { ytDlp, ffmpeg };
+
+  let javascriptRuntime;
+  if (String(jsRuntime).toLowerCase() === 'node') {
+    const major = Number.parseInt(process.versions.node.split('.')[0], 10);
+    javascriptRuntime = {
+      name: 'node',
+      available: Number.isFinite(major) && major >= 22,
+      version: process.version,
+      minimumVersion: 'v22.0.0'
+    };
+  } else if (!jsRuntime || String(jsRuntime).toLowerCase() === 'off') {
+    javascriptRuntime = { name: String(jsRuntime || 'disabled'), available: false, version: null };
+  } else {
+    javascriptRuntime = await probeBinary(String(jsRuntime), ['--version']);
+    javascriptRuntime.name = String(jsRuntime);
+  }
+  return { ytDlp, ffmpeg, javascriptRuntime };
 }
