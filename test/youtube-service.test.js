@@ -26,6 +26,14 @@ test('yt-dlp search uses flat-playlist, correct pagination, and places options b
   assert.equal(args.includes('lofi focus session'), false, 'query must remain part of a single ytsearch target');
 });
 
+test('yt-dlp defaults to a supported Node JavaScript runtime and EJS remote components', () => {
+  const args = buildSearchArgs('javascript challenge test');
+  assert.ok(args.includes('--js-runtimes'));
+  assert.equal(args[args.indexOf('--js-runtimes') + 1], 'node');
+  assert.ok(args.includes('--remote-components'));
+  assert.equal(args[args.indexOf('--remote-components') + 1], 'ejs:github');
+});
+
 test('YouTube search normalizer produces fields expected by the WhatsApp result cards', () => {
   const item = normalizeSearchItem({
     id: 'aqz-KE-bpKQ',
