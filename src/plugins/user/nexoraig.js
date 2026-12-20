@@ -30,15 +30,15 @@ function helpText() {
     '',
     '*Pemrosesan lokal*',
     '.nexoraig download <reel-url>  (selalu tanpa upload)',
-    '.nexoraig pipeline <reel-url>  (menyiapkan pending_approval)',
+    '.nexoraig pipeline <reel-url>  (menyiapkan antrean)',
     '.nexoraig autopilot status',
     '.nexoraig autopilot start',
     '.nexoraig autopilot once',
     '.nexoraig autopilot stop',
     '',
-    'Autopilot dari WhatsApp selalu DRY-RUN; tidak menerbitkan konten. Download/pipeline/discovery tetap mewajibkan Permission Gate aktif.',
-    'permission disable hanya untuk debugging; selama gate nonaktif, bot memblokir pemrosesan media.',
-    'Login, upload langsung, dan mode Autopilot LIVE tetap hanya melalui terminal.'
+    'Autopilot start menjalankan DRY-RUN. Autopilot once menjalankan satu siklus LIVE dan dapat mengunggah job yang sudah jatuh tempo tanpa konfirmasi antrean manual.',
+    'Jika Permission Gate dinonaktifkan, pemeriksaan izin per-Reel dilewati dan job diteruskan ke publisher. Gunakan hanya untuk konten yang memang sudah mendapat izin.',
+    'Download manual tetap tanpa upload; pipeline menyiapkan antrean. Login tetap dilakukan dari terminal.'
   ].join('\n');
 }
 
@@ -103,7 +103,7 @@ export default {
         const [permissionAction = 'status', ...args] = values;
         const result = await service.permission(permissionAction, args);
         const warning = ['disable', 'off'].includes(permissionAction.toLowerCase())
-          ? '\n\n[WARNING] Permission Gate dimatikan untuk debugging. Bot akan memblokir download, pipeline, dan Autopilot sampai gate diaktifkan kembali.'
+          ? '\n\n[INFO] Permission Gate bypass aktif. Pemrosesan dapat diteruskan ke antrean/publisher tanpa approval manual; pastikan izin penggunaan konten sudah diperoleh.'
           : '';
         return ctx.reply(formatOutput('*NEXORA PERMISSION GATE*', result) + warning);
       }
