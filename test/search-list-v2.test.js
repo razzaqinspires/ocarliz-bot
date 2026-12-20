@@ -5,6 +5,7 @@ import googleV2 from '../src/plugins/user/gsearchv2.js';
 import instagramV2 from '../src/plugins/user/igsearchv2.js';
 import { YouTubeService } from '../src/services/youtube-service.js';
 import { serializeMessage } from '../src/utils/serializer.js';
+import { sendCommandMessage } from '../src/core/command-context.js';
 import {
   buildSearchListButton,
   consumeSearchListSelection,
@@ -174,4 +175,39 @@ test('WhatsApp list and native-flow row responses are decoded as bot commands', 
     assert.equal(serialized.command, 'ytsearchv2');
     assert.deepEqual(serialized.args, ['--open', 'opaqueToken123']);
   }
+});
+
+test('native-flow failure returns a readable list fallback without leaking selection tokens', async () => {
+  const sent = [];
+  const app = {
+    config: { botName: 'OCARLIZ BOT' },
+    logger: { warn() {} }
+  };
+  const sock = {
+    async relayMessage() { throw new Error('native flow unsupported by test socket'); },
+    async sendMessage(chatId, content) {
+      sent.push({ chatId, content });
+      return { key: { id: 'TEXT-FALLBACK-1' } };
+    }
+  };
+  const token = 'internalSecretToken123';
+  await sendCommandMessage({
+    app,
+    sock,
+    chatId: '6281234567890@s.whatsapp.net',
+    message: { key: { id: 'ORIGINAL-1' } },
+    text: 'GOOGLE SEARCH V2 — hasil tersedia',
+    options: {
+      cta: false,
+      nativeButtons: [buildSearchListButton({
+        title: 'Pilih hasil',
+        sectionTitle: 'HASIL WEB',
+        rows: [{ title: 'Example result', description: 'Ringkasan contoh', id: '.gsearchv2 --open ' + token }]
+      })]
+    }
+  });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content.text, /Example result/);
+  assert.match(sent[0].content.text, /Ringkasan contoh/);
+  assert.doesNotMatch(sent[0].content.text, new RegExp(token));
 });
