@@ -108,10 +108,8 @@ export class CanvasService {
     try {
       const template = await loadImage(path.join(ROOT, 'menu', 'template.svg'));
       ctx.drawImage(template, 0, 0, W, H);
-    } catch {
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, '#050b16'); bg.addColorStop(1, '#0b2435');
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    } catch (error) {
+      throw new Error('Official menu template asset is required: assets/menu/template.svg', { cause: error });
     }
 
     // Apply the selected color treatment over the supplied reference template.
