@@ -7,6 +7,7 @@ import {
   NexoraInstagramService,
   normalizeNexoraCommandArgs
 } from '../src/services/nexora-instagram-service.js';
+import nexoraigPlugin from '../src/plugins/user/nexoraig.js';
 
 async function createNexoraFixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocarliz-nexora-service-'));
@@ -76,4 +77,30 @@ test('live Permission Gate rejection is returned from NEXORA without being maske
     if (previous === undefined) delete process.env.NEXORA_FIXTURE_GATE_DISABLED;
     else process.env.NEXORA_FIXTURE_GATE_DISABLED = previous;
   }
+});
+
+test('WhatsApp autopilot once routes to live one-shot while dry-run stays separate', async () => {
+  const calls = [];
+  const service = {
+    autopilotState: { enabled: false, mode: 'stopped' },
+    async publishOnce() { calls.push('live'); return { ok: true, stdout: 'live-started', stderr: '' }; },
+    async once(options) { calls.push(options); return { ok: true, stdout: 'prepared', stderr: '' }; }
+  };
+  const replies = [];
+  const ctx = {
+    args: ['autopilot', 'once'],
+    app: { nexoraInstagram: service, logger: { warn() {} } },
+    async react() {},
+    async reply(value) { replies.push(value); return value; }
+  };
+
+  await nexoraigPlugin.execute(ctx);
+  assert.deepEqual(calls, ['live']);
+  assert.match(replies[0], /LIVE · ONCE/);
+
+  ctx.args = ['autopilot', 'dry-run'];
+  await nexoraigPlugin.execute(ctx);
+  assert.deepEqual(calls, ['live', { dryRun: true }]);
+  assert.match(replies[1], /DRY-RUN · ONCE/);
+  assert.equal(nexoraigPlugin.ownerOnly, true);
 });
