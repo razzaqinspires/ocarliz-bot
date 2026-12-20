@@ -209,7 +209,7 @@ export default {
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.',
       '',
       'OCARLIZ BOT  •  ' + palette.name + ' THEME'
-    ].join('\\n');
+    ].join('\n');
 
     // Classic WhatsApp message: one image banner with the complete text directory.
     // No carouselMessage, native-flow buttons, or extra interactive messages.
