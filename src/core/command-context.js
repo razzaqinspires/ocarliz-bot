@@ -187,6 +187,16 @@ function allowedThumbnailUrl(value) {
   }
 }
 
+function withTimeout(promise, timeoutMs, label) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label)), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function carouselImageBuffer(card) {
   if (Buffer.isBuffer(card.image)) return card.image;
   const url = allowedThumbnailUrl(card.imageUrl);
@@ -250,12 +260,12 @@ export function normalizeCarouselCard(card = {}) {
   return { ...card, title, subtitle, body, url, imageUrl: allowedThumbnailUrl(card.imageUrl), buttons };
 }
 
-export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
+export async function sendCarouselMessage({ app, sock, chatId, message, command = 'search', title, body, footer, cards = [] }) {
   const normalizedCards = cards.map(normalizeCarouselCard);
   const selected = normalizedCards.filter(card => card && card.title
     && (safeCarouselUrl(card.url) || card.buttons.some(button => buildCarouselButton(button)))).slice(0, 10);
   const nl = String.fromCharCode(10);
-  const textFallback = () => {
+  const textFallback = async () => {
     const lines = [body || title || 'Hasil pencarian'];
     selected.forEach((card, index) => {
       lines.push(nl + (index + 1) + '. *' + String(card.title) + '*');
@@ -267,7 +277,9 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
       if (actionLabels.length) lines.push('Aksi: ' + actionLabels.join(' · '));
     });
     lines.push(nl + 'Preview carousel tidak tersedia pada sesi ini. Lakukan pencarian melalui Search Studio Ocarliz.');
-    return sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
+    const response = await sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
+    app.logger?.info?.({ command, chatId, transport: 'text-fallback', cards: selected.length, messageId: response?.key?.id || response?.id || null }, 'Search response sent');
+    return response;
   };
 
   if (selected.length < 2) return textFallback();
@@ -275,7 +287,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
   try {
     const prepared = await Promise.all(selected.map(async card => {
       const imageBuffer = await carouselImageBuffer(card);
-      const media = await prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer });
+      const media = await withTimeout(prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer }), 12000, 'Carousel media upload timed out');
       const buttons = (card.buttons || (card.url ? [{ type: 'webview', text: card.buttonText || 'Buka hasil', url: card.url }] : []))
         .map(buildCarouselButton).filter(Boolean).slice(0, 3);
       return {
@@ -291,7 +303,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
       };
     }));
 
-    return await sock.relayMessage(
+    const response = await sock.relayMessage(
       chatId,
       {
         messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
@@ -304,6 +316,8 @@ export async function sendCarouselMessage({ app, sock, chatId, message, title, b
       },
       { additionalNodes: FLOW_NODE }
     );
+    app.logger?.info?.({ command, chatId, transport: 'carousel', cards: prepared.length, messageId: response?.key?.id || response?.id || null }, 'Search carousel response sent');
+    return response;
   } catch (error) {
     app.logger.warn({ err: error, cards: selected.length }, 'Carousel preparation/delivery failed; using text fallback');
     return textFallback();
