@@ -142,6 +142,18 @@ export class MessageHandler {
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
     if (!serialized.chatId || !serialized.senderId) return;
 
+    if (serialized.isCommand) {
+      this.app.logger?.info?.({
+        command: serialized.command,
+        argsCount: serialized.args?.length || 0,
+        senderName: serialized.pushName || 'Pengguna',
+        sender: serialized.senderPn || serialized.senderId,
+        chatType: serialized.isGroup ? 'group' : 'private',
+        chatId: serialized.chatId,
+        messageId: message.key?.id || null
+      }, 'Command received');
+    }
+
     // Group membership snapshot and the global contact index are maintained
     // even when a sender is not allowed to run commands in the active access mode.
     let group = null;
@@ -157,7 +169,13 @@ export class MessageHandler {
       groupId: serialized.isGroup ? serialized.chatId : null
     });
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) {
+      if (serialized.isCommand) this.app.logger?.warn?.({
+        command: serialized.command, sender: serialized.senderPn || serialized.senderId,
+        chatId: serialized.chatId, accessMode: access.mode, ebotEnabled: access.ebotEnabled !== false
+      }, 'Command blocked by access mode');
+      return;
+    }
     if (!serialized.text) return;
 
     const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
@@ -207,12 +225,15 @@ export class MessageHandler {
     const notify = text => { const base = this.app.publicBaseUrl || this.app.config.publicBaseUrl; return sock.sendMessage(serialized.chatId, { text: `${text}\n\n🛡️ Pusat Anti-Spam: ${base}/antispam` }, { quoted: message }); };
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
-    if (ban && !isStatusCommand) return;
+    if (ban && !isStatusCommand) {
+      if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by private anti-spam ban');
+      return;
+    }
     const globalControls = this.app.databases.get('owner-config').get('global', {});
     if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
       if (spam.blocked) {
-        this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: group anti-spam');
+        this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: private anti-spam');
         return;
       }
     }
@@ -223,11 +244,17 @@ export class MessageHandler {
     const authorizedMuteControl = muteControlCommand && (isOwner || isEbotGroupControl);
     if (serialized.isGroup && group && !authorizedMuteControl) {
       const moderated = await this.app.moderation.moderateGroupMessage({ sock, message, serialized, group, notify });
-      if (moderated) return;
+      if (moderated) {
+        if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by group moderation');
+        return;
+      }
     }
 
     // Mute is a hard group-level gate: block owner operators and all other commands too.
-    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) return;
+    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) {
+      if (serialized.isCommand) this.app.logger?.info?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command skipped: group bot is muted');
+      return;
+    }
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
     if (serialized.text.startsWith(String.fromCharCode(36))) return this.#ownerOperator(sock, message, serialized, user, group);
@@ -272,7 +299,7 @@ export class MessageHandler {
       chatId: serialized.chatId,
       messageId: message.key?.id || null
     };
-    this.app.logger?.info?.(commandTrace, 'Command received');
+    this.app.logger?.info?.(commandTrace, 'Command dispatch entered');
 
     let commandName = serialized.command;
     let args = serialized.args;
