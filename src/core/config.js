@@ -6,6 +6,9 @@ import { z } from 'zod';
 import appSettings from '../../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const detectedNexoraRoot = path.resolve(ROOT, '../nexora-instagram-cli');
+const hasSiblingNexoraInstall = ['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py']
+  .every(relative => existsSync(path.join(detectedNexoraRoot, relative)));
 const localConfigUrl = new URL('../../config.local.js', import.meta.url);
 
 let privateSettings = {};
@@ -19,7 +22,11 @@ const settings = {
   ...privateSettings,
   ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
-  nexoraInstagram: { enabled: false, root: '', ...(privateSettings.nexoraInstagram ?? {}) },
+  nexoraInstagram: {
+    enabled: hasSiblingNexoraInstall,
+    root: hasSiblingNexoraInstall ? detectedNexoraRoot : '',
+    ...(privateSettings.nexoraInstagram ?? {})
+  },
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
 };
 
