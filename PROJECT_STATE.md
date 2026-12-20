@@ -305,3 +305,24 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - Added `--type all|reel|post|profile` to public `.nexoraig search`.
 - Added tests for multi-word account search, valid type filtering, invalid types, and control-character rejection.
 - Latest verified feature-code head before this state update: `ab22f0d24082df5f0085b97201d9a47fd8c3eaf1`.
+
+
+## 20 Desember 2026 — WhatsApp Autopilot LIVE once
+
+### Branch dan commit
+- Branch perbaikan: `fix/nexora-autopilot-live-once`.
+- Base branch feature head: `110534f57176a249e1cc1b60a6f7c63cbccab319`.
+- Service: `b9042b6f8d7045ee6bce33e0ea627ace8e1cf247`.
+- Plugin/help: `a01907415e5b7748a2b9c03b89757de2f967e5d5`.
+- Regression tests: `0f41a9747ac102a716dea997e361ee92e56f6790`.
+
+### Perubahan
+- `.nexoraig autopilot once` sekarang memanggil `autopilot --once` (LIVE), bukan `autopilot --dry-run --once`.
+- `.nexoraig autopilot start` tetap DRY-RUN kontinu.
+- Menghapus preflight WhatsApp yang sebelumnya menghentikan download, pipeline, Autopilot start, dan once saat Permission Gate nonaktif. Keputusan bypass dan audit dilakukan oleh engine NEXORA.
+- Help dan pesan status menjelaskan bahwa once dapat memublikasikan job yang sudah jatuh tempo tanpa approval manual.
+
+### Verifikasi
+- Test unit memeriksa argumen CLI LIVE dan memastikan service tidak menjalankan preflight Permission Gate.
+- CI dan smoke test perangkat masih menunggu hasil.
+- Tidak ada upload Instagram nyata yang dijalankan.
