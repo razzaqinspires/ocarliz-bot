@@ -44,3 +44,12 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Commit: `41420d8aff3d65830a62b1c65176988d8bd9d444`.
 - Verified the updated source on GitHub contains the corrected regex in both title and subtitle paths.
 - Automated Actions run was not returned for this commit; local Termux `npm test` and `npm run check` remain pending. Do not mark the full suite as passed until the user runs them.
+## Owner menu visibility correction — 20 December 2026
+
+- Root cause: `nexoraig` was registered with `hidden: true`, so the menu excluded it for all users unless separately allowlisted.
+- Changed the plugin to visible while retaining `ownerOnly: true`; non-owners still do not receive it in their menu or gain access.
+- Added explicit menu entries for status, login, doctor, Permission Gate status/enable/disable, queue, once, and Autopilot status/start/stop.
+- Updated the menu renderer to display validated multi-word command paths, e.g. `.nexoraig permission status`.
+- Updated README command documentation.
+- Code commits: `d992cfa192a73940984e43c0b412c7708aa39166` (plugin) and `03f6122e3682932f35bc1af93d3a42e8b91331d2` (menu).
+- Pending: run `npm run check` and `npm test` on Termux and verify the owner `.menu` output. No Instagram publishing performed.
