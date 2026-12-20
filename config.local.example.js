@@ -9,5 +9,11 @@ export default Object.freeze({
   ownerNumbers: [],
 
   // Optional. Leave empty to enter the pairing number interactively in Termux.
-  pairingNumber: ''
+  pairingNumber: '',
+
+  // Optional override. Default: ./data/nexora/engine after running setup.
+  nexoraInstagram: {
+    enabled: true,
+    root: './data/nexora/engine'
+  }
 });
