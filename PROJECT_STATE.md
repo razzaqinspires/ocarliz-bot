@@ -187,3 +187,55 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 2. Run npm run check and npm test.
 3. Restart OCARLIZ and verify .nexoraig status and .nexoraig doctor.
 4. If still disabled, inspect the actual NEXORA path with pwd -P and set NEXORA_INSTAGRAM_ROOT to that absolute path, then restart the bot.
+
+
+## NEXORA Instagram adapter refactor — 20 December 2026
+
+### Decision
+- NEXORA runs on a separate device. OCARLIZ must not discover or execute a NEXORA project root on the bot device.
+- Keep the integration small: copy only the read-only Instagram session/search adapter into OCARLIZ. OCARLIZ owns the runtime and WhatsApp command surface.
+- The NEXORA device is not required to stay online after the session file has been copied.
+
+### Implemented on this branch
+- Added `python/nexora_bridge.py`, a compact adapter based on NEXORA's `nexora_instagram_auth` session handling and authenticated `fbsearch_reels_v2` search implementation.
+- Added `python/requirements.txt` pinning `instagrapi==3.2.26`.
+- Replaced the local NEXORA-root CLI runner with a Python bridge runner in `src/services/nexora-instagram-service.js`.
+- Replaced old commands with owner-only `.nexoraig status`, `.nexoraig doctor`, `.nexoraig session`, and read-only `.nexoraig search <hashtags...>`.
+- Added tests for hashtag validation, deduplication, session destination and preflight validation.
+- Updated README and private config example. No NEXORA root path, remote API, `.env`, session file, or credential is committed.
+
+### Session location
+- Source on NEXORA device: `~/nexora-instagram-cli/auth_ig/instagrapi-settings.json`.
+- Destination on OCARLIZ device: `~/ocarliz-bot/data/nexora/auth_ig/instagrapi-settings.json`.
+- The session file is ignored by the existing `data/**` Git ignore rule.
+
+### Safety and scope
+- Search reads Reel metadata only; it does not download, edit, watermark, approve, or publish media.
+- The adapter never calls password login. It loads the copied existing session and uses account_info before searching.
+- The session file is not printed or returned by any command.
+- No live Instagram publishing was performed.
+
+### Changed files
+- `python/nexora_bridge.py` (new)
+- `python/requirements.txt` (new)
+- `src/services/nexora-instagram-service.js`
+- `src/plugins/user/nexoraig.js`
+- `test/nexora-instagram-service.test.js` (new)
+- `config.local.example.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Git and verification
+- Branch: `feature/search-v2-button-list`
+- Previous known branch baseline: `1c7449f2551a4d19b8b54b59bb9c9152f8c83812`
+- Implementation commits: `18ab3a1f32c1b01c5307bd19d3ad184ec2e86776`, `a683a4e23a9fdb67cb484bdd1567372b71cf9f4e`, `b2a91e37b93c6244ab04de2f798cb002182b92f9`, `85911e15ccbdb0113bd669b2f4ae5011bb08fa8a`, `3083d4c325f80d8dba2d70010de0cd0555865210`, `7ad91bac14a8c3826b0f67597920724166479d3d`.
+- GitHub file writes succeeded. Automated CI and target-device Termux tests have not yet been run.
+- Python bridge syntax and live session compatibility still require local verification on the OCARLIZ device.
+- No merge to main was performed.
+
+### Next steps
+1. Pull the feature branch on the OCARLIZ device.
+2. Install the Python dependency and copy the session file to the destination above.
+3. Run `.nexoraig doctor` and `.nexoraig status`.
+4. Run a read-only test such as `.nexoraig search robotics`.
+5. Run `npm run check` and `npm test`; inspect CI before treating the integration as complete.
