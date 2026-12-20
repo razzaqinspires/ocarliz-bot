@@ -1,32 +1,43 @@
 # Ocarliz Menu Visual Assets
 
-This folder owns the official 16:9 menu composition used by `.menu` and its randomized color themes.
+This folder owns the fixed visual composition used by `.menu` and randomized menu color variants.
 
-## Asset
-- `template.svg`: 1536 × 864 vector background, used as the fixed composition layer.
-- The source reference set supplied by the project owner contains four visual families: violet, ember/red-orange, mint/green, and cyan/blue. Runtime theme selection changes only the color treatment; it must not reposition or resize the composition.
+## Canonical user reference
 
-## Coordinate map (1536 × 864 canvas)
-| Element | Reference coordinates | Notes |
+The project owner's approved reference is a 1536 × 864 (16:9) image. It must be used as the actual background asset, not redrawn, regenerated, or replaced with a different layout.
+
+Expected repository asset path: `assets/menu/reference-original.png`
+
+The image currently attached in the design conversation is the source of truth. Preserve its pixel composition and dimensions. Do not crop, stretch, add new decorative geometry, or regenerate the neural emblem. Dynamic text may be drawn only in the designated live-text areas described below.
+
+## Coordinate map — 1536 × 864
+
+Coordinates are measured from the top-left corner of the reference image.
+
+| Element | Coordinates | Runtime rule |
 |---|---:|---|
-| Full canvas | 0, 0 → 1536, 864 | 16:9 landscape |
-| Neural core | center (270, 432), outer radius ≈ 204 | Keep entirely in left third |
-| Main title lane | x 497; title baseline y 449 | Main typography remains in center lane |
-| Main subtitle | x 497; baseline y 488 | Below title |
-| Accent underline | x 498–1038; y 520–531 | Separates title from dynamic greeting |
-| Catalogue panel | x 1096, y 321, w 372, h 226 | Right-side information panel |
-| Category rail | x 171, y 718, w 1194, h 72 | Seven category slots |
-| Rail footer | center x 768, baseline y 820 | Footer remains centered |
+| Canvas | 1536 × 864 | Render at native dimensions; scale uniformly only for delivery |
+| Corner frame and grid | Full canvas | Static; never redraw or move |
+| Neural emblem | center (270, 432), outer radius ≈ 204 | Static image; no overlay text |
+| Top status pill | x 1075, y 42, w 414, h 40 | Keep status text within the pill |
+| Catalogue panel | x 1095, y 321, w 373, h 226 | Dynamic command count, category count, visible entries |
+| Catalogue text inset | x 1126 | Align all three lines to this left edge |
+| Accent divider | x 498–1047, y ≈ 518 | Static image |
+| Welcome line | x 498, baseline ≈ 566 | Dynamic user greeting |
+| Owner/time line | x 498, baseline ≈ 596 | Dynamic owner and local timestamp |
+| Category rail outer frame | x 170, y 716, w 1196, h 76 | Static image |
+| Category tabs | x ≈ 181–1355, y ≈ 706–741 | Seven slots; dynamic labels only |
+| Footer | center x 768, baseline ≈ 819 | Dynamic operational status |
 
-## Runtime overlay anchors
-- Catalogue text: x ≈ 1125; baselines around y 410, 445, and 471.
-- Greeting/owner line: x ≈ 497; baselines around y 565 and 596.
-- Category chips: seven equal slots inside the rail, aligned to its inner rectangle.
-- Operational status pill remains in the upper-right header.
+## Random themes
 
-## Rules
-1. Always render at 1536 × 864. Scale only if a future output target explicitly requires it.
-2. Keep the neural core, title lane, catalogue panel, category rail, corner marks, and grid fixed.
-3. Randomize only among the four approved palettes. Never randomize layout geometry.
-4. Keep all user-, bot-, category-, and command-specific copy in the runtime overlay; do not bake it into the background.
-5. The SVG is mandatory. If it cannot load, the renderer throws an explicit error; do not silently switch to a different layout.
+Random mode may change only the color treatment (for example violet, ember, mint, or cyan) if the owner explicitly enables palette variants. The source composition, element positions, sizes, linework, typography placement, and spacing remain fixed. Prefer a non-destructive tint/overlay that does not obscure text or weaken contrast. The default menu must use the reference image's original palette.
+
+## Implementation requirements
+
+1. Use `reference-original.png` as the canonical background for both `.menu` and random menu variants.
+2. Do not use the legacy `template.svg` as a substitute for the approved image.
+3. Keep all dynamic data in a transparent runtime overlay; never bake user names, timestamps, command totals, or category labels into the source image.
+4. Preserve the source aspect ratio. Never stretch to fit.
+5. If the canonical PNG is missing, fail with a clear asset error rather than silently rendering a different design.
+6. Keep this file as the coordinate/specification reference for future renderer changes.
