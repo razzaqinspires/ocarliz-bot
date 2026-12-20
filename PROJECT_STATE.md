@@ -241,3 +241,53 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 5. Run `npm run check` and `npm test`; inspect the latest CI run before treating the integration as complete.
 
 - Follow-up commits: `18737719ce692786c0304115a832e10df3f6b0d7`, `acbbcb2929cc7c1f1cedaf8d1ded172ed3550bbb`, `a8dc660a64164c07e5e831ca85cee00843d20271`, `04c55763ca1369f67248c912a9e208d0bbe00864`, `ff062b0072c7a0180be6577edb309105756096f0`, `a1fd477be4e13770ac2dbcd9a965bd2c5c14262f`.
+
+
+## NEXORA full CLI engine integration — 20 December 2026
+
+### Design correction
+- The previous compact Python bridge exposed only `status`, `doctor`, `session`, and one hashtag search. It could not implement Permission Gate, queue, scheduler, watermark pipeline, or Autopilot without duplicating substantial NEXORA internals.
+- Replaced that limited integration model with the official NEXORA repository installed as an isolated local engine at `data/nexora/engine` (inside OCARLIZ's existing gitignored `data/` directory).
+- `src/services/nexora-instagram-service.js` is now the service boundary. It starts the NEXORA Node CLI or its Python CAA subcommands via argument arrays, `spawn`, `shell:false`, bounded output, and explicit command allowlists. No HTTP daemon, remote bridge, or second-phone server is used.
+- Engine is pinned to NEXORA commit `42a1f0751a79f9d760496ead4bde5432d1eb7642` from branch `feature/watermark-space-grotesk-circle`. NEXORA PR #3 remains open/unmerged; do not assume the source branch is merged into NEXORA main.
+- Added `scripts/setup-nexora-engine.sh`. It refuses to replace a non-Git destination and aborts if the existing engine has tracked local changes. It installs Node dependencies and an isolated Python 3.11+ virtualenv. It copies the prior private session into the engine only if the engine session does not already exist; it never deletes the source session or overwrites the destination session.
+- Updated config auto-discovery to use `data/nexora/engine` by default, with `NEXORA_ENGINE_ROOT` or private config override support. No private session or credential was added to Git.
+
+### WhatsApp command surface
+- Owner-only plugin now delegates these operations to NEXORA:
+  - `status`, `doctor`, `session`, public query `search <phrase>`.
+  - Authenticated read-only `reels`, recent `discover`, `saved`, `profile`, and `caption`.
+  - `permission status|enable|disable|approve|revoke`.
+  - `queue status|approve|reject`.
+  - `download <reel-url>` and `pipeline <reel-url>`.
+  - `autopilot status|start|once|stop`.
+- Multi-word queries are passed as one string. The bot forces `target.downloadSelectedResults=false` before using the CLI search to avoid an interactive download prompt.
+- Bot download always forces `--no-upload`; pipeline creates `pending_approval` jobs. WhatsApp Autopilot start/once always forces `--dry-run`; there is no WhatsApp live-publish mode.
+- Permission Gate bypass is exposed only as an owner debugging command. Disabling it stops the managed Autopilot process; the service then blocks download, pipeline, and Autopilot start/once until the gate is re-enabled. This does not convert saved/favorited content into creator permission.
+- Password login, logout, direct upload, and live Autopilot remain terminal-only.
+
+### Files changed
+- `src/services/nexora-instagram-service.js`
+- `src/plugins/user/nexoraig.js`
+- `src/core/config.js`
+- `config.local.example.js`
+- `scripts/setup-nexora-engine.sh` (new)
+- `test/nexora-instagram-service.test.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Git and verification
+- OCarliz branch: `feature/search-v2-button-list`.
+- Previous branch head before this implementation: `fa87b39bf4f4ddc4de4cf4e6c38152b75a1d94ef`.
+- Implementation commits: `3c6f9fe274aa1ec5e4d7a9c85df2b11edf829b50`, `5b37746849ded364ae9cfb5377071e960f101f5c`, `6fe782896ff402143b5e67ec712add9ca102dd8d`, `f8b9de7e840459b963e40e29aa3fb3ed74200834`, `e9efe95ee7d6d84189a43698172ffd40ac5db667`, `d1438f6afdf16daa7523f9b8d80a2ede0860fd54`, `593e5dc89dfc6d8d60e14068a79e7583785c1443`, plus documentation and this state commit.
+- The previous OCarliz CI run #593 passed on pre-engine head `fa87b39bf4f4ddc4de4cf4e6c38152b75a1d94ef`; it does not verify these new changes. A fresh CI run is required.
+- No local Termux Git status is available from this session. User-side worktree, runtime session validity, Python package installation, and WhatsApp runtime rendering remain pending until the setup script and test commands run on the device.
+- No Instagram upload/publishing was executed.
+- The older `python/nexora_bridge.py` and `python/requirements.txt` files were retained rather than deleted; the current service no longer invokes the compact bridge.
+
+### Next steps
+1. Pull `feature/search-v2-button-list` on the OCARLIZ host after checking for local changes.
+2. Run `bash scripts/setup-nexora-engine.sh`.
+3. Run `npm run check` and `npm test`, then restart OCARLIZ.
+4. Verify `.nexoraig doctor`, `.nexoraig status`, `.nexoraig search man ana`, `.nexoraig permission status`, and `.nexoraig autopilot status`.
+5. If the read-only session search fails, retain safe diagnostic output and stop repeated requests during rate limits. Do not test real publication.
