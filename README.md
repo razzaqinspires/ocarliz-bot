@@ -423,17 +423,18 @@ WhatsApp commands:
 - `.ytinfo <YouTube URL>` — view public metadata and available video heights.
 - `.ytmp3 <YouTube URL> [--bitrate 128k|192k|256k|320k]` — download audio as MP3.
 - `.ytmp4 <YouTube URL> [--quality 360p|480p|720p|1080p|1440p|2160p|best]` — download MP4.
-- `.ytstatus` — check yt-dlp and FFmpeg availability.
+- `.ytstatus` — check yt-dlp, FFmpeg, and JavaScript runtime availability.
 
-YouTube commands use the modular ESM toolkit under `src/services/youtube-toolkit/`. Search uses `yt-dlp --flat-playlist` so it does not resolve every video into full metadata during the result-list stage; it supports pagination and a short TTL cache. All executable calls use `spawn(binary, args)` with an argv array and no shell interpolation. `YT_DLP_BIN` and `FFMPEG_BIN` can override binary paths; `YOUTUBE_COOKIES` and `YOUTUBE_PROXY` are optional environment settings. `.ytstatus` checks the exact configured binaries. The downloader accepts YouTube hosts only, queues work with bounded concurrency, caps WhatsApp media delivery at 50 MB, and removes the temporary file after sending. Downloads are not persisted as a public library. Use only content you own, are licensed to use, or have permission to download; comply with YouTube terms and copyright law.
+YouTube commands use the modular ESM toolkit under `src/services/youtube-toolkit/`. Search uses `yt-dlp --flat-playlist` so it does not resolve every video into full metadata during the result-list stage; it supports pagination and a short TTL cache. All executable calls use `spawn(binary, args)` with an argv array and no shell interpolation. `YT_DLP_BIN` and `FFMPEG_BIN` can override binary paths; `YOUTUBE_COOKIES` and `YOUTUBE_PROXY` are optional environment settings. YouTube extraction also uses `--js-runtimes node` and the `ejs:github` remote component by default, configurable through `YT_DLP_JS_RUNTIME` and `YT_DLP_REMOTE_COMPONENTS`. Node.js 22 or newer is required for this runtime. `.ytstatus` checks the configured binaries and JavaScript runtime. The downloader accepts YouTube hosts only, queues work with bounded concurrency, caps WhatsApp media delivery at 50 MB, and removes the temporary file after sending. Downloads are not persisted as a public library. Use only content you own, are licensed to use, or have permission to download; comply with YouTube terms and copyright law.
 
 Install system binaries separately on Termux:
 ```bash
 pkg update
 pkg install python ffmpeg
-python -m pip install -U yt-dlp
+python -m pip install -U "yt-dlp[default]"
+node --version
 hash -r
 yt-dlp --version
 ffmpeg -version
 ```
-No npm dependency is added for this feature. If YouTube requires a newer yt-dlp build, update it using the same Python environment that exposes the `yt-dlp` executable.
+`yt-dlp[default]` installs the recommended EJS component package alongside yt-dlp. The bot also enables yt-dlp's EJS GitHub remote component by default to retrieve current challenge scripts. Node.js must be version 22 or newer; `YT_DLP_JS_RUNTIME=deno` can be used when a compatible Deno installation is preferred. To disable the remote component explicitly, set `YT_DLP_REMOTE_COMPONENTS=off`. No npm dependency is added for this feature.
