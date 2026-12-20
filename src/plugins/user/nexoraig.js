@@ -32,7 +32,8 @@ export default {
         '.nexoraig once',
         '.nexoraig autopilot status|once|dry-run|start|stop',
         '',
-        '`autopilot once` runs one live cycle without a separate queue-confirmation step; Permission Gate and valid content-use permissions are still required.',
+        '`autopilot once` runs one live cycle without separate queue confirmation. Gate ENABLED requires valid per-Reel permission records; Gate DISABLED is an owner override that bypasses those records and queue confirmation with local audit logging.',
+        'Use Gate DISABLED only for media you own or already have permission to publish. Relevance, metadata, download, watermark, scheduling, and upload validation remain active.',
         '`autopilot dry-run` prepares media without publishing. `autopilot start` remains a recurring dry-run loop.',
         'Login is terminal-only; Instagram credentials and security challenges stay in the NEXORA host terminal.'
       ].join('\n'));
