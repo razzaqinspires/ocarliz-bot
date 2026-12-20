@@ -4,6 +4,7 @@ set -Eeuo pipefail
 BOT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 ENGINE_DIR="$BOT_ROOT/data/nexora/engine"
 ENGINE_REPO="https://github.com/razzaqinspires/nexora-instagram-cli.git"
+ENGINE_BRANCH="feature/watermark-space-grotesk-circle"
 ENGINE_COMMIT="42a1f0751a79f9d760496ead4bde5432d1eb7642"
 LEGACY_SESSION="$BOT_ROOT/data/nexora/auth_ig/instagrapi-settings.json"
 ENGINE_SESSION="$ENGINE_DIR/auth_ig/instagrapi-settings.json"
@@ -25,7 +26,7 @@ if [[ -e "$ENGINE_DIR" ]]; then
   printf '[GIT] Memeriksa repository engine yang sudah ada...\n'
 else
   printf '[GIT] Meng-clone repository NEXORA...\n'
-  git clone --no-checkout "https://github.com/razzaqinspires/nexora-instagram-cli.git" "$ENGINE_DIR"
+  git clone --no-checkout --single-branch --branch "$ENGINE_BRANCH" "$ENGINE_REPO" "$ENGINE_DIR"
 fi
 
 git -C "$ENGINE_DIR" fetch --depth 1 origin "$ENGINE_COMMIT"
