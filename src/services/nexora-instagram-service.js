@@ -109,10 +109,13 @@ export class NexoraInstagramService {
   }
 
   get isAutopilotRunning() {
-    return Boolean(this.autopilotChild && this.autopilotChild.exitCode === null && !this.autopilotChild.killed);
+    return Boolean(this.autopilotChild && this.autopilotChild.exitCode === null && this.autopilotChild.signalCode === null);
   }
 
   assertEngineReady() {
+    if (this.config?.nexoraInstagram?.enabled === false) {
+      throw new Error('Integrasi NEXORA dinonaktifkan pada konfigurasi OCarliz. Aktifkan nexoraInstagram.enabled dan restart bot.');
+    }
     const required = [path.join(this.engineRoot, 'package.json'), path.join(this.engineRoot, CLI_PATH), path.join(this.engineRoot, PYTHON_CLI)];
     const missing = required.filter(file => !fs.existsSync(file));
     if (missing.length) {
