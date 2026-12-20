@@ -5,7 +5,7 @@ import { RateLimiter, retryWithBackoff } from './rateLimiter.js';
 export function scoreResults(results = [], query = '') {
   const terms = String(query)
     .toLowerCase()
-    .replace(/\\b(site|inurl|intitle|filetype|after|before):\\S+/g, ' ')
+    .replace(/\b(site|inurl|intitle|filetype|after|before):\S+/g, ' ')
     .split(/[^a-z0-9]+/)
     .filter(term => term.length > 1);
 
