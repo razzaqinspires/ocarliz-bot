@@ -53,3 +53,46 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Updated README command documentation.
 - Code commits: `d992cfa192a73940984e43c0b412c7708aa39166` (plugin) and `03f6122e3682932f35bc1af93d3a42e8b91331d2` (menu).
 - Pending: run `npm run check` and `npm test` on Termux and verify the owner `.menu` output. No Instagram publishing performed.
+
+## NEXORA WhatsApp Autopilot one-shot integration — 20 December 2026
+
+### Source reconciliation
+- Ocarliz main base checked before changes: `b03073cc9367087bcf61b0ca748a8393f9fe3d68` on `main`.
+- NEXORA CLI branch checked: `feature/watermark-space-grotesk-circle`, HEAD `42a1f0751a79f9d760496ead4bde5432d1eb7642`.
+- The exact user-facing error text reported in the Termux log was not present in the checked committed Ocarliz plugin/service or the checked NEXORA CLI source. This points to a local checkout/configured NEXORA root that differs from the inspected GitHub revisions; verify the configured path and local HEAD after pulling.
+- The checked Ocarliz service had no live WhatsApp one-shot path: `once()` was intentionally dry-run only and the autopilot allowlist rejected `--once`.
+
+### Changes on branch `fix/ocarliz-nexora-autopilot-once`
+- `src/services/nexora-instagram-service.js`
+  - Added `autopilot --once` to the explicit command allowlist.
+  - Added `publishOnce()`, which starts one live CLI cycle using the existing shell-free `spawn`, root validation, child lock, timeout, and bounded output.
+  - Preserved `once()` as dry-run.
+  - Fixed an over-escaped control-character regex. The previous form could reject ordinary characters in `--dry-run` before the child CLI started.
+- `src/plugins/user/nexoraig.js`
+  - Added `.nexoraig autopilot once` for one live cycle.
+  - Added `.nexoraig autopilot dry-run` for non-publishing preparation.
+  - Preserved `.nexoraig once` and recurring `.nexoraig autopilot start` as dry-run.
+  - Owner-only access remains unchanged.
+- `test/nexora-instagram-service.test.js`
+  - Added tests for the command allowlist, live process invocation, dry-run invocation, CLI Permission Gate error propagation, and WhatsApp command routing.
+- `README.md`
+  - Documented live once versus dry-run behavior and the remaining content-use authorization requirement.
+
+### Permission and publication behavior
+- A disabled Permission Gate remains a debugging bypass for preparation/download workflows, not authorization to publish third-party media.
+- Live one-shot passes through to NEXORA `autopilot --once`; the NEXORA CLI requires Permission Gate ENABLED and valid content-use rights for each candidate.
+- There is no separate manual queue-approval step after the authorization check succeeds. This separates creator-rights validation from queue confirmation.
+- No real Instagram publication was performed.
+
+### Validation
+- Isolated Node.js v22.16.0 integration fixture: 5/5 tests passed.
+- Syntax checks passed for the service and plugin.
+- Full repository `npm test` and `npm run check` have not been run in a local Git checkout during this session.
+- Draft PR #3: https://github.com/razzaqinspires/ocarliz-bot/pull/3
+- GitHub Actions CI run #50632968459 was queued at the time of this update; do not mark CI complete until its final conclusion is checked.
+
+### Next steps
+1. Check CI run #50632968459 and repair any failures before marking the PR ready.
+2. Pull the PR branch into the target runtime and verify `config.local.js` points to the expected NEXORA checkout.
+3. Verify the local NEXORA CLI HEAD matches the inspected branch and that the reported stale error text no longer appears.
+4. For live publication, enable Permission Gate and ensure discovered content is owned or licensed and has valid records; use `.nexoraig autopilot dry-run` while debugging with the Gate disabled.
