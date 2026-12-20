@@ -96,7 +96,7 @@ export default {
           'Ini tidak selalu berarti hasil pencarian kosong; mesin pencari mungkin membatasi permintaan atau mengubah struktur halaman.'
         ];
         if (siteUrl) lines.push('', 'Pencarian melalui situs Ocarliz:', siteUrl);
-        return ctx.reply(lines.join('\\n'));
+        return ctx.reply(lines.join('\n'));
       }
 
       const page = result.page || options.page;
