@@ -459,7 +459,7 @@ Owner-only WhatsApp commands:
 - `.nexoraig once` — one Autopilot dry-run preparation cycle.
 - `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
 
-**Automatic local discovery:** when the repositories are sibling folders (`~/ocarliz-bot` and `~/nexora-instagram-cli`), OCARLIZ detects the NEXORA installation and enables the integration automatically. This also handles older `config.local.js` files that still contain the previous template value `enabled: false`. No machine-specific path needs to be committed or entered in WhatsApp. To explicitly opt out, set `nexoraInstagram: { disabled: true }` in private `config.local.js`.
+**Automatic local discovery:** OCARLIZ checks the configured private root, `NEXORA_INSTAGRAM_ROOT`, the sibling `../nexora-instagram-cli`, and `~/nexora-instagram-cli`. A candidate is accepted only when the expected NEXORA files exist. This also handles older `config.local.js` files that still contain the previous template value `enabled: false`. No machine-specific path needs to be committed or entered in WhatsApp. To explicitly opt out, set `nexoraInstagram: { disabled: true }` in private `config.local.js`.
 
 For a custom installation location, configure privately in `config.local.js`:
 ```js
