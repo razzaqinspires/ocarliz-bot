@@ -133,7 +133,7 @@ export class GroupService {
         const next = { ...merged, ...participant, admin, adminUpdatedAt: ['promote', 'demote'].includes(action) ? Date.now() : merged.adminUpdatedAt };
         for (const item of matches) current.splice(current.indexOf(item), 1);
         current.push(next);
-        if (this.contacts && action === 'add') await this.contacts.addGroupMember(chatId, raw);
+        if (this.contacts && ['add', 'modify'].includes(action)) await this.contacts.addGroupMember(chatId, raw);
       } else if (action === 'remove' || action === 'leave') {
         for (const item of matches) current.splice(current.indexOf(item), 1);
         if (this.contacts) await this.contacts.removeGroupMember(chatId, raw);
