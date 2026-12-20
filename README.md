@@ -396,11 +396,12 @@ The from-scratch model-development workspace is isolated under `ocarliz-engine/`
 
 ## Web Search & Instagram Discovery
 
-Ocarliz includes a zero-dependency ESM search service with Google Search, DuckDuckGo HTML fallback, and Google News RSS. General web search uses Google then DuckDuckGo; Google News is used only when explicitly selected. Results are normalized, deduplicated, ranked, cached for 15 minutes, and protected by provider cooldowns.
+Ocarliz includes a modular zero-dependency ESM search toolkit. General web search tries Google, DuckDuckGo HTML, Bing, then Google News RSS when earlier providers are unavailable or return no parseable results. The toolkit includes a fluent query builder, normalized/deduplicated result parsing, relevance scoring, memory+disk TTL cache, serialized rate limiting with jitter, retry backoff, and a per-provider circuit breaker. Google News can also be selected explicitly. Search cache is stored under `data/cache/google-search/`.
 
 Commands:
 - `.gsearch kata kunci` — general web search.
 - `.gsearch AI Indonesia --news` — Google News RSS.
+- `.gsearch kata kunci --provider auto|google|ddg|bing|news --limit 5 --page 2` — choose provider, result count, and page.
 - `.gsearch kata kunci --provider google|ddg|news --limit 5 --page 2` — choose provider, result count, and page.
 - `.igsearch kata kunci posts` — public Instagram posts indexed by search engines.
 - `.igsearch kata kunci reels` — indexed public Reels.
@@ -419,13 +420,13 @@ Website search is rate-limited to 25 requests per client address per five minute
 ## YouTube Toolkit
 
 WhatsApp commands:
-- `.ytsearch <query> [--limit 1-10]` — search YouTube.
+- `.ytsearch <query> [--limit 1-10] [--page 1-20]` — search YouTube with flat-playlist extraction and pagination.
 - `.ytinfo <YouTube URL>` — view public metadata and available video heights.
 - `.ytmp3 <YouTube URL> [--bitrate 128k|192k|256k|320k]` — download audio as MP3.
 - `.ytmp4 <YouTube URL> [--quality 360p|480p|720p|1080p|1440p|2160p|best]` — download MP4.
 - `.ytstatus` — check yt-dlp and FFmpeg availability.
 
-The downloader uses `spawn(binary, args)` (no shell execution), accepts YouTube hosts only, caps WhatsApp media delivery at 50 MB, and removes the temporary file after sending. Downloads are not persisted as a public library. Use only content you own, are licensed to use, or have permission to download; comply with YouTube terms and copyright law.
+YouTube commands use the modular ESM toolkit under `src/services/youtube-toolkit/`. Search uses `yt-dlp --flat-playlist` so it does not resolve every video into full metadata during the result-list stage; it supports pagination and a short TTL cache. All executable calls use `spawn(binary, args)` with an argv array and no shell interpolation. `YT_DLP_BIN` and `FFMPEG_BIN` can override binary paths; `YOUTUBE_COOKIES` and `YOUTUBE_PROXY` are optional environment settings. `.ytstatus` checks the exact configured binaries. The downloader accepts YouTube hosts only, queues work with bounded concurrency, caps WhatsApp media delivery at 50 MB, and removes the temporary file after sending. Downloads are not persisted as a public library. Use only content you own, are licensed to use, or have permission to download; comply with YouTube terms and copyright law.
 
 Install system binaries separately on Termux:
 ```bash
