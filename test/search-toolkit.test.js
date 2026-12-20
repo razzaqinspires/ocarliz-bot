@@ -4,7 +4,7 @@ import { QueryBuilder } from '../src/services/google-toolkit/queryBuilder.js';
 import { CircuitBreaker } from '../src/services/google-toolkit/circuitBreaker.js';
 import { SearchEngine, scoreResults } from '../src/services/google-toolkit/searchEngine.js';
 import { RateLimiter } from '../src/services/google-toolkit/rateLimiter.js';
-import { GoogleNewsProvider } from '../src/services/google-search.js';
+import { GoogleNewsProvider, GoogleProvider } from '../src/services/google-search.js';
 
 test('QueryBuilder preserves fluent Google operators and Instagram presets', () => {
   const query = new QueryBuilder('kopi Medan')
@@ -117,6 +117,36 @@ test('RateLimiter accepts zero-delay test configuration and serializes calls', a
   const limiter = new RateLimiter({ minDelayMs: 0, jitterMs: 0 });
   await Promise.all([limiter.wait(), limiter.wait(), limiter.wait()]);
   assert.ok(limiter.lastRun > 0);
+});
+
+test('Google provider sends basic HTML search parameters and browser headers', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = '';
+  let requestOptions = null;
+  globalThis.fetch = async (url, options) => {
+    requestedUrl = String(url);
+    requestOptions = options;
+    return {
+      ok: true,
+      status: 200,
+      async text() {
+        return '<div class="MjjYud"><a href="https://example.com/node"><h3>Node.js result</h3></a>'
+          + '<div class="VwiC3b">Node documentation result.</div></div>';
+      }
+    };
+  };
+  try {
+    const results = await new GoogleProvider().search('node', { limit: 5, page: 2, offset: 5 });
+    const url = new URL(requestedUrl);
+    assert.equal(url.searchParams.get('gbv'), '1');
+    assert.equal(url.searchParams.get('start'), '5');
+    assert.equal(url.searchParams.get('q'), 'node');
+    assert.match(requestOptions.headers['User-Agent'], /Mozilla/);
+    assert.match(requestOptions.headers.Cookie, /CONSENT=/);
+    assert.equal(results[0].title, 'Node.js result');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('Google News provider parses RSS results into the common search shape', async () => {
