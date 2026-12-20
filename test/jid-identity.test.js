@@ -75,3 +75,12 @@ test('group participant update keeps LID only as a fallback when PN is unavailab
   assert.equal(identity.pn, null);
   assert.equal(identity.lid, '123456789012345@lid');
 });
+
+test('digit-only phone fields normalize to PN while LID JIDs are never inferred as phone numbers', () => {
+  const phone = resolveParticipantIdentity({ id: '6281234567890' });
+  const lid = resolveParticipantIdentity({ id: '123456789012345@lid' });
+
+  assert.equal(phone.pn, '6281234567890@s.whatsapp.net');
+  assert.equal(lid.pn, null);
+  assert.equal(lid.lid, '123456789012345@lid');
+});
