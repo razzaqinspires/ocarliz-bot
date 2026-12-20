@@ -52,6 +52,8 @@ export function safeMentionJid(value) {
 function normalizeIdentityCandidate(value) {
   const normalized = normalizeJid(value);
   if (isPnJid(normalized) || isLidJid(normalized)) return normalized;
+  // Never infer a phone number from a JID suffix such as @lid.
+  if (String(value || '').includes('@')) return normalized;
   const digits = String(value || '').replace(/\D/g, '');
   return /^\d{7,15}$/.test(digits) ? digits + PN_SUFFIX : normalized;
 }
