@@ -128,15 +128,12 @@ export class CanvasService {
     text('VISIBLE ENTRIES: ' + totalVisible.toLocaleString('id-ID'),
       pxX(.733), pxY(.545), '14px OcarlizSans, Arial, sans-serif', '#b9d5e4', 'left', pxX(.205));
 
-    // Replace the generic title lane with the live bot identity and user greeting.
-    text(String(name || 'USER').toUpperCase(), pxX(.324), pxY(.414),
-      'bold 15px OcarlizSans, Arial, sans-serif', '#a9d4e5', 'left', pxX(.34));
-    text('OCARLIZ BOT', pxX(.324), pxY(.52),
-      'bold 78px OcarlizSans, Arial, sans-serif', '#f5fbff', 'left', pxX(.36));
-    text('ENTERPRISE MULTI-AGENT SYSTEM  •  COGNITIVE COMMAND SUITE',
-      pxX(.324), pxY(.565), '18px OcarlizSans, Arial, sans-serif', '#b9d9e8', 'left', pxX(.35));
+    // Add the live greeting below the static product title without obscuring its typography.
+    text('WELCOME, ' + String(name || 'USER').toUpperCase(),
+      pxX(.324), pxY(.655), 'bold 17px OcarlizSans, Arial, sans-serif',
+      '#d6f3fb', 'left', pxX(.34));
     text('OWNER: ' + owner + (time ? '  •  ' + time : ''),
-      pxX(.324), pxY(.598), '13px OcarlizSans, Arial, sans-serif', '#84b6cc', 'left', pxX(.34));
+      pxX(.324), pxY(.69), '13px OcarlizSans, Arial, sans-serif', '#84b6cc', 'left', pxX(.34));
 
     // The lower navigation rail shows the seven busiest real command categories.
     const railX = pxX(.118), railY = pxY(.852), railW = pxX(.764);
