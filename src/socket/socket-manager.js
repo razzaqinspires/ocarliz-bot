@@ -178,21 +178,30 @@ export class SocketManager {
     for (const item of entries) {
       const lid = item?.lid || item?.lidJid;
       const pn = item?.pn || item?.phoneNumber || item?.pnJid;
-      if (lid && pn) await db.set(lid, { lid, pn, observedAt: Date.now(), source: 'lid-mapping.update' });
+      if (lid && pn) {
+        await db.set(lid, { lid, pn, observedAt: Date.now(), source: 'lid-mapping.update' });
+        await this.app.contacts?.upsert({ id: lid, lid, phoneNumber: pn }, { source: 'mapping' });
+      }
     }
   }
 
-  #contactsUpdate(contacts = []) {
-    // Names can be cached for display. This does not import phone numbers into the friend directory.
+  async #contactsUpdate(contacts = []) {
     const users = this.app.databases.get('users');
     for (const contact of contacts) {
-      const id = contact.id || contact.phoneNumber || contact.lid;
+      const identity = {
+        id: contact.id || contact.jid,
+        phoneNumber: contact.phoneNumber || contact.pn,
+        lid: contact.lid
+      };
+      const id = identity.id || identity.phoneNumber || identity.lid;
       if (!id) continue;
       const current = users.get(id);
-      if (current && contact.name) {
-        current.name = contact.name;
-        void users.set(id, current).catch(error => this.app.logger.warn({ err: error }, 'Contact display name update failed'));
+      const name = contact.name || contact.notify || contact.verifiedName || null;
+      if (current && name) {
+        current.name = name;
+        await users.set(id, current).catch(error => this.app.logger.warn({ err: error }, 'Contact display name update failed'));
       }
+      await this.app.contacts?.upsert(identity, { name, source: 'addressbook' });
     }
   }
 
