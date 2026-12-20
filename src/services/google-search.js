@@ -274,7 +274,7 @@ export class BingProvider {
 
 export class GoogleNewsProvider {
   name = 'news';
-  async search(query, { lang = 'id', region = 'ID', limit = 10, timeoutMs = 10000 } = {}) {
+  async search(query, { lang = 'id', region = 'ID', limit = 10, offset = 0, timeoutMs = 10000 } = {}) {
     const params = new URLSearchParams({
       q: query,
       hl: lang + '-' + region,
@@ -287,7 +287,7 @@ export class GoogleNewsProvider {
         Accept: 'application/rss+xml,application/xml;q=0.9,*/*;q=0.8'
       }
     }, timeoutMs);
-    return parseNews(xml).slice(0, limit);
+    return parseNews(xml).slice(Math.max(0, offset), Math.max(0, offset) + limit);
   }
 }
 
