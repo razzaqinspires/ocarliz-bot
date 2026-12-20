@@ -84,7 +84,7 @@ export function buildNexoraCliArgs(action, values = []) {
     case 'queue-status': return ['queue'];
     case 'autopilot-status': return ['autopilot', '--status'];
     case 'autopilot-start': return ['autopilot', '--dry-run'];
-    case 'autopilot-once': return ['autopilot', '--dry-run', '--once'];
+    case 'autopilot-once': return ['autopilot', '--once'];
     default: throw new TypeError('NEXORA action is not allowlisted: ' + action);
   }
 }
@@ -320,22 +320,14 @@ export class NexoraInstagramService {
     throw new TypeError('Queue action tidak dikenal. Gunakan status, approve, atau reject.');
   }
 
-  async assertPermissionGateEnabled() {
-    const status = await this.runCli(buildNexoraCliArgs('permission-status'));
-    if (!/^\[PERMISSION GATE\]\s+ENABLED\b/m.test(status)) {
-      throw new Error('Permission Gate tidak aktif. Aktifkan dengan .nexoraig permission enable sebelum memproses media.');
-    }
-  }
 
   async download(rawUrl) {
     if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot terlebih dahulu sebelum menjalankan download manual.');
-    await this.assertPermissionGateEnabled();
     return this.runCli(buildNexoraCliArgs('download', [rawUrl]), { timeoutMs: 900000, maxOutput: 24000 });
   }
 
   async pipeline(rawUrl) {
     if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot terlebih dahulu sebelum menjalankan pipeline manual.');
-    await this.assertPermissionGateEnabled();
     return this.runCli(buildNexoraCliArgs('pipeline', [rawUrl]), { timeoutMs: 900000, maxOutput: 24000 });
   }
 
@@ -348,7 +340,6 @@ export class NexoraInstagramService {
     if (normalized === 'start') {
       if (this.isAutopilotRunning) return 'Autopilot dry-run sudah berjalan.';
       if (this.commandChild) throw new Error('Perintah NEXORA lain sedang berjalan. Tunggu hingga selesai.');
-      await this.assertPermissionGateEnabled();
       this.assertEngineReady();
       const child = this.spawnImpl(process.execPath, [CLI_PATH, ...buildNexoraCliArgs('autopilot-start')], {
         cwd: this.engineRoot,
@@ -396,7 +387,6 @@ export class NexoraInstagramService {
     }
     if (normalized === 'once') {
       if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot yang sedang berjalan sebelum menjalankan siklus sekali.');
-      await this.assertPermissionGateEnabled();
       return this.runCli(buildNexoraCliArgs('autopilot-once'), { timeoutMs: 1800000, maxOutput: 24000 });
     }
     if (normalized === 'stop') {
