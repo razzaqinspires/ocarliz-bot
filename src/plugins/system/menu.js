@@ -1,4 +1,4 @@
-import { prepareWAMessageMedia } from '@whiskeysockets/baileys';
+import { randomInt } from 'node:crypto';
 import { levelFromXp } from '../../services/user-service.js';
 import { getLocalClock } from '../../utils/text.js';
 
@@ -47,48 +47,10 @@ const MENU_COMMAND_TAGS = [
   { name: 'ytmp4', category: 'DOWNLOADER' }
 ];
 
-const FLOW_NODE = [{
-  tag: 'biz',
-  attrs: {},
-  content: [{
-    tag: 'interactive',
-    attrs: { type: 'native_flow', v: '1' },
-    content: [{
-      tag: 'native_flow',
-      attrs: { v: '9', name: 'mixed' }
-    }]
-  }]
-}];
-
 function sortCategories(a, b) {
   const ai = CATEGORY_ORDER.indexOf(a);
   const bi = CATEGORY_ORDER.indexOf(b);
   return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || a.localeCompare(b);
-}
-
-function splitGroups(groups, maxCommands = 12) {
-  return groups.flatMap(group => {
-    const chunks = [];
-    for (let i = 0; i < group.commands.length; i += maxCommands) {
-      chunks.push(group.commands.slice(i, i + maxCommands));
-    }
-
-    return chunks.map((commands, index) => ({
-      ...group,
-      commands,
-      page: index + 1,
-      pages: chunks.length
-    }));
-  });
-}
-
-function safeBaseUrl(value) {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) ? url.toString().replace(/\/$/, '') : '';
-  } catch {
-    return '';
-  }
 }
 
 export default {
@@ -96,7 +58,7 @@ export default {
   aliases: ['help-menu'],
   category: 'SYSTEM',
   usage: '',
-  description: 'Menampilkan direktori perintah Ocarliz BOT dalam carousel per kategori.',
+  description: 'Menampilkan direktori perintah Ocarliz BOT dengan banner warna dinamis.',
   capabilities: ['render'],
   complexity: 2,
 
@@ -236,144 +198,48 @@ export default {
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.'
     ].join('\n');
 
-    // Send the enterprise command-center banner once, before the category carousel.
-    await ctx.reply(
-      '*' + botName + ' — ENTERPRISE COMMAND CENTER*\n'
-        + entries.length + ' commands • ' + categories.length + ' categories • '
-        + 'Top ' + Math.min(7, menuGroups.length) + ' categories below.',
-      { image: fallbackImage, footer }
-    );
+    // Select a fresh palette on each invocation; never persist the previous color.
+    const palettes = [
+      { name: 'EMBER', overlay: 'rgba(255, 68, 72, 0.30)', accent: '#ff8b72', secondary: '#ffc08c', panel: 'rgba(62, 20, 30, 0.74)', border: 'rgba(255, 132, 112, 0.78)' },
+      { name: 'VIOLET', overlay: 'rgba(130, 68, 255, 0.30)', accent: '#c28cff', secondary: '#e0b7ff', panel: 'rgba(36, 20, 67, 0.76)', border: 'rgba(190, 132, 255, 0.78)' },
+      { name: 'MINT', overlay: 'rgba(20, 190, 145, 0.27)', accent: '#5ce6c2', secondary: '#b0ffe7', panel: 'rgba(7, 52, 48, 0.76)', border: 'rgba(85, 232, 190, 0.78)' },
+      { name: 'AMBER', overlay: 'rgba(255, 150, 48, 0.28)', accent: '#ffb45f', secondary: '#ffe0a6', panel: 'rgba(63, 37, 19, 0.76)', border: 'rgba(255, 177, 94, 0.78)' },
+      { name: 'CYAN', overlay: 'rgba(25, 170, 230, 0.28)', accent: '#63dfff', secondary: '#b7f3ff', panel: 'rgba(8, 42, 65, 0.76)', border: 'rgba(92, 218, 255, 0.78)' },
+      { name: 'ROSE', overlay: 'rgba(225, 65, 145, 0.27)', accent: '#ff8ac5', secondary: '#ffd0e8', panel: 'rgba(61, 20, 48, 0.76)', border: 'rgba(255, 132, 192, 0.78)' }
+    ];
+    const palette = palettes[randomInt(palettes.length)];
+    const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, palette });
 
-    const cardGroups = splitGroups(menuGroups);
-    const baseUrl = safeBaseUrl(ctx.publicUrl || ctx.app.publicBaseUrl || ctx.app.config.publicBaseUrl);
-    const batches = [];
+    const body = [
+      '*' + botName + ' — COMMAND CENTER*',
+      entries.length + ' perintah/alias tersedia dalam ' + categories.length + ' kategori.',
+      '',
+      '*PROFIL SINGKAT*',
+      'Level: ' + level.level + ' · ' + rank,
+      'Energy: ' + Number(profile.energy || 0).toFixed(2) + '%',
+      'Total XP: ' + Number(profile.xp || 0).toLocaleString('id-ID'),
+      'Coins: ' + Number(wallet.coins || 0).toLocaleString('id-ID'),
+      'Points: ' + Number(profile.points || 0).toLocaleString('id-ID'),
+      '',
+      '*DAFTAR PERINTAH*',
+      '',
+      ...menuGroups.flatMap(group => [
+        group.icon + ' *' + group.label + '*  (' + group.commands.length + ')',
+        ...group.commands.map(command =>
+          '› ' + command.name + (command.ownerOnly ? '  ' + OWNER_MARKER : '')
+        ),
+        ''
+      ]),
+      ...(hasOwnerCommands
+        ? [OWNER_MARKER + ' Khusus owner — hanya dapat digunakan pemilik bot.', '']
+        : []),
+      'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.',
+      '',
+      'OCARLIZ BOT  •  ' + palette.name + ' THEME'
+    ].join('\\n');
 
-    for (let i = 0; i < cardGroups.length; i += 10) {
-      batches.push(cardGroups.slice(i, i + 10));
-    }
-
-    // A one-card trailing carousel is invalid on some WhatsApp clients.
-    if (batches.length > 1 && batches[batches.length - 1].length === 1) {
-      const previous = batches[batches.length - 2];
-      if (previous.length > 2) {
-        batches[batches.length - 1].unshift(previous.pop());
-      }
-    }
-
-    try {
-      if (batches.length === 0 || batches.some(batch => batch.length < 2)) {
-        throw new Error('Kategori belum cukup untuk membentuk carousel.');
-      }
-
-      for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
-        const batch = batches[batchIndex];
-        const cards = [];
-
-        for (let cardIndex = 0; cardIndex < batch.length; cardIndex += 1) {
-          const group = batch[cardIndex];
-          const firstCommand = group.commands[0];
-          let imageMessage;
-
-          try {
-            const cardImage = await ctx.app.canvas.menu({
-              ...imageOptions,
-              menuGroups: [group],
-              total: group.commands.length,
-              categoryCount: 1
-            });
-            const media = await prepareWAMessageMedia(
-              { image: cardImage },
-              { upload: ctx.sock.waUploadToServer }
-            );
-            imageMessage = media.imageMessage;
-          } catch (error) {
-            ctx.app.logger.warn({
-              err: error,
-              category: group.key
-            }, 'Menu carousel image unavailable; sending text-only card');
-          }
-
-          const commandLines = group.commands.map(command =>
-            '› ' + command.name + (command.ownerOnly ? '  ' + OWNER_MARKER : '')
-          );
-
-          const cardBody = [
-            '*' + group.label + '*',
-            'Perintah tersedia: ' + group.commands.length,
-            '',
-            ...commandLines,
-            '',
-            'Gunakan ' + prefix + 'help <nama-perintah> untuk detail.'
-          ].join('\n');
-
-          const buttons = [{
-            name: 'quick_reply',
-            buttonParamsJson: JSON.stringify({
-              display_text: 'Panduan perintah',
-              id: prefix + 'help ' + (firstCommand?.command || 'menu')
-            })
-          }];
-
-          if (baseUrl && firstCommand) {
-            const commandUrl = baseUrl + '/commands/' + encodeURIComponent(firstCommand.command);
-            buttons.push({
-              name: 'cta_url',
-              buttonParamsJson: JSON.stringify({
-                display_text: 'Buka detail',
-                url: commandUrl,
-                merchant_url: commandUrl
-              })
-            });
-          }
-
-          const pageLabel = group.pages > 1 ? ' · BAGIAN ' + group.page + '/' + group.pages : '';
-          cards.push({
-            header: {
-              title: String(cardIndex + 1).padStart(2, '0') + ' · ' + group.label,
-              subtitle: 'OCARLIZ COMMAND DIRECTORY' + pageLabel,
-              ...(imageMessage ? {
-                hasMediaAttachment: true,
-                imageMessage
-              } : { hasMediaAttachment: false })
-            },
-            body: { text: cardBody },
-            footer: { text: botName + '  •  COMMAND CENTER' },
-            nativeFlowMessage: {
-              buttons,
-              messageParamsJson: '{}'
-            }
-          });
-        }
-
-        await ctx.sock.relayMessage(
-          ctx.chatId,
-          {
-            messageContextInfo: {
-              deviceListMetadata: {},
-              deviceListMetadataVersion: 2
-            },
-            interactiveMessage: {
-              body: {
-                text: 'Halo *' + (ctx.senderName || 'User') + '*, geser kartu untuk melihat seluruh perintah Ocarliz BOT. '
-                  + 'Kategori ' + (batchIndex + 1) + '/' + batches.length + '.'
-              },
-              footer: { text: footer },
-              header: { hasMediaAttachment: false },
-              carouselMessage: {
-                cards,
-                messageVersion: 1
-              }
-            }
-          },
-          { additionalNodes: FLOW_NODE }
-        );
-      }
-    } catch (error) {
-      ctx.app.logger.warn({ err: error }, 'Menu carousel delivery failed; using readable text fallback');
-      const chunks = body.match(/[\s\S]{1,3200}/g) || [body];
-      for (const chunk of chunks) {
-        await ctx.reply(chunk, { footer });
-      }
-    }
+    // Classic WhatsApp message: one image banner with the complete text directory.
+    // No carouselMessage, native-flow buttons, or extra interactive messages.
+    await ctx.reply(body, { image: banner, footer });
   }
 };
