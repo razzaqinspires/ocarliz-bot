@@ -5,7 +5,8 @@ import menuPlugin from '../src/plugins/system/menu.js';
 test('menu displays canonical command names but never displays executable aliases', async () => {
   const plugins = [
     { name: 'alpha', aliases: ['a', 'alpha-short'], category: 'USER', ownerOnly: false },
-    { name: 'beta', aliases: ['b'], category: 'GAME', ownerOnly: false }
+    { name: 'beta', aliases: ['b'], category: 'GAME', ownerOnly: false },
+    { name: 'admin-tool', aliases: ['at'], category: 'GROUP', ownerOnly: false, adminOnly: true }
   ];
   let sentText = '';
   let bannerArgs = null;
@@ -42,12 +43,14 @@ test('menu displays canonical command names but never displays executable aliase
 
   assert.match(sentText, /\.alpha/);
   assert.match(sentText, /\.beta/);
+  assert.match(sentText, /\.admin-tool  🛡️/);
+  assert.match(sentText, /🛡️ Admin grup/);
   assert.doesNotMatch(sentText, /\.a\b|\.alpha-short|\.b\b/);
   assert.match(sentText, /2 perintah utama tersedia dalam 2 kategori/);
-  assert.equal(bannerArgs.total, 2);
-  assert.equal(bannerArgs.categoryCount, 2);
+  assert.equal(bannerArgs.total, 3);
+  assert.equal(bannerArgs.categoryCount, 3);
   assert.deepEqual(
     bannerArgs.menuGroups.flatMap(group => group.commands.map(command => command.command)).sort(),
-    ['alpha', 'beta']
+    ['admin-tool', 'alpha', 'beta']
   );
 });
