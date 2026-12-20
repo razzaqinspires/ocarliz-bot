@@ -94,6 +94,8 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 
 ### Verification status
 - Source edits and commits are present on the feature branch.
+- Added tests cover single-select payload structure, sender/chat/kind-bound token consumption, V2 search-to-detail flows, and parsing both list/native-flow click responses.
+- Updated existing carousel test expectations for `cta_url`.
 - Automated unit tests, syntax check, GitHub Actions CI, and target-host WhatsApp button rendering are **pending**.
 - User's Termux worktree could not be inspected from this session; the branch/commit/worktree state on the user's device is unknown.
 - No real Instagram publication was performed or attempted.
@@ -103,4 +105,4 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 1. Run `npm run check` and `npm test` on Termux after switching to this feature branch.
 2. Verify the three V2 list buttons render and that row selections return a detail response.
 3. Verify original carousel commands either render or return text fallback, with corresponding terminal delivery logs.
-4. Inspect GitHub Actions status and address any failures before merge.
+4. Inspect GitHub Actions status and address any failures before merge. The current CI workflow runs on pull requests targeting `main`, not on direct pushes to feature branches.
