@@ -44,10 +44,32 @@ test('pipeline only accepts a Reel URL and creates a safe CLI command', () => {
   assert.throws(() => buildNexoraCliArgs('pipeline', ['https://www.instagram.com/p/AbC123/']), /Reel/);
 });
 
-test('Autopilot start and once are always dry-run in WhatsApp', () => {
+test('Autopilot start remains dry-run while once runs a live single cycle', () => {
   assert.deepEqual(buildNexoraCliArgs('autopilot-start'), ['autopilot', '--dry-run']);
-  assert.deepEqual(buildNexoraCliArgs('autopilot-once'), ['autopilot', '--dry-run', '--once']);
+  assert.deepEqual(buildNexoraCliArgs('autopilot-once'), ['autopilot', '--once']);
   assert.deepEqual(buildNexoraCliArgs('autopilot-status'), ['autopilot', '--status']);
+});
+
+test('Autopilot once invokes the live CLI without Permission Gate preflight', async () => {
+  const service = new NexoraInstagramService({ config: {}, logger: { warn() {} }, engineRoot: '/tmp/nexora-test-engine' });
+  const calls = [];
+  service.runCli = async args => { calls.push(args); return 'live cycle complete'; };
+  assert.equal(await service.autopilot('once'), 'live cycle complete');
+  assert.deepEqual(calls, [['autopilot', '--once']]);
+  service.close();
+});
+
+test('download and pipeline do not stop at a disabled Permission Gate preflight', async () => {
+  const service = new NexoraInstagramService({ config: {}, logger: { warn() {} }, engineRoot: '/tmp/nexora-test-engine' });
+  const calls = [];
+  service.runCli = async args => { calls.push(args); return 'prepared'; };
+  await service.download('https://www.instagram.com/reel/AbC123/');
+  await service.pipeline('https://www.instagram.com/reel/AbC123/');
+  assert.deepEqual(calls, [
+    ['download', 'https://www.instagram.com/reel/AbC123/', '--no-upload'],
+    ['pipeline', 'https://www.instagram.com/reel/AbC123/']
+  ]);
+  service.close();
 });
 
 test('Permission and queue commands are mapped to explicit CLI arguments', () => {
