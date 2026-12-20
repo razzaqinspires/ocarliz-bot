@@ -448,43 +448,28 @@ ffmpeg -version
 ```
 `yt-dlp[default]` installs the recommended EJS component package alongside yt-dlp. The bot also enables yt-dlp's EJS GitHub remote component by default to retrieve current challenge scripts. Node.js must be version 22 or newer; `YT_DLP_JS_RUNTIME=deno` can be used when a compatible Deno installation is preferred. To disable the remote component explicitly, set `YT_DLP_REMOTE_COMPONENTS=off`. No npm dependency is added for this feature.
 
-## NEXORA Instagram CLI Integration
+## NEXORA Instagram integration
+
+OCARLIZ now runs a small Python adapter copied from the NEXORA Instagram command implementation. NEXORA does not need to be installed or running on the second phone. The Instagram session is copied once into OCARLIZ's private data directory.
 
 Owner-only WhatsApp commands:
-- `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
-- `.nexoraig login` — prints the terminal-only NEXORA login command. Instagram passwords and challenge codes must never be sent through WhatsApp.
-- `.nexoraig doctor` — checks NEXORA installation and dependencies.
-- `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
-- `.nexoraig queue` — inspect queue state.
-- `.nexoraig once` — one Autopilot dry-run preparation cycle.
-- `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
-
-**Automatic local discovery:** OCARLIZ checks the configured private root, `NEXORA_INSTAGRAM_ROOT`, the sibling `../nexora-instagram-cli`, and `~/nexora-instagram-cli`. A candidate is accepted only when the expected NEXORA files exist. This also handles older `config.local.js` files that still contain the previous template value `enabled: false`. No machine-specific path needs to be committed or entered in WhatsApp. To explicitly opt out, set `nexoraInstagram: { disabled: true }` in private `config.local.js`.
-
-For a custom installation location, configure privately in `config.local.js`:
-```js
-nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli' }
-```
-Or set `NEXORA_INSTAGRAM_ROOT` together with `nexoraInstagram.enabled: true` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. OCARLIZ and NEXORA must run on the same host/filesystem. The private `config.local.js` remains gitignored; do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
-
-Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
-
-## NEXORA Instagram CLI controls
-
-The owner command directory lists the NEXORA integration and its supported subcommands under **KONTROL OWNER**:
 
 ```text
 .nexoraig status
-.nexoraig login
 .nexoraig doctor
-.nexoraig permission status
-.nexoraig permission enable
-.nexoraig permission disable
-.nexoraig queue
-.nexoraig once
-.nexoraig autopilot status
-.nexoraig autopilot start
-.nexoraig autopilot stop
+.nexoraig session
+.nexoraig search <hashtag1> [hashtag2 ...]
 ```
 
-The integration is owner-only. Login is performed in the NEXORA host terminal; WhatsApp Autopilot remains dry-run only and does not publish to Instagram.
+- `status` checks the local session file without displaying its contents.
+- `doctor` checks Python and the pinned `instagrapi==3.2.26` dependency.
+- `session` prints the exact destination path for the copied session file.
+- `search` uses the authenticated Instagram Reels SERP and returns metadata only. It does not download, watermark, approve, or publish media.
+
+Copy the source file `~/nexora-instagram-cli/auth_ig/instagrapi-settings.json` from the NEXORA device to:
+
+```text
+data/nexora/auth_ig/instagrapi-settings.json
+```
+
+On the OCARLIZ host, install the Python dependency with `python -m pip install -r python/requirements.txt`. The session directory is under gitignored `data/`; never commit or send the session file. No NEXORA root path or remote server URL is required. The adapter uses argument-array process spawning with shell disabled and accepts only the documented read-only operations.
