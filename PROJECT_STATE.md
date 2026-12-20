@@ -113,3 +113,44 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 2. Verify the three V2 list buttons render and that row selections return a detail response.
 3. Verify original carousel commands either render or return text fallback, with corresponding terminal delivery logs.
 4. Inspect GitHub Actions status and address any failures before merge. The current CI workflow runs on pull requests targeting `main`, not on direct pushes to feature branches.
+
+## NEXORA local integration auto-discovery — 20 December 2026
+
+### Problem
+- The WhatsApp integration was implemented in the repository, but src/core/config.js defaulted nexoraInstagram.enabled to false and required a machine-specific private root path.
+- This produced the message asking the owner to enable the integration in private config.local.js, even when the NEXORA repository was installed beside OCARLIZ.
+
+### Change
+- OCARLIZ now checks for a sibling ../nexora-instagram-cli directory relative to the bot repository.
+- Auto-discovery is accepted only when package.json, src/cli.js, and python/nexora_instagram_auth/cli.py exist. The service still performs its existing root validation before spawning the CLI.
+- When the sibling installation is detected, the integration defaults to enabled and uses the resolved absolute path.
+- An explicit private config.local.js override still takes precedence, including an explicit disable or a custom root path.
+- No private configuration, account data, Instagram session, or credential was added to Git.
+- README and example configuration explain automatic discovery and custom-path override behavior.
+
+### Changed files
+- src/core/config.js
+- config.local.example.js
+- README.md
+- PROJECT_STATE.md
+
+### Git status
+- Branch: feature/search-v2-button-list
+- Previous verified branch HEAD: b03073cc9367087bcf61b0ca748a8393f9fe3d68
+- Latest code/config commit: a04c196ec66e0e031946b344038e5d30fc36abc2
+- Example configuration correction: 0e252084f66932b9574f77e1174c85fca99bba6e
+- README commit: 18268f307b8c4a72d3a1d2a6a11281d28813a310
+- No merge to main was performed.
+
+### Verification status
+- GitHub file writes completed successfully.
+- Automated CI and target-device Termux tests have not yet been run for this change.
+- Runtime auto-discovery requires both repositories to be sibling directories and the three marker files to exist.
+- If the repositories are not siblings, configure nexoraInstagram.enabled: true and an absolute root in private config.local.js.
+- WhatsApp command remains dry-run only; no Instagram publishing was performed.
+
+### Next steps
+1. Fast-forward pull feature/search-v2-button-list.
+2. Run npm ci, npm run check, and npm test.
+3. Restart OCARLIZ, then verify .nexoraig status and .nexoraig doctor.
+4. Only after status reports the integration ready, start .nexoraig autopilot start if desired.
