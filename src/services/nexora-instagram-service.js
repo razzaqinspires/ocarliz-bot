@@ -56,11 +56,21 @@ function outputOf(result) {
 export function buildNexoraCliArgs(action, values = []) {
   switch (action) {
     case 'search': {
-      const query = values.join(' ').trim();
-      if (!query || query.length > 240 || /[\u0000-\u001f\u007f]/.test(query)) {
+      const queryValues = [...values];
+      let type = 'all';
+      const typeIndex = queryValues.indexOf('--type');
+      if (typeIndex >= 0) {
+        type = String(queryValues[typeIndex + 1] || '').toLowerCase();
+        if (!['all', 'reel', 'post', 'profile'].includes(type) || queryValues.indexOf('--type', typeIndex + 1) >= 0) {
+          throw new TypeError('Tipe pencarian harus all, reel, post, atau profile.');
+        }
+        queryValues.splice(typeIndex, 2);
+      }
+      const query = queryValues.join(' ').trim();
+      if (!query || query.length > 240 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
         throw new TypeError('Masukkan kata kunci pencarian (maksimal 240 karakter).');
       }
-      return ['search', query, '--type', 'all'];
+      return ['search', query, '--type', type];
     }
     case 'download':
       if (values.length !== 1) throw new TypeError('Gunakan: download <instagram-reel-url>.');
@@ -84,6 +94,17 @@ function extractStructuredOutput(stdout) {
   if (!line) return null;
   try { return JSON.parse(line.slice(RESULT_PREFIX.length)); }
   catch { return null; }
+}
+
+export function buildNexoraPythonArgs(action, values = []) {
+  if (action === 'search-users') {
+    const query = values.join(' ').trim();
+    if (!query || query.length > 120 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+      throw new TypeError('Masukkan kata kunci pencarian akun (maksimal 120 karakter).');
+    }
+    return ['search-users', '--query', query, '--limit', '10'];
+  }
+  throw new TypeError('NEXORA Python action is not allowlisted: ' + action);
 }
 
 export function formatNexoraPythonOutput(stdout, stderr = '') {
@@ -214,6 +235,10 @@ export class NexoraInstagramService {
     // Force non-interactive search behavior: the WhatsApp command must never download results.
     await this.runCli(['config', 'set', 'target.downloadSelectedResults', 'false']);
     return this.runCli(buildNexoraCliArgs('search', values), { timeoutMs: 150000 });
+  }
+
+  async searchUsers(values) {
+    return this.runPython(buildNexoraPythonArgs('search-users', values), { timeoutMs: 90000, maxOutput: 16000 });
   }
 
   async searchReels(values) {
