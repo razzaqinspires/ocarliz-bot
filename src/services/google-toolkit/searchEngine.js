@@ -38,7 +38,8 @@ export class SearchEngine {
     const provider = String(options.provider || 'auto').toLowerCase();
     const timeoutMs = Math.max(1500, Math.min(30_000, Number(options.timeoutMs) || 10_000));
     const useCache = options.useCache !== false;
-    const key = JSON.stringify({ q: cleanQuery, lang, region, limit, page, provider });
+    const includeNewsFallback = options.includeNewsFallback !== false;
+    const key = JSON.stringify({ q: cleanQuery, lang, region, limit, page, provider, includeNewsFallback });
     const startedAt = Date.now();
 
     if (useCache) {
@@ -52,7 +53,7 @@ export class SearchEngine {
     const attempts = [];
     let rawResults = [];
     let providerUsed = null;
-    for (const item of this.selectProviders(provider, { includeNewsFallback: options.includeNewsFallback !== false })) {
+    for (const item of this.selectProviders(provider, { includeNewsFallback })) {
       if (!this.breaker.canRequest(item.name)) {
         attempts.push({ provider: item.name, status: 'skipped_circuit_open' });
         continue;
