@@ -254,11 +254,11 @@ export class YtDlpEngine {
       proxyUrl: options.proxyUrl || this.proxyUrl,
       outputTemplate
     });
-    await this.run(args, {
+    const result = await this.run(args, {
       signal: options.signal, timeoutMs: options.timeoutMs || 15 * 60_000,
       onLine: line => { const progress = parseProgressLine(line); if (progress) options.onProgress?.({ type: 'mp3', url, ...progress }); }
     });
-    const { stdout } = await this.runLastOutput;
+    const { stdout } = result;
     const filePath = outputPathFrom(stdout, outputDir, jobPrefix);
     if (!filePath) throw new Error('File MP3 selesai diunduh tetapi jalur hasil tidak ditemukan.');
     return { engine: this.name, type: 'mp3', url: normalizeYouTubeUrl(url), filePath, size: fs.statSync(filePath).size, outputDir };
