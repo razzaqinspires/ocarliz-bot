@@ -171,15 +171,11 @@ export default {
       uptime: telemetry?.bot?.uptime || '—'
     };
 
-    // Select a fresh palette on each invocation; never persist the previous color.
-    const palettes = [
-      { name: 'VIOLET', overlay: 'rgba(130, 68, 255, 0.30)', accent: '#c28cff', secondary: '#e0b7ff', panel: 'rgba(36, 20, 67, 0.76)', border: 'rgba(190, 132, 255, 0.78)' },
-      { name: 'EMBER', overlay: 'rgba(255, 88, 64, 0.30)', accent: '#ff8b72', secondary: '#ffc08c', panel: 'rgba(62, 20, 30, 0.74)', border: 'rgba(255, 132, 112, 0.78)' },
-      { name: 'MINT', overlay: 'rgba(20, 190, 145, 0.27)', accent: '#5ce6c2', secondary: '#b0ffe7', panel: 'rgba(7, 52, 48, 0.76)', border: 'rgba(85, 232, 190, 0.78)' },
-      { name: 'CYAN', overlay: 'rgba(25, 170, 230, 0.28)', accent: '#63dfff', secondary: '#b7f3ff', panel: 'rgba(8, 42, 65, 0.76)', border: 'rgba(92, 218, 255, 0.78)' }
-    ];
-    const palette = palettes[randomInt(palettes.length)];
-    const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, palette });
+    // Pick one of the exact user-supplied reference images per menu call.
+    // No tinting, redraw, crop, or replacement layout is applied.
+    const menuTemplates = ['purple', 'red', 'green', 'cyan'];
+    const template = menuTemplates[randomInt(menuTemplates.length)];
+    const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, template });
 
     const body = [
       '*' + botName + ' — COMMAND CENTER*',
@@ -206,7 +202,7 @@ export default {
         : []),
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.',
       '',
-      'OCARLIZ BOT  •  ' + palette.name + ' THEME'
+      'OCARLIZ BOT  •  ' + template.toUpperCase() + ' THEME'
     ].join('\n');
 
     // Classic WhatsApp message: one image banner with the complete text directory.
