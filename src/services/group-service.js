@@ -19,7 +19,15 @@ export class GroupService {
       let record = this.get(chatId);
       // Migrate each saved group with one full snapshot. After this marker,
       // additions/removals are maintained from group-participants.update only.
-      if (record?.contactSyncVersion >= 1) return record;
+      if (record?.contactSyncVersion >= 1) {
+        const participantCount = Array.isArray(record.participants) ? record.participants.length : 0;
+        if (record.participantCount !== participantCount) {
+          record.participantCount = participantCount;
+          record.participantCountUpdatedAt = Date.now();
+          await this.save(record);
+        }
+        return record;
+      }
 
       let metadata = null;
       try {
