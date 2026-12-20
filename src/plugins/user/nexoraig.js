@@ -1,89 +1,131 @@
-function formatSearchResult(payload) {
-  const groups = Array.isArray(payload?.hashtags) ? payload.hashtags : [];
-  const lines = ['*NEXORA INSTAGRAM SEARCH*', 'Account: @' + (payload?.username || 'unknown'), ''];
-  for (const group of groups) {
-    lines.push('*' + group.hashtag + '* · ' + group.resultCount + ' result(s)');
-    for (const item of (group.results || []).slice(0, 8)) {
-      const views = Number.isFinite(Number(item.viewCount)) ? Number(item.viewCount).toLocaleString('en-US') + ' views' : 'views unavailable';
-      lines.push('• ' + (item.title || 'Instagram Reel').slice(0, 100));
-      lines.push('  @' + (item.username || 'unknown') + ' · ' + views);
-      lines.push('  ' + item.url);
-    }
-    if (!group.results?.length) lines.push('• No matching Reel returned (' + group.status + ').');
-    lines.push('');
-  }
-  return lines.join('\n').trim().slice(0, 12000);
+function formatOutput(title, output) {
+  const body = String(output || 'NEXORA tidak mengembalikan hasil.').trim().slice(0, 10500);
+  return [title, body].filter(Boolean).join('\n\n');
+}
+
+function helpText() {
+  return [
+    '*NEXORA INSTAGRAM — OWNER COMMANDS*',
+    '',
+    '*Informasi & pencarian*',
+    '.nexoraig status',
+    '.nexoraig doctor',
+    '.nexoraig session',
+    '.nexoraig search <kata kunci>',
+    '.nexoraig reels <hashtag...>',
+    '.nexoraig discover <hashtag...>',
+    '.nexoraig saved',
+    '.nexoraig profile <username>',
+    '.nexoraig caption <instagram-url>',
+    '',
+    '*Permission Gate & antrean*',
+    '.nexoraig permission status',
+    '.nexoraig permission enable',
+    '.nexoraig permission disable',
+    '.nexoraig permission approve <reel-url> --evidence <ref> --by <owner>',
+    '.nexoraig permission revoke <reel-url>',
+    '.nexoraig queue',
+    '.nexoraig queue approve <full-job-id>',
+    '.nexoraig queue reject <full-job-id>',
+    '',
+    '*Pemrosesan lokal*',
+    '.nexoraig download <reel-url>  (selalu tanpa upload)',
+    '.nexoraig pipeline <reel-url>  (menyiapkan pending_approval)',
+    '.nexoraig autopilot status',
+    '.nexoraig autopilot start',
+    '.nexoraig autopilot once',
+    '.nexoraig autopilot stop',
+    '',
+    'Autopilot dari WhatsApp selalu DRY-RUN; tidak menerbitkan konten. Download/pipeline/discovery tetap mewajibkan Permission Gate aktif.',
+    'permission disable hanya untuk debugging; selama gate nonaktif, bot memblokir pemrosesan media.',
+    'Login, upload langsung, dan mode Autopilot LIVE tetap hanya melalui terminal.'
+  ].join('\n');
 }
 
 export default {
   name: 'nexoraig',
   aliases: ['igcli', 'instagramcli'],
   category: 'OWNER',
-  usage: 'status|doctor|session|search <hashtag...>',
-  description: 'Owner controls for the NEXORA Instagram session and read-only search.',
+  usage: 'search|reels|discover|permission|queue|download|pipeline|autopilot',
+  description: 'Owner interface for the local NEXORA Instagram CLI engine.',
   ownerOnly: true,
   hidden: false,
-  menuCommands: ['status', 'doctor', 'session', 'search'],
+  menuCommands: [
+    'status', 'doctor', 'session', 'search', 'reels', 'discover', 'saved', 'profile', 'caption',
+    'permission status', 'permission enable', 'permission disable', 'permission approve', 'permission revoke',
+    'queue', 'queue approve', 'queue reject', 'download', 'pipeline',
+    'autopilot status', 'autopilot start', 'autopilot once', 'autopilot stop'
+  ],
   capabilities: ['network'],
-  complexity: 3,
+  complexity: 4,
   cooldown: 5,
 
   async execute(ctx) {
-    const [action = 'status', ...values] = ctx.args;
+    const [rawAction = 'status', ...values] = ctx.args;
+    const action = String(rawAction).toLowerCase();
     const service = ctx.app.nexoraInstagram;
     try {
-      if (action === 'help') return ctx.reply([
-        '*NEXORA INSTAGRAM*',
-        '.nexoraig status',
-        '.nexoraig doctor',
-        '.nexoraig session',
-        '.nexoraig search <hashtag1> [hashtag2 ...]',
-        '',
-        'Search is read-only. No media is downloaded or published.'
-      ].join('\n'));
-
+      if (action === 'help') return ctx.reply(helpText());
       await ctx.react('⏳');
-      if (action === 'status') {
-        const status = await service.status();
-        return ctx.reply([
-          '*NEXORA SESSION STATUS*',
-          'Session: ' + String(status.session || 'unavailable').toUpperCase(),
-          'Ready: ' + (status.ready ? 'YES' : 'NO'),
-          'Path: ' + status.root,
-          status.sessionBytes === null ? '' : 'Size: ' + status.sessionBytes + ' bytes',
-          status.permissions ? 'Permissions: ' + status.permissions : '',
-          status.error || ''
-        ].filter(Boolean).join('\n'));
-      }
-      if (action === 'doctor') {
-        const result = await service.doctor();
-        return ctx.reply([
-          '*NEXORA DOCTOR*',
-          'Status: ' + (result.ok ? 'OK' : 'FAILED'),
-          'Python: ' + (result.python || 'unknown'),
-          'instagrapi: ' + (result.instagrapi || 'not-installed'),
-          'Required: ' + (result.required || '3.2.26'),
-          result.stderr || ''
-        ].filter(Boolean).join('\n'));
-      }
+
+      if (action === 'status') return ctx.reply(formatOutput('*NEXORA STATUS*', await service.status()));
+      if (action === 'doctor') return ctx.reply(formatOutput('*NEXORA DOCTOR*', await service.doctor()));
       if (action === 'session') {
         const info = service.loginInstructions();
-        return ctx.reply([
-          '*NEXORA SESSION FILE*',
-          info.path,
-          '',
-          info.note
-        ].join('\n'));
+        return ctx.reply(['*NEXORA SESSION FILE*', info.path, '', info.note].join('\n'));
       }
       if (action === 'search') {
-        if (!values.length) return ctx.reply('Usage: .nexoraig search <hashtag1> [hashtag2 ...]');
-        const payload = await service.searchHashtagReels(values);
-        return ctx.reply(formatSearchResult(payload));
+        if (!values.length) return ctx.reply('Gunakan: .nexoraig search <kata kunci>');
+        return ctx.reply(formatOutput('*NEXORA SEARCH*', await service.search(values)));
       }
-      return ctx.reply('Unknown subcommand. Use .nexoraig help.');
+      if (action === 'reels') {
+        if (!values.length) return ctx.reply('Gunakan: .nexoraig reels <hashtag1> [hashtag2 ...]');
+        return ctx.reply(formatOutput('*AUTHENTICATED REELS SEARCH*', await service.searchReels(values)));
+      }
+      if (action === 'discover') {
+        if (!values.length) return ctx.reply('Gunakan: .nexoraig discover <hashtag1> [hashtag2 ...]');
+        return ctx.reply(formatOutput('*RECENT REELS DISCOVERY*', await service.discover(values)));
+      }
+      if (action === 'saved') return ctx.reply(formatOutput('*SAVED REELS — METADATA ONLY*', await service.savedReels()));
+      if (action === 'profile') {
+        if (values.length !== 1) return ctx.reply('Gunakan: .nexoraig profile <username>');
+        return ctx.reply(formatOutput('*INSTAGRAM PROFILE*', await service.profile(values[0])));
+      }
+      if (action === 'caption') {
+        if (values.length !== 1) return ctx.reply('Gunakan: .nexoraig caption <instagram-url>');
+        return ctx.reply(formatOutput('*INSTAGRAM CAPTION*', await service.caption(values[0])));
+      }
+      if (action === 'permission') {
+        const [permissionAction = 'status', ...args] = values;
+        const result = await service.permission(permissionAction, args);
+        const warning = ['disable', 'off'].includes(permissionAction.toLowerCase())
+          ? '\n\n[WARNING] Permission Gate dimatikan untuk debugging. Bot akan memblokir download, pipeline, dan Autopilot sampai gate diaktifkan kembali.'
+          : '';
+        return ctx.reply(formatOutput('*NEXORA PERMISSION GATE*', result) + warning);
+      }
+      if (action === 'queue') {
+        const [queueAction = 'status', ...args] = values;
+        return ctx.reply(formatOutput('*NEXORA QUEUE*', await service.queue(queueAction, args)));
+      }
+      if (action === 'download') {
+        if (values.length !== 1) return ctx.reply('Gunakan: .nexoraig download <instagram-reel-url>');
+        return ctx.reply(formatOutput('*NEXORA DOWNLOAD*', await service.download(values[0])));
+      }
+      if (action === 'pipeline') {
+        if (values.length !== 1) return ctx.reply('Gunakan: .nexoraig pipeline <instagram-reel-url>');
+        return ctx.reply(formatOutput('*NEXORA PIPELINE*', await service.pipeline(values[0])));
+      }
+      if (action === 'autopilot') {
+        const [autopilotAction = 'status'] = values;
+        return ctx.reply(formatOutput('*NEXORA AUTOPILOT*', await service.autopilot(autopilotAction)));
+      }
+      if (action === 'auth' || action === 'login' || action === 'upload') {
+        return ctx.reply('Perintah ini tidak dijalankan melalui WhatsApp. Login/password dan publikasi langsung hanya boleh dilakukan dari terminal lokal NEXORA.');
+      }
+      return ctx.reply('Subcommand tidak dikenal. Gunakan .nexoraig help.');
     } catch (error) {
-      ctx.app.logger.warn({ err: error, action }, 'NEXORA Instagram command failed');
-      return ctx.reply('NEXORA: ' + String(error.message || error).slice(0, 800));
+      ctx.app.logger.warn?.({ err: error, action }, 'NEXORA Instagram command failed');
+      return ctx.reply('NEXORA: ' + String(error.message || error).slice(0, 1200));
     }
   }
 };
