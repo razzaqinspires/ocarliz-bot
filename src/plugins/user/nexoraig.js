@@ -11,8 +11,8 @@ function helpText() {
     '.nexoraig status',
     '.nexoraig doctor',
     '.nexoraig session',
-    '.nexoraig search <kata kunci>',
-    '.nexoraig reels <hashtag...>',
+    '.nexoraig search <kata kunci> [--type all|reel|post|profile]',
+    '.nexoraig users <kata kunci akun>\n.nexoraig reels <hashtag...>',
     '.nexoraig discover <hashtag...>',
     '.nexoraig saved',
     '.nexoraig profile <username>',
@@ -51,7 +51,7 @@ export default {
   ownerOnly: true,
   hidden: false,
   menuCommands: [
-    'status', 'doctor', 'session', 'search', 'reels', 'discover', 'saved', 'profile', 'caption',
+    'status', 'doctor', 'session', 'search', 'users', 'reels', 'discover', 'saved', 'profile', 'caption',
     'permission status', 'permission enable', 'permission disable', 'permission approve', 'permission revoke',
     'queue', 'queue approve', 'queue reject', 'download', 'pipeline',
     'autopilot status', 'autopilot start', 'autopilot once', 'autopilot stop'
@@ -77,6 +77,10 @@ export default {
       if (action === 'search') {
         if (!values.length) return ctx.reply('Gunakan: .nexoraig search <kata kunci>');
         return ctx.reply(formatOutput('*NEXORA SEARCH*', await service.search(values)));
+      }
+      if (action === 'users') {
+        if (!values.length) return ctx.reply('Gunakan: .nexoraig users <kata kunci akun>');
+        return ctx.reply(formatOutput('*AUTHENTICATED ACCOUNT SEARCH*', await service.searchUsers(values)));
       }
       if (action === 'reels') {
         if (!values.length) return ctx.reply('Gunakan: .nexoraig reels <hashtag1> [hashtag2 ...]');
