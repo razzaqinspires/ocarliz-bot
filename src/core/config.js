@@ -2,13 +2,17 @@ import 'dotenv/config';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import os from 'node:os';
 import { z } from 'zod';
 import appSettings from '../../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const detectedNexoraRoot = path.resolve(ROOT, '../nexora-instagram-cli');
-const hasSiblingNexoraInstall = ['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py']
-  .every(relative => existsSync(path.join(detectedNexoraRoot, relative)));
+const NEXORA_MARKERS = ['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py'];
+const isNexoraInstall = candidate => {
+  if (!candidate || typeof candidate !== 'string') return false;
+  const resolved = path.resolve(candidate);
+  return NEXORA_MARKERS.every(relative => existsSync(path.join(resolved, relative)));
+};
 const localConfigUrl = new URL('../../config.local.js', import.meta.url);
 
 let privateSettings = {};
@@ -22,13 +26,24 @@ const settings = {
   ...privateSettings,
   ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
-  nexoraInstagram: {
-    // Legacy config.local.js files may still contain enabled:false from the old template.
-    // A valid sibling install now auto-enables; use disabled:true for an explicit opt-out.
-    enabled: privateSettings.nexoraInstagram?.disabled !== true
-      && (hasSiblingNexoraInstall || privateSettings.nexoraInstagram?.enabled === true),
-    root: String(privateSettings.nexoraInstagram?.root || (hasSiblingNexoraInstall ? detectedNexoraRoot : '')).trim()
-  },
+  nexoraInstagram: (() => {
+    const privateRoot = String(privateSettings.nexoraInstagram?.root ?? '').trim();
+    const environmentRoot = String(process.env.NEXORA_INSTAGRAM_ROOT ?? '').trim();
+    const candidates = [
+      privateRoot,
+      environmentRoot,
+      path.resolve(ROOT, '../nexora-instagram-cli'),
+      path.join(os.homedir(), 'nexora-instagram-cli')
+    ].filter(Boolean);
+    const detectedRoot = candidates.find(isNexoraInstall) || '';
+    const explicitlyEnabled = privateSettings.nexoraInstagram?.enabled === true;
+    const explicitlyDisabled = privateSettings.nexoraInstagram?.disabled === true;
+    return {
+      // A legacy enabled:false does not block discovery. Use disabled:true to opt out.
+      enabled: !explicitlyDisabled && (Boolean(detectedRoot) || explicitlyEnabled),
+      root: detectedRoot || privateRoot || environmentRoot
+    };
+  })(),
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
 };
 
