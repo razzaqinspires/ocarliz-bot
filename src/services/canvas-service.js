@@ -83,7 +83,7 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
-  async menuBanner({ template = 'purple' }) {
+  async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {
     // The supplied PNG is the complete menu composition. Return its original
     // pixels without overlay, tint, scaling, or a generated substitute.
     const allowed = new Set(['purple', 'red', 'green']);
@@ -103,6 +103,85 @@ export class CanvasService {
     const canvas = createCanvas(1536, 864);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(image, 0, 0);
+
+    // Theme colors match the three original user-provided PNG files.
+    const themes = {
+      purple: { accent: '#c99aff', glow: 'rgba(170,112,255,.22)', soft: '#e6c9ff' },
+      red: { accent: '#ff9877', glow: 'rgba(255,112,86,.20)', soft: '#ffd0bb' },
+      green: { accent: '#60e6b7', glow: 'rgba(60,220,165,.18)', soft: '#b2ffe2' }
+    };
+    const theme = themes[template];
+    const W = 1536;
+    const fit = (text, font, maxWidth) => {
+      let output = String(text ?? '');
+      ctx.font = font;
+      while (output.length > 1 && ctx.measureText(output).width > maxWidth) {
+        output = output.slice(0, -2) + '…';
+      }
+      return output;
+    };
+    const draw = (text, x, y, font, color, align = 'left', maxWidth = Infinity) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = theme.glow;
+      ctx.shadowBlur = 7;
+      ctx.fillText(fit(text, font, maxWidth), x, y);
+      ctx.restore();
+    };
+
+    // Main product identity: occupies the empty center strip between the
+    // pre-printed architecture captions. The reference artwork remains intact.
+    draw('OCARLIZ BOT', 497, 450, 'bold 88px OcarlizSans, Arial, sans-serif', '#f8fbff', 'left', 540);
+
+    // Live command catalogue inside the outlined right panel.
+    // The header and panel frame are already part of the original background.
+    draw(String(Math.max(0, Number(total) || 0)) + ' COMMANDS', 1126, 410,
+      'bold 28px OcarlizSans, Arial, sans-serif', '#f5f8ff', 'left', 315);
+    draw(String(Math.max(0, Number(categoryCount) || 0)) + ' CATEGORIES',
+      1126, 449, 'bold 16px OcarlizSans, Arial, sans-serif', theme.accent, 'left', 310);
+    ctx.save();
+    ctx.strokeStyle = theme.accent;
+    ctx.globalAlpha = .48;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(1126, 462);
+    ctx.lineTo(1435, 462);
+    ctx.stroke();
+    ctx.restore();
+    draw('VISIBLE COMMANDS: ' + String(Math.max(0, Number(total) || 0)),
+      1126, 486, '13px OcarlizSans, Arial, sans-serif', '#c3d2e2', 'left', 310);
+    draw('TYPE /MENU OR /HELP TO INITIALIZE',
+      1126, 519, '13px OcarlizSans, Arial, sans-serif', '#c3d2e2', 'left', 310);
+
+    // Seven category tabs: sorted by real canonical-command count.
+    // Centers and widths follow the seven blank capsules in the supplied PNG.
+    const slots = [
+      { center: 259, width: 126 },
+      { center: 418, width: 142 },
+      { center: 595, width: 160 },
+      { center: 774, width: 142 },
+      { center: 944, width: 142 },
+      { center: 1123, width: 158 },
+      { center: 1285, width: 110 }
+    ];
+    const topCategories = [...menuGroups]
+      .sort((a, b) => (b.commands?.length || 0) - (a.commands?.length || 0))
+      .slice(0, slots.length);
+    topCategories.forEach((group, index) => {
+      const slot = slots[index];
+      const label = String(group.label || group.key || 'CATEGORY').toUpperCase();
+      const preferred = label.length > 15 ? 11 : label.length > 11 ? 12 : 13;
+      draw(label, slot.center, 757,
+        'bold ' + preferred + 'px OcarlizSans, Arial, sans-serif',
+        index === 0 ? theme.soft : '#d7e4f0',
+        'center',
+        slot.width
+      );
+    });
+
     return canvas.toBuffer('image/png');
   }
 
