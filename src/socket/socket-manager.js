@@ -181,13 +181,13 @@ export class SocketManager {
       if (lid && pn) {
         await db.set(lid, { lid, pn, observedAt: Date.now(), source: 'lid-mapping.update' });
         const reverseKey = 'pn:' + pn;
-        const reverse = db.get(reverseKey, { pn, lids: [] });
-        await db.set(reverseKey, {
+        await db.update(reverseKey, current => ({
+          ...current,
           pn,
-          lids: [...new Set([...(reverse.lids || []), lid])],
+          lids: [...new Set([...(current.lids || []), lid])],
           observedAt: Date.now(),
           source: 'lid-mapping.update'
-        });
+        }), { pn, lids: [] });
         await this.app.contacts?.upsert({ id: lid, lid, phoneNumber: pn }, { source: 'mapping' });
       }
     }
