@@ -9,7 +9,7 @@ const variants = ['purple', 'red', 'green', 'cyan'];
 test('menu banner uses the exact PNG asset when installed and never generates a substitute', async () => {
   const canvas = new CanvasService();
   const template = 'purple';
-  const assetPath = new URL('../../assets/menu/templates/ocarliz-menu-purple.png', import.meta.url);
+  const assetPath = new URL('../assets/menu/templates/ocarliz-menu-purple.png', import.meta.url);
   const image = await canvas.menuBanner({ template });
 
   if (!existsSync(assetPath)) {
