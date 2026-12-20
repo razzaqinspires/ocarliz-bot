@@ -87,6 +87,22 @@ export class GroupService {
     await this.databases.get('group-metadata').set(record.id, record);
     return record;
   }
+  #identityAliases(value) {
+    const identity = resolveParticipantIdentity(value);
+    const aliases = new Set([identity.pn, identity.lid, identity.jid, identity.alternate].filter(Boolean));
+    const mappings = this.databases.get('jid-mappings');
+    if (identity.lid) {
+      const mapped = mappings.get(identity.lid);
+      if (mapped?.pn) aliases.add(mapped.pn);
+    }
+    if (identity.pn) {
+      for (const [lid, mapped] of mappings.entries()) {
+        if (mapped?.pn === identity.pn) aliases.add(lid);
+      }
+    }
+    return aliases;
+  }
+
   async updateParticipants(chatId, action, participants = []) {
     const record = this.get(chatId);
     if (!record) return null;
@@ -95,7 +111,7 @@ export class GroupService {
       const participant = this.#normalizeParticipant(raw);
       const identity = resolveParticipantIdentity(raw);
       if (!participant.id) continue;
-      const aliases = new Set([identity.pn, identity.lid, identity.jid, identity.alternate].filter(Boolean));
+      const aliases = this.#identityAliases(raw);
       const matches = current.filter(item =>
         [item.id, item.phoneNumber, item.lid].filter(Boolean).some(alias => aliases.has(alias))
       );
@@ -117,11 +133,7 @@ export class GroupService {
   }
 
   isAdmin(record, ...userIds) {
-    const identities = new Set(userIds.flatMap(value => {
-      if (!value) return [];
-      const identity = resolveParticipantIdentity(String(value));
-      return [identity.pn, identity.lid, identity.jid, identity.alternate].filter(Boolean);
-    }));
+    const identities = new Set(userIds.flatMap(value => value ? [...this.#identityAliases(value)] : []));
     return (record?.participants || []).some(participant =>
       Boolean(participant.admin)
       && [participant.id, participant.phoneNumber, participant.lid].filter(Boolean).some(alias => identities.has(alias))
