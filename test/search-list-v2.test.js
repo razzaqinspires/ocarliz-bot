@@ -4,6 +4,7 @@ import youtubeV2 from '../src/plugins/user/ytsearchv2.js';
 import googleV2 from '../src/plugins/user/gsearchv2.js';
 import instagramV2 from '../src/plugins/user/igsearchv2.js';
 import { YouTubeService } from '../src/services/youtube-service.js';
+import { serializeMessage } from '../src/utils/serializer.js';
 import {
   buildSearchListButton,
   consumeSearchListSelection,
@@ -154,4 +155,23 @@ test('Instagram Search V2 returns a button list and opens the selected public po
     assert.match(detail.calls.replies[0].text, /INSTAGRAM DISCOVERY V2 · DETAIL/);
     assert.equal(detail.calls.replies[0].options.urlButton.url, 'https://www.instagram.com/p/IGV2SAMPLE/');
   }, 'https://www.instagram.com/p/IGV2SAMPLE/', 'Instagram V2 Public Post');
+});
+
+test('WhatsApp list and native-flow row responses are decoded as bot commands', () => {
+  const chatId = '6281234567890@s.whatsapp.net';
+  const commandId = '.ytsearchv2 --open opaqueToken123';
+  const listMessage = {
+    key: { remoteJid: chatId, participant: chatId, id: 'LIST-1', fromMe: false },
+    message: { listResponseMessage: { singleSelectReply: { selectedRowId: commandId } } }
+  };
+  const nativeMessage = {
+    key: { remoteJid: chatId, participant: chatId, id: 'NATIVE-1', fromMe: false },
+    message: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: commandId }) } } }
+  };
+  for (const message of [listMessage, nativeMessage]) {
+    const serialized = serializeMessage(message, { prefix: '.', prefixes: ['.'] });
+    assert.equal(serialized.isCommand, true);
+    assert.equal(serialized.command, 'ytsearchv2');
+    assert.deepEqual(serialized.args, ['--open', 'opaqueToken123']);
+  }
 });
