@@ -46,6 +46,16 @@ export class ContactService {
   #contacts() { return this.databases.get('contacts'); }
   #index() { return this.databases.get('contact-index'); }
 
+  #resolveIdentity(value) {
+    let identity = identityOf(value);
+    if (identity.lid && !identity.pn) {
+      const mapping = this.databases.get('jid-mappings').get(identity.lid);
+      const pn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
+      if (pn) identity = resolveParticipantIdentity({ id: identity.lid, lid: identity.lid, phoneNumber: pn });
+    }
+    return identity;
+  }
+
   #keys(identity) {
     return unique([
       identity.pn ? 'pn:' + jidNumber(identity.pn) : null,
@@ -70,7 +80,7 @@ export class ContactService {
       const legacyEntries = contacts.entries();
       for (const [, record] of legacyEntries) {
         if (!record || typeof record !== 'object' || record.kind === 'index') continue;
-        const identity = identityOf(record);
+        const identity = this.#resolveIdentity(record);
         if (identity.pn || identity.lid) {
           await this.#saveIdentity(identity, { name: record.name, source: 'migration' });
         }
@@ -214,7 +224,7 @@ export class ContactService {
   }
 
   upsert(value, options = {}) {
-    return this.#serialize(async () => this.#saveIdentity(identityOf(value), options));
+    return this.#serialize(async () => this.#saveIdentity(this.#resolveIdentity(value), options));
   }
 
   async syncGroupSnapshot(groupId, participants = []) {
@@ -240,7 +250,7 @@ export class ContactService {
 
   removeGroupMember(groupId, value) {
     return this.#serialize(async () => {
-      const identity = identityOf(value);
+      const identity = this.#resolveIdentity(value);
       const contacts = this.#contacts();
       const index = this.#index();
       const matches = this.#findKeys(identity);
