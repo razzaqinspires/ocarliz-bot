@@ -33,6 +33,7 @@ function websiteSearchUrl(ctx, query, page, provider) {
     const url = new URL(base);
     if (['localhost', '127.0.0.1', '::1'].includes(url.hostname.toLowerCase())) return null;
     const params = new URLSearchParams({ type: provider === 'news' ? 'news' : 'google', q: query, page: String(page) });
+    if (provider !== 'auto' && provider !== 'news') params.set('provider', provider);
     return base + '/search?' + params.toString();
   } catch { return null; }
 }
@@ -112,7 +113,7 @@ export default {
           type: 'quick_reply',
           text: 'Lanjutkan',
           id: '.gsearch ' + query + ' --page ' + nextPage + ' --limit ' + options.limit
-            + (options.provider === 'news' ? ' --news' : '')
+            + (options.provider === 'news' ? ' --news' : options.provider !== 'auto' ? ' --provider ' + options.provider : '')
         });
         cards.push({
           title: 'LANJUTKAN PENCARIAN',
