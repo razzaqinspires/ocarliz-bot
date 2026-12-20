@@ -18,8 +18,8 @@ export class SearchEngine {
     this.breaker = new CircuitBreaker({ failureThreshold, resetTimeoutMs });
   }
 
-  selectProviders(provider) {
-    if (provider === 'auto') return this.providers;
+  selectProviders(provider, { includeNewsFallback = true } = {}) {
+    if (provider === 'auto') return includeNewsFallback ? this.providers : this.providers.filter(item => item.name !== 'news');
     const found = this.providers.find(item => item.name === provider);
     if (!found) {
       throw new Error('Provider tidak dikenal: ' + provider + '. Gunakan auto, google, ddg, bing, atau news.');
@@ -52,7 +52,7 @@ export class SearchEngine {
     const attempts = [];
     let rawResults = [];
     let providerUsed = null;
-    for (const item of this.selectProviders(provider)) {
+    for (const item of this.selectProviders(provider, { includeNewsFallback: options.includeNewsFallback !== false })) {
       if (!this.breaker.canRequest(item.name)) {
         attempts.push({ provider: item.name, status: 'skipped_circuit_open' });
         continue;
