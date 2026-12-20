@@ -85,6 +85,21 @@ test('Find Friend reveals only contacts with explicit opt-in and opt-out removes
   assert.equal(service.stats().total, 2, 'internal contact index remains intact after opt-out');
 });
 
+test('a discoverable group member remains in the global directory after leaving the last group', async t => {
+  const { service } = await fixture(t);
+  const pn = '6283334445556@s.whatsapp.net';
+  const group = '120363999888777@g.us';
+  await service.upsert({ id: pn }, { name: 'Opted In Member', source: 'group', groupId: group });
+  await service.setDiscoverable({ id: pn }, true, 'Opted In Member');
+
+  await service.removeGroupMember(group, pn);
+  const record = service.get({ id: pn });
+  assert.ok(record);
+  assert.equal(record.optIn, true);
+  assert.equal(record.sources.privateChat, true);
+  assert.equal(service.findDiscoverable('Opted In Member').length, 1);
+});
+
 test('unchanged message observations are coalesced instead of writing JSON WAL for every message', async t => {
   const { service, databases } = await fixture(t);
   const pn = '6285556667777@s.whatsapp.net';
