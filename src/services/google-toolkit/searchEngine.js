@@ -2,6 +2,27 @@ import { TtlCache } from './cache.js';
 import { CircuitBreaker } from './circuitBreaker.js';
 import { RateLimiter, retryWithBackoff } from './rateLimiter.js';
 
+export function scoreResults(results = [], query = '') {
+  const terms = String(query)
+    .toLowerCase()
+    .replace(/\\b(site|inurl|intitle|filetype|after|before):\\S+/g, ' ')
+    .split(/[^a-z0-9]+/)
+    .filter(term => term.length > 1);
+
+  return results.map((item, index) => {
+    const title = String(item.title || '').toLowerCase();
+    const snippet = String(item.snippet || '').toLowerCase();
+    const url = String(item.url || '').toLowerCase();
+    let score = Math.max(0, 10 - index * 0.4);
+    for (const term of terms) {
+      if (title.includes(term)) score += 3;
+      if (snippet.includes(term)) score += 1.5;
+      if (url.includes(term)) score += 1;
+    }
+    return { ...item, score: Number(score.toFixed(2)) };
+  }).sort((a, b) => b.score - a.score);
+}
+
 export class SearchEngine {
   constructor({
     providers = [],
@@ -96,8 +117,9 @@ export class SearchEngine {
       seen.add(normalized);
       results.push(entry);
     }
-    const hasNextPage = results.length > limit;
-    const visible = results.slice(0, limit);
+    const ranked = scoreResults(results, cleanQuery);
+    const hasNextPage = ranked.length > limit;
+    const visible = ranked.slice(0, limit);
     const response = {
       query: cleanQuery,
       page,
