@@ -2,7 +2,7 @@ export default {
   name: 'badword', aliases: ['antibadword', 'anti-kasar'], category: 'GROUP',
   usage: '[on|off|list|add <kata>|remove <kata>|reset]',
   description: 'Mengelola moderasi kata kasar grup dengan lima tahap warning.',
-  groupOnly: true, ownerOnly: true, capabilities: ['database-heavy'], complexity: 1,
+  groupOnly: true, adminOnly: true, capabilities: ['database-heavy'], complexity: 1,
   async execute(ctx) {
     const action = String(ctx.args[0] || 'status').toLowerCase();
     if (action === 'on' || action === 'off') {
