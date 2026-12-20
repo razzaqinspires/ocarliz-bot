@@ -9,5 +9,8 @@ export default Object.freeze({
   ownerNumbers: [],
 
   // Optional. Leave empty to enter the pairing number interactively in Termux.
-  pairingNumber: ''
+  pairingNumber: '',
+
+  // Optional, disabled by default. Configure only on a host with the NEXORA repository.
+  nexoraInstagram: Object.freeze({ enabled: false, root: '' })
 });
