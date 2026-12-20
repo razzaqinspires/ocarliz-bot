@@ -9,7 +9,11 @@ export default {
   usage: 'status|login|doctor|permission status|enable|disable|queue|once|autopilot status|start|stop',
   description: 'Owner controls for the local NEXORA Instagram CLI integration.',
   ownerOnly: true,
-  hidden: true,
+  hidden: false,
+  menuCommands: [
+    'status', 'login', 'doctor', 'permission status', 'permission enable',
+    'permission disable', 'queue', 'once', 'autopilot status', 'autopilot start', 'autopilot stop'
+  ],
   capabilities: ['network'],
   complexity: 4,
   cooldown: 5,
