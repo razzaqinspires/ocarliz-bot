@@ -66,6 +66,27 @@ test('SearchEngine reports empty provider responses and continues to Google News
   assert.equal(result.results[0].source, 'google-news-rss');
 });
 
+test('automatic Instagram discovery does not fall back to unrelated Google News articles', async () => {
+  const engine = new SearchEngine({
+    providers: [
+      { name: 'google', async search() { throw new Error('blocked'); } },
+      { name: 'ddg', async search() { return []; } },
+      { name: 'bing', async search() { return []; } },
+      { name: 'news', async search() { return [{ title: 'News result', url: 'https://news.example/story' }]; } }
+    ],
+    cacheDir: null,
+    minDelayMs: 0,
+    jitterMs: 0
+  });
+  const result = await engine.search('site:instagram.com/p/ food', {
+    provider: 'auto',
+    includeNewsFallback: false
+  });
+  assert.equal(result.meta.providerUsed, null);
+  assert.equal(result.results.length, 0);
+  assert.equal(result.meta.attempts.some(item => item.provider === 'news'), false);
+});
+
 test('SearchEngine caches successful results but does not cache empty result sets', async () => {
   let calls = 0;
   const engine = new SearchEngine({
