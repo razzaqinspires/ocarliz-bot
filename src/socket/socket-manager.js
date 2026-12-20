@@ -180,6 +180,14 @@ export class SocketManager {
       const pn = item?.pn || item?.phoneNumber || item?.pnJid;
       if (lid && pn) {
         await db.set(lid, { lid, pn, observedAt: Date.now(), source: 'lid-mapping.update' });
+        const reverseKey = 'pn:' + pn;
+        const reverse = db.get(reverseKey, { pn, lids: [] });
+        await db.set(reverseKey, {
+          pn,
+          lids: [...new Set([...(reverse.lids || []), lid])],
+          observedAt: Date.now(),
+          source: 'lid-mapping.update'
+        });
         await this.app.contacts?.upsert({ id: lid, lid, phoneNumber: pn }, { source: 'mapping' });
       }
     }
