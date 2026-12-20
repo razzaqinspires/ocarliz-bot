@@ -138,23 +138,14 @@ export class MessageHandler {
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
-    if (!serialized.chatId || !serialized.senderId || !serialized.text) return;
-    const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
-    user.lastActivityChatId = serialized.chatId;
-    user.lastActivityType = serialized.isGroup ? 'group' : 'private';
-    user.lastActivityAt = Date.now();
-    await this.app.databases.get('users').set(serialized.senderId, user);
-    if (serialized.senderPn && serialized.senderLid) {
-      await this.app.databases.get('jid-mappings').set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
-    }
+    if (!serialized.chatId || !serialized.senderId) return;
+
+    // Group membership snapshot and the global contact index are maintained
+    // even when a sender is not allowed to run commands in the active access mode.
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
-
-    // Maintain the canonical contact index from both group and private traffic.
-    // The directory write layer coalesces unchanged observations to avoid a WAL write per message.
     await this.app.contacts?.upsert({
       id: serialized.senderId,
       participantPn: serialized.senderPn,
@@ -165,6 +156,18 @@ export class MessageHandler {
       source: serialized.isGroup ? 'group' : 'private',
       groupId: serialized.isGroup ? serialized.chatId : null
     });
+
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
+    if (!serialized.text) return;
+
+    const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+    user.lastActivityChatId = serialized.chatId;
+    user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+    user.lastActivityAt = Date.now();
+    await this.app.databases.get('users').set(serialized.senderId, user);
+    if (serialized.senderPn && serialized.senderLid) {
+      await this.app.databases.get('jid-mappings').set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
+    }
 
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
     if (!serialized.isGroup && isOwner && !serialized.isCommand && serialized.quoted?.stanzaId) {
