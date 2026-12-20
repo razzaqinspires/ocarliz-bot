@@ -438,3 +438,22 @@ yt-dlp --version
 ffmpeg -version
 ```
 `yt-dlp[default]` installs the recommended EJS component package alongside yt-dlp. The bot also enables yt-dlp's EJS GitHub remote component by default to retrieve current challenge scripts. Node.js must be version 22 or newer; `YT_DLP_JS_RUNTIME=deno` can be used when a compatible Deno installation is preferred. To disable the remote component explicitly, set `YT_DLP_REMOTE_COMPONENTS=off`. No npm dependency is added for this feature.
+
+## NEXORA Instagram CLI Integration
+
+Owner-only WhatsApp commands:
+- `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
+- `.nexoraig login` — prints the terminal-only NEXORA login command. Instagram passwords and challenge codes must never be sent through WhatsApp.
+- `.nexoraig doctor` — checks NEXORA installation and dependencies.
+- `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
+- `.nexoraig queue` — inspect queue state.
+- `.nexoraig once` — one Autopilot dry-run preparation cycle.
+- `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
+
+Configure privately in `config.local.js`:
+```js
+nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli' }
+```
+Or set `NEXORA_INSTAGRAM_ROOT` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
+
+Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
