@@ -2,8 +2,8 @@
 
 Last updated: 2026-12-20
 Repository: https://github.com/razzaqinspires/ocarliz-bot
-Target branch: main
-Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
+Target branch: feature/search-v2-button-list
+Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 
 ## NEXORA Instagram CLI integration
 
@@ -53,3 +53,54 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Updated README command documentation.
 - Code commits: `d992cfa192a73940984e43c0b412c7708aa39166` (plugin) and `03f6122e3682932f35bc1af93d3a42e8b91331d2` (menu).
 - Pending: run `npm run check` and `npm test` on Termux and verify the owner `.menu` output. No Instagram publishing performed.
+
+## Search response reliability, button-list V2, and console telemetry — 20 December 2026
+
+### Branch and implementation
+- Work branch: `feature/search-v2-button-list`.
+- Base commit: `b03073cc9367087bcf61b0ca748a8393f9fe3d68` on `main`.
+- Original carousel search commands remain available: `.ytsearch`, `.gsearch`, and `.igsearch`.
+- Added button-list variants:
+  - `.ytsearchv2` (alias `.ytsv2`)
+  - `.gsearchv2` (alias `.gsv2`)
+  - `.igsearchv2` (alias `.igsv2`)
+- V2 uses native-flow `single_select` rows. Selected row IDs route through the existing serializer to the V2 plugin. Opaque selection tokens are bound to chat, sender, and search kind, expire after 10 minutes, and are consumed once.
+- V2 selection opens a detail response with source/watch actions; YouTube also exposes MP3/MP4 quick replies.
+- Search-list fallback does not print internal selection tokens.
+- Carousel URL buttons now use `cta_url` with `display_text`, `url`, and `merchant_url`, matching the native-flow structure supplied for this project.
+- Carousel media preparation has a 12-second timeout; delivery failures fall back to readable text and log the transport outcome.
+- Console telemetry now records command receipt, execution start/completion, elapsed time, response delivery, and command block/error outcomes. Preflight policy/cooldown failures are caught and return a user-visible failure response.
+- Logger calls in the message handler tolerate test/runtime logger adapters that do not implement `info`.
+- New plugin modules are categorized under SEARCH and should appear in the dynamic command menu.
+
+### Root-cause findings
+- Existing search unit tests exercised mocked `ctx.carousel` calls and card normalization, not real WhatsApp native-flow rendering.
+- The old carousel URL CTA used `open_webview`; the supplied reference structure uses `cta_url`. The shared carousel helper has been aligned to `cta_url`.
+- Carousel image preparation previously had no local timeout around upload preparation. The helper now times out and degrades to a text response.
+- Command preflight checks (leaderboard/policy/cooldown) previously ran outside the main execution try/catch; failures there could bypass the normal command error reply.
+- A full live WhatsApp rendering test is still required on the target Termux session. Unit tests cannot prove client-side rendering or Baileys relay acceptance.
+
+### Files changed on this branch
+- `src/core/command-context.js`
+- `src/events/message-handler.js`
+- `src/services/search-list-session.js` (new)
+- `src/plugins/user/ytsearchv2.js` (new)
+- `src/plugins/user/gsearchv2.js` (new)
+- `src/plugins/user/igsearchv2.js` (new)
+- `test/search-carousel.test.js`
+- `test/search-list-v2.test.js` (new)
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Verification status
+- Source edits and commits are present on the feature branch.
+- Automated unit tests, syntax check, GitHub Actions CI, and target-host WhatsApp button rendering are **pending**.
+- User's Termux worktree could not be inspected from this session; the branch/commit/worktree state on the user's device is unknown.
+- No real Instagram publication was performed or attempted.
+- Do not merge this branch to `main` until check/test and WhatsApp render verification are complete.
+
+### Next steps
+1. Run `npm run check` and `npm test` on Termux after switching to this feature branch.
+2. Verify the three V2 list buttons render and that row selections return a detail response.
+3. Verify original carousel commands either render or return text fallback, with corresponding terminal delivery logs.
+4. Inspect GitHub Actions status and address any failures before merge.
