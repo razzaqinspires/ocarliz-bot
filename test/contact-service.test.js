@@ -68,6 +68,30 @@ test('LID-only records migrate to canonical PN key when a verified mapping arriv
   assert.equal(service.get({ id: lid })?.phoneJid, pn);
 });
 
+test('PN-only observations merge an earlier LID-only record through the reverse mapping index', async t => {
+  const { service, databases } = await fixture(t);
+  const lid = '777666555444333@lid';
+  const pn = '6282223334445@s.whatsapp.net';
+  const group = '120363777666555@g.us';
+
+  await service.upsert({ id: lid }, { name: 'LID Member', source: 'group', groupId: group });
+  await databases.get('jid-mappings').set(lid, { lid, pn });
+  await databases.get('jid-mappings').update('pn:' + pn, current => ({
+    ...current,
+    pn,
+    lids: [...new Set([...(current.lids || []), lid])]
+  }), { pn, lids: [] });
+
+  await service.upsert({ id: pn }, { name: 'PN Member', source: 'private' });
+
+  assert.equal(service.stats().total, 1);
+  const record = service.get({ id: pn });
+  assert.equal(record.phone, '6282223334445');
+  assert.equal(record.lid, lid);
+  assert.deepEqual(record.groups, [group]);
+  assert.equal(record.sources.privateChat, true);
+});
+
 test('Find Friend reveals only contacts with explicit opt-in and opt-out removes visibility', async t => {
   const { service } = await fixture(t);
   const pn = '6281112223333@s.whatsapp.net';
