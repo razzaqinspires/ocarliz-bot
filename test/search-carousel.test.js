@@ -135,3 +135,28 @@ test('carousel URL CTA rejects unsafe schemes and credentials', () => {
   assert.equal(buildCarouselButton({ type: 'webview', text: 'Unsafe', url: 'javascript:alert(1)' }), null);
   assert.equal(buildCarouselButton({ type: 'webview', text: 'Unsafe', url: 'https://user:pass@example.com' }), null);
 });
+
+test('shared carousel normalizer applies one safe card contract to Instagram, YouTube and Google', async () => {
+  const { normalizeCarouselCard } = await import('../src/core/command-context.js');
+  const cards = [
+    { title: 'Instagram post', url: 'https://www.instagram.com/p/ABC/', imageUrl: 'https://encrypted-tbn0.gstatic.com/img.jpg', buttons: [{ type: 'webview', text: 'Open IG', url: 'https://www.instagram.com/p/ABC/' }] },
+    { title: 'YouTube video', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', imageUrl: 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg', buttons: [{ type: 'webview', text: 'Watch', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }] },
+    { title: 'Google result', url: 'https://example.com/result', buttons: [{ type: 'webview', text: 'Source', url: 'https://example.com/result' }] }
+  ];
+  for (const card of cards) {
+    const normalized = normalizeCarouselCard(card);
+    assert.equal(normalized.title, card.title);
+    assert.equal(normalized.url, card.url);
+    assert.ok(normalized.buttons.length <= 3);
+    assert.ok(normalized.body.length <= 950);
+  }
+});
+
+test('shared carousel normalizer strips unsafe links and bounds text', async () => {
+  const { normalizeCarouselCard } = await import('../src/core/command-context.js');
+  const card = normalizeCarouselCard({ title: '  Unsafe\nTitle  ', url: 'javascript:alert(1)', imageUrl: 'file:///etc/passwd', buttons: [{ type: 'webview', text: 'Bad', url: 'javascript:alert(1)' }] });
+  assert.equal(card.title, 'Unsafe Title');
+  assert.equal(card.url, null);
+  assert.equal(card.imageUrl, null);
+  assert.equal(card.buttons.length, 0);
+});
