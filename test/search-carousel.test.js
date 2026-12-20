@@ -124,11 +124,11 @@ test('carousel URL CTA is serialized as WhatsApp in-app open_webview', () => {
     title: 'OCARLIZ SEARCH',
     url: 'https://ocarliz.example/access/token/search?type=google&q=halo'
   });
-  assert.equal(action.name, 'open_webview');
+  assert.equal(action.name, 'cta_url');
   const params = JSON.parse(action.buttonParamsJson);
-  assert.equal(params.title, 'Buka Ocarliz');
-  assert.equal(params.link.in_app_webview, true);
-  assert.match(params.link.url, /\/search\?type=google/);
+  assert.equal(params.display_text, 'Buka Ocarliz');
+  assert.equal(params.url, 'https://ocarliz.example/access/token/search?type=google&q=halo');
+  assert.equal(params.merchant_url, params.url);
 });
 
 test('carousel URL CTA rejects unsafe schemes and credentials', () => {
