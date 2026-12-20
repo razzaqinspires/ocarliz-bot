@@ -18,8 +18,17 @@ export function parseProgressLine(line = '') {
   };
 }
 
+function appendJavaScriptRuntimeArgs(args) {
+  const runtime = String(process.env.YT_DLP_JS_RUNTIME ?? 'node').trim();
+  const remoteComponents = String(process.env.YT_DLP_REMOTE_COMPONENTS ?? 'ejs:github').trim();
+  if (runtime && runtime.toLowerCase() !== 'off') args.push('--js-runtimes', runtime);
+  if (remoteComponents && remoteComponents.toLowerCase() !== 'off') args.push('--remote-components', remoteComponents);
+  return args;
+}
+
 function commonArgs(args, { cookiesPath, proxyUrl } = {}) {
   args.push('--no-warnings', '--no-playlist');
+  appendJavaScriptRuntimeArgs(args);
   if (cookiesPath) args.push('--cookies', cookiesPath);
   if (proxyUrl) args.push('--proxy', proxyUrl);
   return args;
@@ -45,6 +54,7 @@ export function buildSearchArgs(query, {
     '--playlist-start', String(offset + 1),
     '--playlist-end', String(end)
   ];
+  appendJavaScriptRuntimeArgs(args);
   if (cookiesPath) args.push('--cookies', cookiesPath);
   if (proxyUrl) args.push('--proxy', proxyUrl);
   // Keep the target last. spawn() receives an argv array; the query is never shell-expanded.
