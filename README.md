@@ -450,26 +450,79 @@ ffmpeg -version
 
 ## NEXORA Instagram integration
 
-OCARLIZ now runs a small Python adapter copied from the NEXORA Instagram command implementation. NEXORA does not need to be installed or running on the second phone. The Instagram session is copied once into OCARLIZ's private data directory.
+OCARLIZ now hosts the official NEXORA CLI as an isolated local engine inside the bot's private `data/` directory. The WhatsApp plugin delegates to `src/services/nexora-instagram-service.js`; it does not reimplement NEXORA's permission store, discovery, queue, scheduler, or watermark pipeline. No NEXORA API server or second-device connection is required after the session file is copied.
 
-Owner-only WhatsApp commands:
+### Install the engine
+
+From the OCARLIZ repository root on Termux:
+
+```bash
+git status -sb
+git fetch origin
+git switch feature/search-v2-button-list
+git pull --ff-only origin feature/search-v2-button-list
+
+bash scripts/setup-nexora-engine.sh
+npm run check
+npm test
+```
+
+The setup script clones or updates the engine at the pinned NEXORA commit, installs the Node dependencies and an isolated Python 3.11+ virtual environment, and copies the existing OCARLIZ session into the engine only when its destination does not already exist. It refuses to overwrite a non-Git folder or a Git worktree with tracked local changes. Existing session sources and local configuration are preserved.
+
+Engine location:
 
 ```text
+data/nexora/engine/
+```
+
+Session location used by the engine:
+
+```text
+data/nexora/engine/auth_ig/instagrapi-settings.json
+```
+
+The setup script also migrates the earlier OCARLIZ copy from `data/nexora/auth_ig/instagrapi-settings.json` when it exists. The source file is not deleted. Keep the engine session private; never paste it into WhatsApp or commit it to Git.
+
+### Owner-only WhatsApp commands
+
+```text
+.nexoraig help
 .nexoraig status
 .nexoraig doctor
 .nexoraig session
-.nexoraig search <hashtag1> [hashtag2 ...]
+
+.nexoraig search <keyword or phrase>
+.nexoraig reels <hashtag1> [hashtag2 ...]
+.nexoraig discover <hashtag1> [hashtag2 ...]
+.nexoraig saved
+.nexoraig profile <username>
+.nexoraig caption <instagram-url>
+
+.nexoraig permission status
+.nexoraig permission enable
+.nexoraig permission disable
+.nexoraig permission approve <reel-url> --evidence <reference> --by <owner>
+.nexoraig permission revoke <reel-url>
+
+.nexoraig queue
+.nexoraig queue approve <full-job-id>
+.nexoraig queue reject <full-job-id>
+
+.nexoraig download <reel-url>
+.nexoraig pipeline <reel-url>
+
+.nexoraig autopilot status
+.nexoraig autopilot start
+.nexoraig autopilot once
+.nexoraig autopilot stop
 ```
 
-- `status` checks the local session file without displaying its contents.
-- `doctor` checks Python and the pinned `instagrapi==3.2.26` dependency.
-- `session` prints the exact destination path for the copied session file.
-- `search` uses the authenticated Instagram Reels SERP and returns metadata only. It does not download, watermark, approve, or publish media.
+- `search` uses the NEXORA CLI's public indexed search. The whole phrase is passed as one query, so multi-word searches such as `man ana` are valid. Search selection/download is forcibly disabled for the WhatsApp path.
+- `reels` performs authenticated hashtag Reel search and `discover` runs the recent-Reels discovery operation. `saved`, `profile`, and `caption` are read-only metadata lookups.
+- `permission` delegates to NEXORA's persistent Permission Gate and audit log. Disabling the gate is a debugging bypass, not creator consent. While it is disabled, the WhatsApp service blocks download, pipeline, and Autopilot start/once.
+- `download` always adds `--no-upload`. `pipeline` prepares a local job with `pending_approval`; neither command publishes to Instagram.
+- WhatsApp `autopilot start` and `autopilot once` always force `--dry-run`. Start is a managed local process; stop sends SIGTERM so the engine can finish its active step and preserve its queue.
+- Queue status/approve/reject operate on the local persistent queue. The bot does not start a live queue worker.
+- Password login, session logout, direct upload, and live Autopilot remain terminal-only. They are not exposed as WhatsApp subcommands.
 
-Copy the source file `~/nexora-instagram-cli/auth_ig/instagrapi-settings.json` from the NEXORA device to:
-
-```text
-data/nexora/auth_ig/instagrapi-settings.json
-```
-
-On the OCARLIZ host, create a private virtual environment and install the Python dependency with `python -m venv .venv-nexora && .venv-nexora/bin/python -m pip install -r python/requirements.txt`. OCARLIZ automatically uses this environment; alternatively set `PYTHON_BIN` to its Python executable. The session directory is under gitignored `data/`; never commit or send the session file. No NEXORA root path or remote server URL is required. The adapter uses argument-array process spawning with shell disabled and accepts only the documented read-only operations.
+Restart OCARLIZ after setup, then verify `.nexoraig doctor` and `.nexoraig status`. A successful offline test/CI run does not replace checking the copied session on the actual Termux device. No live Instagram publication is performed by integration tests.
