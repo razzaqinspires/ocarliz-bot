@@ -236,8 +236,8 @@ export function buildCarouselButton(button) {
 }
 
 export function normalizeCarouselCard(card = {}) {
-  const title = String(card.title || 'Hasil pencarian').replace(/[\\r\\n]+/g, ' ').trim().slice(0, 60);
-  const subtitle = String(card.subtitle || card.domain || card.channel || '').replace(/[\\r\\n]+/g, ' ').trim().slice(0, 60);
+  const title = String(card.title || 'Hasil pencarian').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
+  const subtitle = String(card.subtitle || card.domain || card.channel || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
   const body = String(card.body || card.description || 'Buka kartu ini untuk melihat informasi lengkap.').slice(0, 950);
   const buttons = (Array.isArray(card.buttons) ? card.buttons : [])
     .map(button => ({ ...button, text: String(button?.text || '').trim().slice(0, 20) }))
