@@ -314,6 +314,7 @@ export async function googleSearch(rawQuery, options = {}) {
     limit: options.limit || 7,
     page: options.page || 1,
     provider: options.provider || 'auto',
+    includeNewsFallback: (options.mode || 'web') === 'web',
     useCache: options.useCache !== false,
     timeoutMs: options.timeoutMs || 10000
   });
