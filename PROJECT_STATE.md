@@ -202,7 +202,7 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - Replaced the local NEXORA-root CLI runner with a Python bridge runner in `src/services/nexora-instagram-service.js`.
 - Replaced old commands with owner-only `.nexoraig status`, `.nexoraig doctor`, `.nexoraig session`, and read-only `.nexoraig search <hashtags...>`.
 - Added tests for hashtag validation, deduplication, session destination and preflight validation.
-- Updated README and private config example. No NEXORA root path, remote API, `.env`, session file, or credential is committed.
+- Updated README, private config example, and `.gitignore`. A dedicated `.venv-nexora/` is ignored by Git and automatically preferred by the service. No NEXORA root path, remote API, `.env`, session file, or credential is committed.
 
 ### Session location
 - Source on NEXORA device: `~/nexora-instagram-cli/auth_ig/instagrapi-settings.json`.
@@ -229,7 +229,7 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - Branch: `feature/search-v2-button-list`
 - Previous known branch baseline: `1c7449f2551a4d19b8b54b59bb9c9152f8c83812`
 - Implementation commits: `18ab3a1f32c1b01c5307bd19d3ad184ec2e86776`, `a683a4e23a9fdb67cb484bdd1567372b71cf9f4e`, `b2a91e37b93c6244ab04de2f798cb002182b92f9`, `85911e15ccbdb0113bd669b2f4ae5011bb08fa8a`, `3083d4c325f80d8dba2d70010de0cd0555865210`, `7ad91bac14a8c3826b0f67597920724166479d3d`.
-- GitHub file writes succeeded. Automated CI and target-device Termux tests have not yet been run.
+- GitHub file writes succeeded. CI run 590 was started against the initial implementation commit and was still in progress when last checked; the final follow-up commits require a fresh CI result. Target-device Termux tests have not yet been run.
 - Python bridge syntax and live session compatibility still require local verification on the OCARLIZ device.
 - No merge to main was performed.
 
@@ -238,4 +238,6 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 2. Install the Python dependency and copy the session file to the destination above.
 3. Run `.nexoraig doctor` and `.nexoraig status`.
 4. Run a read-only test such as `.nexoraig search robotics`.
-5. Run `npm run check` and `npm test`; inspect CI before treating the integration as complete.
+5. Run `npm run check` and `npm test`; inspect the latest CI run before treating the integration as complete.
+
+- Follow-up commits: `18737719ce692786c0304115a832e10df3f6b0d7`, `acbbcb2929cc7c1f1cedaf8d1ded172ed3550bbb`, `a8dc660a64164c07e5e831ca85cee00843d20271`, `04c55763ca1369f67248c912a9e208d0bbe00864`, `ff062b0072c7a0180be6577edb309105756096f0`, `a1fd477be4e13770ac2dbcd9a965bd2c5c14262f`.
