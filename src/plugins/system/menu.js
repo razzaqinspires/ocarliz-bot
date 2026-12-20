@@ -173,12 +173,10 @@ export default {
 
     // Select a fresh palette on each invocation; never persist the previous color.
     const palettes = [
-      { name: 'EMBER', overlay: 'rgba(255, 68, 72, 0.30)', accent: '#ff8b72', secondary: '#ffc08c', panel: 'rgba(62, 20, 30, 0.74)', border: 'rgba(255, 132, 112, 0.78)' },
       { name: 'VIOLET', overlay: 'rgba(130, 68, 255, 0.30)', accent: '#c28cff', secondary: '#e0b7ff', panel: 'rgba(36, 20, 67, 0.76)', border: 'rgba(190, 132, 255, 0.78)' },
+      { name: 'EMBER', overlay: 'rgba(255, 88, 64, 0.30)', accent: '#ff8b72', secondary: '#ffc08c', panel: 'rgba(62, 20, 30, 0.74)', border: 'rgba(255, 132, 112, 0.78)' },
       { name: 'MINT', overlay: 'rgba(20, 190, 145, 0.27)', accent: '#5ce6c2', secondary: '#b0ffe7', panel: 'rgba(7, 52, 48, 0.76)', border: 'rgba(85, 232, 190, 0.78)' },
-      { name: 'AMBER', overlay: 'rgba(255, 150, 48, 0.28)', accent: '#ffb45f', secondary: '#ffe0a6', panel: 'rgba(63, 37, 19, 0.76)', border: 'rgba(255, 177, 94, 0.78)' },
-      { name: 'CYAN', overlay: 'rgba(25, 170, 230, 0.28)', accent: '#63dfff', secondary: '#b7f3ff', panel: 'rgba(8, 42, 65, 0.76)', border: 'rgba(92, 218, 255, 0.78)' },
-      { name: 'ROSE', overlay: 'rgba(225, 65, 145, 0.27)', accent: '#ff8ac5', secondary: '#ffd0e8', panel: 'rgba(61, 20, 48, 0.76)', border: 'rgba(255, 132, 192, 0.78)' }
+      { name: 'CYAN', overlay: 'rgba(25, 170, 230, 0.28)', accent: '#63dfff', secondary: '#b7f3ff', panel: 'rgba(8, 42, 65, 0.76)', border: 'rgba(92, 218, 255, 0.78)' }
     ];
     const palette = palettes[randomInt(palettes.length)];
     const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, palette });
