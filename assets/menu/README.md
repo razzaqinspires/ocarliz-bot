@@ -29,4 +29,4 @@ This folder owns the official 16:9 menu composition used by `.menu` and its rand
 2. Keep the neural core, title lane, catalogue panel, category rail, corner marks, and grid fixed.
 3. Randomize only among the four approved palettes. Never randomize layout geometry.
 4. Keep all user-, bot-, category-, and command-specific copy in the runtime overlay; do not bake it into the background.
-5. If this asset cannot load, fail visibly in tests and use the same composition's vector fallback—not the unrelated generic dashboard renderer.
+5. The SVG is mandatory. If it cannot load, the renderer throws an explicit error; do not silently switch to a different layout.
