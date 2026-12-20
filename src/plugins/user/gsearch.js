@@ -63,8 +63,8 @@ export default {
   name: 'gsearch',
   aliases: ['search', 'googlesearch'],
   category: 'SEARCH',
-  usage: '<kata kunci> [--news] [--provider auto|google|ddg|news] [--limit 1-10] [--page 1-20]',
-  description: 'Pencarian web Google, DuckDuckGo, dan Google News dengan carousel serta halaman pencarian Ocarliz.',
+  usage: '<kata kunci> [--news] [--provider auto|google|ddg|bing|news] [--limit 1-10] [--page 1-20]',
+  description: 'Pencarian web Google, DuckDuckGo, Bing, dan Google News dengan carousel serta halaman pencarian Ocarliz.',
   capabilities: ['network'],
   complexity: 3,
   cooldown: 15,
@@ -85,12 +85,18 @@ export default {
       await ctx.react('🔎');
       const result = await runGoogleSearch(query, options);
       if (!Array.isArray(result.results) || result.results.length === 0) {
-        return ctx.reply([
+        const siteUrl = websiteSearchUrl(ctx, query, options.page, options.provider);
+        const attempts = (result.meta?.attempts || []).map(item =>
+          item.provider.toUpperCase() + ': ' + (item.status === 'error' ? item.message : item.status)
+        );
+        const lines = [
           '*GOOGLE SEARCH*',
-          'Tidak ada hasil organik untuk: ' + query,
-          'Provider: ' + (result.meta?.providerUsed || 'tidak tersedia'),
-          'Coba provider berbeda atau buka pencarian Ocarliz.'
-        ].join('\n'));
+          'Belum ada hasil organik yang berhasil dibaca untuk: *' + query + '*',
+          'Provider dicoba: ' + (attempts.join(' · ') || 'belum ada respons'),
+          'Ini tidak selalu berarti hasil pencarian kosong; mesin pencari mungkin membatasi permintaan atau mengubah struktur halaman.'
+        ];
+        if (siteUrl) lines.push('', 'Pencarian melalui situs Ocarliz:', siteUrl);
+        return ctx.reply(lines.join('\\n'));
       }
 
       const page = result.page || options.page;
