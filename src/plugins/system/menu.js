@@ -42,11 +42,6 @@ const OWNER_MARKER = '◆';
 
 // Explicit menu tags are retained as a fallback for public aliases that may
 // not be returned as independent entries by CommandRegistry.list().
-const MENU_COMMAND_TAGS = [
-  { name: 'ytmp3', category: 'DOWNLOADER' },
-  { name: 'ytmp4', category: 'DOWNLOADER' }
-];
-
 function sortCategories(a, b) {
   const ai = CATEGORY_ORDER.indexOf(a);
   const bi = CATEGORY_ORDER.indexOf(b);
@@ -96,23 +91,7 @@ export default {
     // Canonical plugin commands and every executable alias are shown.
     for (const plugin of plugins) {
       addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, true);
-      for (const alias of plugin.aliases || []) {
-        const aliasName = String(alias).toLowerCase();
-        const category = plugin.commandCategories?.[aliasName] || plugin.category;
-        addEntry(aliasName, category, plugin.ownerOnly, true);
-      }
-    }
 
-    // Explicit tags keep the YouTube audio/video commands visible even if a
-    // future loader change stops returning aliases as separate menu entries.
-    for (const tag of MENU_COMMAND_TAGS) {
-      if (seen.has(tag.name)) continue;
-      const plugin = ctx.app.registry.get(tag.name);
-      if (plugin && (ctx.isOwner || !plugin.ownerOnly) && !plugin.hidden) {
-        addEntry(tag.name, plugin.category || tag.category, plugin.ownerOnly, true);
-      } else {
-        addEntry(tag.name, tag.category, false, false);
-      }
     }
 
     const grouped = new Map();
@@ -175,11 +154,11 @@ export default {
     // No tinting, redraw, crop, or replacement layout is applied.
     const menuTemplates = ['purple', 'red', 'green'];
     const template = menuTemplates[randomInt(menuTemplates.length)];
-    const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, template });
+    const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, template, menuGroups, total: entries.length, categoryCount: categories.length });
 
     const body = [
       '*' + botName + ' — COMMAND CENTER*',
-      entries.length + ' perintah/alias tersedia dalam ' + categories.length + ' kategori.',
+      entries.length + ' perintah utama tersedia dalam ' + categories.length + ' kategori.',
       '',
       '*PROFIL SINGKAT*',
       'Level: ' + level.level + ' · ' + rank,
