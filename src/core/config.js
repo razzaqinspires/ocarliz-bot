@@ -8,6 +8,7 @@ import appSettings from '../../config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NEXORA_MARKERS = ['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py'];
+const defaultNexoraEngineRoot = path.join(ROOT, 'data', 'nexora', 'engine');
 const isNexoraInstall = candidate => {
   if (!candidate || typeof candidate !== 'string') return false;
   const resolved = path.resolve(candidate);
@@ -28,20 +29,14 @@ const settings = {
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
   nexoraInstagram: (() => {
     const privateRoot = String(privateSettings.nexoraInstagram?.root ?? '').trim();
-    const environmentRoot = String(process.env.NEXORA_INSTAGRAM_ROOT ?? '').trim();
-    const candidates = [
-      privateRoot,
-      environmentRoot,
-      path.resolve(ROOT, '../nexora-instagram-cli'),
-      path.join(os.homedir(), 'nexora-instagram-cli')
-    ].filter(Boolean);
-    const detectedRoot = candidates.find(isNexoraInstall) || '';
+    const environmentRoot = String(process.env.NEXORA_ENGINE_ROOT ?? process.env.NEXORA_INSTAGRAM_ROOT ?? '').trim();
+    const candidates = [privateRoot, environmentRoot, defaultNexoraEngineRoot].filter(Boolean);
+    const detectedRoot = candidates.find(isNexoraInstall) || candidates[0] || defaultNexoraEngineRoot;
     const explicitlyEnabled = privateSettings.nexoraInstagram?.enabled === true;
     const explicitlyDisabled = privateSettings.nexoraInstagram?.disabled === true;
     return {
-      // A legacy enabled:false does not block discovery. Use disabled:true to opt out.
-      enabled: !explicitlyDisabled && (Boolean(detectedRoot) || explicitlyEnabled),
-      root: detectedRoot || privateRoot || environmentRoot
+      enabled: !explicitlyDisabled && (isNexoraInstall(detectedRoot) || explicitlyEnabled),
+      root: detectedRoot
     };
   })(),
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
