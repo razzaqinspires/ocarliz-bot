@@ -472,4 +472,4 @@ Copy the source file `~/nexora-instagram-cli/auth_ig/instagrapi-settings.json` f
 data/nexora/auth_ig/instagrapi-settings.json
 ```
 
-On the OCARLIZ host, install the Python dependency with `python -m pip install -r python/requirements.txt`. The session directory is under gitignored `data/`; never commit or send the session file. No NEXORA root path or remote server URL is required. The adapter uses argument-array process spawning with shell disabled and accepts only the documented read-only operations.
+On the OCARLIZ host, create a private virtual environment and install the Python dependency with `python -m venv .venv-nexora && .venv-nexora/bin/python -m pip install -r python/requirements.txt`. OCARLIZ automatically uses this environment; alternatively set `PYTHON_BIN` to its Python executable. The session directory is under gitignored `data/`; never commit or send the session file. No NEXORA root path or remote server URL is required. The adapter uses argument-array process spawning with shell disabled and accepts only the documented read-only operations.
