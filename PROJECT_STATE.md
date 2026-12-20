@@ -280,7 +280,7 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 - OCarliz branch: `feature/search-v2-button-list`.
 - Previous branch head before this implementation: `fa87b39bf4f4ddc4de4cf4e6c38152b75a1d94ef`.
 - Implementation commits: `3c6f9fe274aa1ec5e4d7a9c85df2b11edf829b50`, `5b37746849ded364ae9cfb5377071e960f101f5c`, `6fe782896ff402143b5e67ec712add9ca102dd8d`, `f8b9de7e840459b963e40e29aa3fb3ed74200834`, `e9efe95ee7d6d84189a43698172ffd40ac5db667`, `d1438f6afdf16daa7523f9b8d80a2ede0860fd54`, `593e5dc89dfc6d8d60e14068a79e7583785c1443`, plus documentation and this state commit.
-- The previous OCarliz CI run #593 passed on pre-engine head `fa87b39bf4f4ddc4de4cf4e6c38152b75a1d94ef`; it does not verify these new changes. A fresh CI run is required.
+- OCarliz CI run #599 (run ID `50602097096`) passed on implementation head `653a653d8a1659eff330fa93548d867c8c8b2089`: `npm ci`, `npm run check`, `npm test`, Python compile validation, and OCARLIZ Engine foundation unit tests all completed successfully. A later CI workflow commit adds a dedicated `bash -n scripts/setup-nexora-engine.sh` validation step; its run is pending.
 - No local Termux Git status is available from this session. User-side worktree, runtime session validity, Python package installation, and WhatsApp runtime rendering remain pending until the setup script and test commands run on the device.
 - No Instagram upload/publishing was executed.
 - The older `python/nexora_bridge.py` and `python/requirements.txt` files were retained rather than deleted; the current service no longer invokes the compact bridge.
@@ -291,3 +291,8 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 3. Run `npm run check` and `npm test`, then restart OCARLIZ.
 4. Verify `.nexoraig doctor`, `.nexoraig status`, `.nexoraig search man ana`, `.nexoraig permission status`, and `.nexoraig autopilot status`.
 5. If the read-only session search fails, retain safe diagnostic output and stop repeated requests during rate limits. Do not test real publication.
+
+
+### CI script-validation follow-up
+- Added a CI step to run `bash -n scripts/setup-nexora-engine.sh` so the new installer is syntax-checked on every PR run.
+- The CI workflow change is committed separately; check the latest run before treating the installer validation as passed.
