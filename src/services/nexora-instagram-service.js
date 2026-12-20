@@ -67,7 +67,7 @@ export function buildNexoraCliArgs(action, values = []) {
         queryValues.splice(typeIndex, 2);
       }
       const query = queryValues.join(' ').trim();
-      if (!query || query.length > 240 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+      if (!query || query.length > 240 || [...query].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
         throw new TypeError('Masukkan kata kunci pencarian (maksimal 240 karakter).');
       }
       return ['search', query, '--type', type];
@@ -99,7 +99,7 @@ function extractStructuredOutput(stdout) {
 export function buildNexoraPythonArgs(action, values = []) {
   if (action === 'search-users') {
     const query = values.join(' ').trim();
-    if (!query || query.length > 120 || /[\\u0000-\\u001f\\u007f]/.test(query)) {
+    if (!query || query.length > 120 || [...query].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
       throw new TypeError('Masukkan kata kunci pencarian akun (maksimal 120 karakter).');
     }
     return ['search-users', '--query', query, '--limit', '10'];
