@@ -49,6 +49,13 @@ export function safeMentionJid(value) {
   return normalized && (isPnJid(normalized) || isLidJid(normalized)) ? normalized : null;
 }
 
+function normalizeIdentityCandidate(value) {
+  const normalized = normalizeJid(value);
+  if (isPnJid(normalized) || isLidJid(normalized)) return normalized;
+  const digits = String(value || '').replace(/\\D/g, '');
+  return /^\\d{7,15}$/.test(digits) ? digits + PN_SUFFIX : normalized;
+}
+
 export function resolveParticipantIdentity(participant = {}) {
   const value = typeof participant === 'string' ? { id: participant } : (participant || {});
   const candidates = [
@@ -59,7 +66,7 @@ export function resolveParticipantIdentity(participant = {}) {
     value.id,
     value.lid,
     value.participant
-  ].filter(Boolean).map(normalizeJid);
+  ].filter(Boolean).map(normalizeIdentityCandidate);
   const pn = candidates.find(isPnJid) || null;
   const lid = candidates.find(isLidJid) || null;
   const primary = pn || lid || candidates[0] || '';
