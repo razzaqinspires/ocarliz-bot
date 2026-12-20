@@ -255,7 +255,7 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 
 ### WhatsApp command surface
 - Owner-only plugin now delegates these operations to NEXORA:
-  - `status`, `doctor`, `session`, public query `search <phrase>`.
+  - `status`, `doctor`, `session`, public query `search <phrase> [--type all|reel|post|profile]`, authenticated account `users <phrase>`.
   - Authenticated read-only `reels`, recent `discover`, `saved`, `profile`, and `caption`.
   - `permission status|enable|disable|approve|revoke`.
   - `queue status|approve|reject`.
@@ -279,8 +279,10 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 ### Git and verification
 - OCarliz branch: `feature/search-v2-button-list`.
 - Previous branch head before this implementation: `fa87b39bf4f4ddc4de4cf4e6c38152b75a1d94ef`.
-- Implementation commits: `3c6f9fe274aa1ec5e4d7a9c85df2b11edf829b50`, `5b37746849ded364ae9cfb5377071e960f101f5c`, `6fe782896ff402143b5e67ec712add9ca102dd8d`, `f8b9de7e840459b963e40e29aa3fb3ed74200834`, `e9efe95ee7d6d84189a43698172ffd40ac5db667`, `d1438f6afdf16daa7523f9b8d80a2ede0860fd54`, `593e5dc89dfc6d8d60e14068a79e7583785c1443`, plus documentation and this state commit.
-- OCarliz CI run #599 (run ID `50602097096`) passed on implementation head `653a653d8a1659eff330fa93548d867c8c8b2089`: `npm ci`, `npm run check`, `npm test`, Python compile validation, and OCARLIZ Engine foundation unit tests all completed successfully. A later CI workflow commit adds a dedicated `bash -n scripts/setup-nexora-engine.sh` validation step; its run is pending.
+- Implementation commits (OCarliz feature branch): `3c6f9fe274aa1ec5e4d7a9c85df2b11edf829b50`, `5b37746849ded364ae9cfb5377071e960f101f5c`, `6fe782896ff402143b5e67ec712add9ca102dd8d`, `f8b9de7e840459b963e40e29aa3fb3ed74200834`, `e9efe95ee7d6d84189a43698172ffd40ac5db667`, `d1438f6afdf16daa7523f9b8d80a2ede0860fd54`, `593e5dc89dfc6d8d60e14068a79e7583785c1443`, `f09d152cd3482a15e55e260f3c3b334745162ec2`, `cb6dbb4dac7da8e1b23ebb1102c8caad90023fbd`, `439fc7771135de4f73619cf1cbb52631f56c9a7a`, `912df5355da49a8ed8654f9218a8f2e2dfcc7852`, `f748d407126a2c02bbf0ef07659a1c6af240f5ec`, `f6bdae177eddf75a187947082010cc7ecc07bf71`, `c81dbc65babcf9f5d7d212f40bfc2a4b5742f03a`, `cf414cbd05a6a5e85cd03c693eef10bac1d7cde2`, `9f1684323f81db67c73d23f0a40a57bd78f2c3d4`, `0bc43f08f75231fbc544bacd05b4ce7f58ae25f2`, and test repair `ab22f0d24082df5f0085b97201d9a47fd8c3eaf1`.
+- OCarliz CI run #605 (run ID `50602601119`) passed on test-repair head `ab22f0d24082df5f0085b97201d9a47fd8c3eaf1`. `npm ci`, `npm run check`, `npm test`, `bash -n scripts/setup-nexora-engine.sh`, Python compile validation, and engine foundation tests all passed. Node test summary: 142 passed, 0 failed.
+- CI runs #602–#604 failed because the additional NEXORA test assertions had literal `\\n` text in one source line. This was corrected by splitting the assertions into real lines; final run #605 passed.
+- NEXORA source CI run #50490854439 passed on the exact pinned engine commit `42a1f0751a79f9d760496ead4bde5432d1eb7642` (PR #3 branch).
 - No local Termux Git status is available from this session. User-side worktree, runtime session validity, Python package installation, and WhatsApp runtime rendering remain pending until the setup script and test commands run on the device.
 - No Instagram upload/publishing was executed.
 - The older `python/nexora_bridge.py` and `python/requirements.txt` files were retained rather than deleted; the current service no longer invokes the compact bridge.
@@ -295,4 +297,11 @@ Base commit: b03073cc9367087bcf61b0ca748a8393f9fe3d68
 
 ### CI script-validation follow-up
 - Added a CI step to run `bash -n scripts/setup-nexora-engine.sh` so the new installer is syntax-checked on every PR run.
-- The CI workflow change is committed separately; check the latest run before treating the installer validation as passed.
+- The CI workflow change is committed separately and was validated successfully in OCarliz CI run #605.
+
+
+### Additional read-only account search
+- Added `.nexoraig users <phrase>` using NEXORA Python `search-users`.
+- Added `--type all|reel|post|profile` to public `.nexoraig search`.
+- Added tests for multi-word account search, valid type filtering, invalid types, and control-character rejection.
+- Latest verified feature-code head before this state update: `ab22f0d24082df5f0085b97201d9a47fd8c3eaf1`.
