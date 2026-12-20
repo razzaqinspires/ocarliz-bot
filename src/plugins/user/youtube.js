@@ -73,7 +73,10 @@ export default {
         return ctx.reply(
           '*YOUTUBE TOOLKIT*\n'
           + 'yt-dlp: ' + (doctor['yt-dlp']?.available ? 'READY ' + doctor['yt-dlp'].version : 'NOT INSTALLED') + '\n'
-          + 'FFmpeg: ' + (doctor.ffmpeg?.available ? 'READY' : 'NOT INSTALLED') + '\nBatas file: 50 MB'
+          + 'FFmpeg: ' + (doctor.ffmpeg?.available ? 'READY' : 'NOT INSTALLED') + '\n'
+          + 'JavaScript runtime: ' + (doctor.javascriptRuntime?.available ? 'READY ' + doctor.javascriptRuntime.version : 'REQUIRES NODE 22+') + '\n'
+          + 'EJS remote components: ' + (process.env.YT_DLP_REMOTE_COMPONENTS === 'off' ? 'DISABLED' : 'ENABLED') + '\n'
+          + 'Batas file: 50 MB'
         );
       }
 
