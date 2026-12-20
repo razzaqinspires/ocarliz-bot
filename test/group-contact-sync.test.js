@@ -13,14 +13,16 @@ import welcome from '../src/plugins/group/welcome.js';
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'ocarliz-groups-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
   const databases = new Map();
   for (const name of ['contacts', 'contact-index', 'jid-mappings', 'group-metadata']) {
     const database = new JsonDatabase({ name, directory, logger: { info() {}, warn() {}, error() {} } });
     await database.open();
     databases.set(name, database);
   }
-  t.after(async () => Promise.all([...databases.values()].map(database => database.close())));
+  t.after(async () => {
+    await Promise.all([...databases.values()].map(database => database.close()));
+    await rm(directory, { recursive: true, force: true });
+  });
   const db = { get: name => databases.get(name) };
   const contacts = new ContactService({ databases: db, logger: { info() {}, error() {} } });
   await contacts.rebuildIndex();
