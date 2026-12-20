@@ -274,7 +274,8 @@ export async function googleSearch(rawQuery, {
       circuit.failures = 0;
       circuit.openedAt = 0;
       attempts.push({ provider: name, status: 'ok', count: found.length });
-      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }\n      throw new Error(name.toUpperCase() + ' tidak menemukan hasil yang dapat dibaca.');
+      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }
+      throw new Error(name.toUpperCase() + ' tidak menemukan hasil yang dapat dibaca.');
     } catch (error) {
       circuit.failures += 1;
       if (circuit.failures >= 2) circuit.openedAt = Date.now();
