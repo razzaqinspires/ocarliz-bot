@@ -88,10 +88,9 @@ export default {
       });
     };
 
-    // Canonical plugin commands and every executable alias are shown.
+    // Only canonical plugin commands are shown. Executable aliases remain usable but hidden from the menu.
     for (const plugin of plugins) {
       addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, true);
-
     }
 
     const grouped = new Map();
