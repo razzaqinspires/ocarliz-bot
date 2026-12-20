@@ -173,7 +173,7 @@ export default {
 
     // Pick one of the exact user-supplied reference images per menu call.
     // No tinting, redraw, crop, or replacement layout is applied.
-    const menuTemplates = ['purple', 'red', 'green', 'cyan'];
+    const menuTemplates = ['purple', 'red', 'green'];
     const template = menuTemplates[randomInt(menuTemplates.length)];
     const banner = await ctx.app.canvas.menuBanner({ ...imageOptions, template });
 
