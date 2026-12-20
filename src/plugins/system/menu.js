@@ -171,33 +171,6 @@ export default {
       uptime: telemetry?.bot?.uptime || '—'
     };
 
-    // Retain a full directory poster for the text-message fallback.
-    const fallbackImage = await ctx.app.canvas.menuBanner(imageOptions);
-
-    const body = [
-      '*' + botName + ' — COMMAND CENTER*',
-      entries.length + ' perintah/alias tersedia dalam ' + categories.length + ' kategori.',
-      '',
-      '*PROFIL SINGKAT*',
-      'Level: ' + level.level + ' · ' + rank,
-      'Energy: ' + profile.energy + '%',
-      'Total XP: ' + Number(profile.xp || 0).toLocaleString('id-ID'),
-      '',
-      '*DAFTAR PERINTAH*',
-      '',
-      ...menuGroups.flatMap(group => [
-        group.icon + ' *' + group.label + '*',
-        ...group.commands.map(command =>
-          '› ' + command.name + (command.ownerOnly ? '  ' + OWNER_MARKER : '')
-        ),
-        ''
-      ]),
-      ...(hasOwnerCommands
-        ? [OWNER_MARKER + ' Khusus owner — hanya dapat digunakan pemilik bot.', '']
-        : []),
-      'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.'
-    ].join('\n');
-
     // Select a fresh palette on each invocation; never persist the previous color.
     const palettes = [
       { name: 'EMBER', overlay: 'rgba(255, 68, 72, 0.30)', accent: '#ff8b72', secondary: '#ffc08c', panel: 'rgba(62, 20, 30, 0.74)', border: 'rgba(255, 132, 112, 0.78)' },
