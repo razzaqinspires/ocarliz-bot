@@ -459,11 +459,13 @@ Owner-only WhatsApp commands:
 - `.nexoraig once` — one Autopilot dry-run preparation cycle.
 - `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
 
-Configure privately in `config.local.js`:
+**Automatic local discovery:** when the repositories are sibling folders (`~/ocarliz-bot` and `~/nexora-instagram-cli`), OCARLIZ detects the NEXORA installation and enables the integration automatically. No machine-specific path needs to be committed or entered in WhatsApp.
+
+For a custom installation location, configure privately in `config.local.js`:
 ```js
 nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli' }
 ```
-Or set `NEXORA_INSTAGRAM_ROOT` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
+Or set `NEXORA_INSTAGRAM_ROOT` together with `nexoraInstagram.enabled: true` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. OCARLIZ and NEXORA must run on the same host/filesystem. The private `config.local.js` remains gitignored; do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
 
 Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
 
