@@ -37,19 +37,36 @@ export async function checkBinaries({
   ]);
 
   let javascriptRuntime;
-  if (String(jsRuntime).toLowerCase() === 'node') {
-    const major = Number.parseInt(process.versions.node.split('.')[0], 10);
-    javascriptRuntime = {
-      name: 'node',
-      available: Number.isFinite(major) && major >= 22,
-      version: process.version,
-      minimumVersion: 'v22.0.0'
-    };
-  } else if (!jsRuntime || String(jsRuntime).toLowerCase() === 'off') {
-    javascriptRuntime = { name: String(jsRuntime || 'disabled'), available: false, version: null };
+  const runtimeConfig = String(jsRuntime || 'node').trim();
+  const separator = runtimeConfig.indexOf(':');
+  const runtimeName = separator >= 0 ? runtimeConfig.slice(0, separator) : runtimeConfig;
+  const runtimePath = separator >= 0 ? runtimeConfig.slice(separator + 1) : '';
+
+  if (runtimeName.toLowerCase() === 'node') {
+    if (runtimePath) {
+      const probed = await probeBinary(runtimePath, ['--version']);
+      const major = Number.parseInt(String(probed.version || '').replace(/^v/, '').split('.')[0], 10);
+      javascriptRuntime = {
+        ...probed,
+        name: 'node',
+        available: probed.available && Number.isFinite(major) && major >= 22,
+        minimumVersion: 'v22.0.0'
+      };
+    } else {
+      const major = Number.parseInt(process.versions.node.split('.')[0], 10);
+      javascriptRuntime = {
+        name: 'node',
+        available: Number.isFinite(major) && major >= 22,
+        version: process.version,
+        binary: process.execPath,
+        minimumVersion: 'v22.0.0'
+      };
+    }
+  } else if (!runtimeName || runtimeName.toLowerCase() === 'off') {
+    javascriptRuntime = { name: 'disabled', available: false, version: null };
   } else {
-    javascriptRuntime = await probeBinary(String(jsRuntime), ['--version']);
-    javascriptRuntime.name = String(jsRuntime);
+    javascriptRuntime = await probeBinary(runtimePath || runtimeName, ['--version']);
+    javascriptRuntime.name = runtimeName;
   }
   return { ytDlp, ffmpeg, javascriptRuntime };
 }
