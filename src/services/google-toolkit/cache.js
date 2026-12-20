@@ -8,7 +8,7 @@ export class TtlCache {
     this.diskDir = diskDir;
     this.maxMemoryItems = maxMemoryItems;
     this.memory = new Map();
-    if (diskDir) fs.mkdirSync(diskDir, { recursive: true });
+    if (diskDir) { try { fs.mkdirSync(diskDir, { recursive: true }); } catch { this.diskDir = null; } }
   }
 
   key(rawKey) {
