@@ -153,6 +153,19 @@ export class MessageHandler {
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
 
+    // Maintain the canonical contact index from both group and private traffic.
+    // The directory write layer coalesces unchanged observations to avoid a WAL write per message.
+    await this.app.contacts?.upsert({
+      id: serialized.senderId,
+      participantPn: serialized.senderPn,
+      phoneNumber: serialized.senderPn,
+      lid: serialized.senderLid
+    }, {
+      name: serialized.pushName,
+      source: serialized.isGroup ? 'group' : 'private',
+      groupId: serialized.isGroup ? serialized.chatId : null
+    });
+
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
     if (!serialized.isGroup && isOwner && !serialized.isCommand && serialized.quoted?.stanzaId) {
       const pendingDb = this.app.databases.get('payment-setup-sessions');
