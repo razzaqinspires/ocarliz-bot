@@ -132,7 +132,7 @@ export class WebServer {
           const requestedProvider = type === 'news'
             ? 'news'
             : type === 'google'
-              ? ['auto', 'google', 'ddg', 'news'].includes(String(req.body?.provider || 'auto'))
+              ? ['auto', 'google', 'ddg', 'bing', 'news'].includes(String(req.body?.provider || 'auto'))
                 ? String(req.body?.provider || 'auto')
                 : 'auto'
               : 'auto';
