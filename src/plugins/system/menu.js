@@ -202,11 +202,12 @@ export default {
         : []),
       'Gunakan ' + prefix + 'help [perintah] untuk melihat detail penggunaan.',
       '',
-      'OCARLIZ BOT  •  ' + template.toUpperCase() + ' THEME'
+      'OCARLIZ BOT  •  ' + template.toUpperCase() + ' THEME',
+      ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
     // Classic WhatsApp message: one image banner with the complete text directory.
     // No carouselMessage, native-flow buttons, or extra interactive messages.
-    await ctx.reply(body, { image: banner, footer });
+    await ctx.reply(body, banner ? { image: banner, footer } : { footer });
   }
 };
