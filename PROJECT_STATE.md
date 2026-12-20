@@ -91,13 +91,15 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Syntax checks passed for the service and plugin.
 - Full repository `npm test` and `npm run check` have not been run in a local Git checkout during this session.
 - Draft PR #3: https://github.com/razzaqinspires/ocarliz-bot/pull/3
-- GitHub Actions CI run #50632968459 was queued at the time of this update; do not mark CI complete until its final conclusion is checked.
+- GitHub Actions CI run #50633659126 on head `f8eaf72573dde29ef1b58d7a7da8445d5e2d9061`: **success**. Full CI job passed, including `npm ci`, `npm run check`, `npm test`, and OCARLIZ Engine Python validation.
+- NEXORA CLI branch now contains the owner bypass implementation. Current NEXORA branch head at the time of this update: `0fa7863ea593430b9c2949502cc413d35d08ac22`; code-level CI succeeded at `30c3e4761bf502c2b617655102d28abb34f29a63` (150/150 Node tests; 49/49 Python tests on each supported Python version).
+- Both related pull requests remain open and draft; neither repository has been merged or deployed from this session.
 
 ### Next steps
-1. Check CI run #50632968459 and repair any failures before marking the PR ready.
+1. Pull the latest feature branches into the intended host after checking local Git status and preserving any untracked/backup files.
 2. Pull the PR branch into the target runtime and verify `config.local.js` points to the expected NEXORA checkout.
 3. Verify the local NEXORA CLI HEAD matches the inspected branch and that the reported stale error text no longer appears.
-4. For live publication, enable Permission Gate and ensure discovered content is owned or licensed and has valid records; use `.nexoraig autopilot dry-run` while debugging with the Gate disabled.
+4. Use `.nexoraig permission status` to inspect the mode. Gate ENABLED requires per-Reel records; Gate DISABLED is the audited owner override that skips those records and queue confirmation for Autopilot LIVE. Use only content the account owner owns or has permission to publish.
 
 
 ## NEXORA Permission Gate behavior alignment — 20 December 2026
