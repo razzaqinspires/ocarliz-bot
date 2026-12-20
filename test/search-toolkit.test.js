@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryBuilder } from '../src/services/google-toolkit/queryBuilder.js';
 import { CircuitBreaker } from '../src/services/google-toolkit/circuitBreaker.js';
-import { SearchEngine } from '../src/services/google-toolkit/searchEngine.js';
+import { SearchEngine, scoreResults } from '../src/services/google-toolkit/searchEngine.js';
 import { RateLimiter } from '../src/services/google-toolkit/rateLimiter.js';
 import { GoogleNewsProvider } from '../src/services/google-search.js';
 
@@ -13,6 +13,15 @@ test('QueryBuilder preserves fluent Google operators and Instagram presets', () 
     .exclude('spam')
     .build();
   assert.equal(query, 'kopi Medan site:instagram.com/p/ after:2026-01-01 -spam');
+});
+
+test('relevance scorer prioritizes title matches and ignores Google query operators', () => {
+  const ranked = scoreResults([
+    { title: 'General search result', snippet: 'An unrelated page', url: 'https://example.com/one' },
+    { title: 'Node.js ESM documentation', snippet: 'Module system guide', url: 'https://nodejs.org/docs' }
+  ], 'node site:nodejs.org');
+  assert.equal(ranked[0].title, 'Node.js ESM documentation');
+  assert.ok(ranked[0].score > ranked[1].score);
 });
 
 test('CircuitBreaker opens after repeated provider failures and closes on success', () => {
