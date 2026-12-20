@@ -1,15 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { SearchEngine } from './google-toolkit/searchEngine.js';
 import { QueryBuilder } from './google-toolkit/queryBuilder.js';
 
 const CACHE_DIR = path.resolve(process.cwd(), 'data/cache/google-search');
 const CACHE_TTL = 15 * 60 * 1000;
-const cache = new Map();
-const providerState = new Map();
-let lastRequestAt = 0;
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function decode(value = '') {
   return String(value)
