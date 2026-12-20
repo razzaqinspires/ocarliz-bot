@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanSearchUrl, queryFor, parseGoogle, googleSearch, stripSearchMarkup } from '../src/services/google-search.js';
+import { cleanSearchUrl, queryFor, parseGoogle, parseBing, googleSearch, stripSearchMarkup } from '../src/services/google-search.js';
 
 test('Google Search URL normalizer removes tracking parameters', () => {
   assert.equal(cleanSearchUrl('https://instagram.com/p/ABC/?utm_source=google&igshid=123'), 'https://instagram.com/p/ABC/');
@@ -83,4 +83,31 @@ test('Google and DuckDuckGo redirect URLs are unwrapped to canonical result URLs
     cleanSearchUrl('https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpost%3Ffbclid%3Dx'),
     'https://example.com/post'
   );
+});
+
+
+test('Bing organic parser extracts title, canonical URL, and description', () => {
+  const results = parseBing('<ol><li class="b_algo"><h2><a href="https://example.com/man-ana">Man Ana <strong>lyrics</strong></a></h2><div class="b_caption"><p>Meaning and lyrics of the song.</p></div></li></ol>');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].title, 'Man Ana lyrics');
+  assert.equal(results[0].url, 'https://example.com/man-ana');
+  assert.equal(results[0].snippet, 'Meaning and lyrics of the song.');
+  assert.equal(results[0].source, 'bing');
+});
+
+test('automatic search falls through to Bing when Google and DuckDuckGo have no parseable results', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => ({
+    ok: true, status: 200,
+    async text() {
+      if (String(url).includes('bing.com/search')) return '<li class="b_algo"><h2><a href="https://example.com/man-ana"><strong>Man Ana</strong> lyrics</a></h2><p>Lyrics and meaning explained.</p></li>';
+      return '<html><body>search page without organic result cards</body></html>';
+    }
+  });
+  try {
+    const result = await googleSearch('man-ana-bing-fallback-' + Date.now(), { provider: 'auto', limit: 5 });
+    assert.equal(result.meta.providerUsed, 'bing');
+    assert.match(result.results[0].title, /Man Ana/);
+    assert.match(result.results[0].snippet, /Lyrics and meaning/);
+  } finally { globalThis.fetch = originalFetch; }
 });
