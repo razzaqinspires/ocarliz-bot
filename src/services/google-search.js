@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { SearchEngine } from './google-toolkit/searchEngine.js';
+import { QueryBuilder } from './google-toolkit/queryBuilder.js';
 
 const CACHE_DIR = path.resolve(process.cwd(), 'data/cache/google-search');
 const CACHE_TTL = 15 * 60 * 1000;
@@ -187,112 +189,154 @@ function queryFor(raw, mode) {
   if (mode === 'profiles') return q + ' site:instagram.com -inurl:/p/ -inurl:/reel/';
   return q;
 }
-function score(items, query) {
-  const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 1);
-  return items.map((item, index) => {
-    const haystack = (item.title + ' ' + item.snippet + ' ' + item.url).toLowerCase();
-    return { ...item, score: Number((10 - index * .25 + terms.reduce((n, term) => n + (haystack.includes(term) ? 1.5 : 0), 0)).toFixed(2)) };
-  }).sort((a,b) => b.score - a.score);
+
+function queryFor(raw, mode = 'web') {
+  const query = String(raw || '').trim();
+  if (!query) throw new Error('Masukkan kata kunci pencarian.');
+  if (query.length > 250) throw new Error('Kata kunci maksimal 250 karakter.');
+  const builder = new QueryBuilder(query);
+  if (mode === 'posts') builder.instagramPosts();
+  else if (mode === 'reels') builder.instagramReels();
+  else if (mode === 'profiles') builder.instagramProfiles();
+  else if (mode !== 'web') throw new Error('Mode pencarian tidak dikenal: ' + mode);
+  return builder.build();
 }
-function state(name) {
-  if (!providerState.has(name)) providerState.set(name, { failures: 0, openedAt: 0 });
-  return providerState.get(name);
-}
-async function request(url, options, timeoutMs) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
+
+async function fetchText(url, options, timeoutMs) {
+  const response = await fetch(url, {
+    ...options,
+    redirect: 'follow',
+    signal: AbortSignal.timeout(timeoutMs)
+  });
   if (!response.ok) {
     const error = new Error('HTTP ' + response.status);
-    if ([403,429,503].includes(response.status)) error.noRetry = true;
+    if ([403, 429, 503].includes(response.status)) error.noRetry = true;
     throw error;
   }
   return response.text();
 }
-async function providerSearch(name, query, opts) {
-  const { lang, region, limit, page, offset, timeoutMs } = opts;
-  if (name === 'google') {
-    const params = new URLSearchParams({ q: query, num: String(Math.min(30, Math.max(10, limit))), hl: lang, gl: region, start: String(offset) });
-    const html = await request('https://www.google.com/search?' + params, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' }
+
+export class GoogleProvider {
+  name = 'google';
+  async search(query, { lang = 'id', region = 'ID', limit = 10, offset = 0, timeoutMs = 10000 } = {}) {
+    const params = new URLSearchParams({
+      q: query,
+      num: String(Math.min(30, Math.max(10, limit))),
+      hl: lang,
+      gl: region,
+      start: String(Math.max(0, offset))
+    });
+    const html = await fetchText('https://www.google.com/search?' + params.toString(), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9,en;q=0.8',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+      }
     }, timeoutMs);
-    if (/unusual traffic|captcha|sorry\/index/i.test(html)) { const e = new Error('Google meminta verifikasi CAPTCHA.'); e.noRetry = true; throw e; }
-    const results = parseGoogle(html);
+    if (/unusual traffic|captcha|sorry\/index|automated queries/i.test(html)) {
+      const error = new Error('Google meminta verifikasi CAPTCHA atau membatasi permintaan.');
+      error.noRetry = true;
+      throw error;
+    }
+    const results = parseGoogle(html).slice(0, limit);
     if (!results.length) throw new Error('Google tidak mengembalikan hasil organik yang dapat dibaca.');
-    return results.slice(0, limit);
+    return results;
   }
-  if (name === 'ddg') {
-    const body = new URLSearchParams({ q: query, kl: region.toLowerCase() === 'id' ? 'id-id' : 'wt-wt', s: String(offset) });
-    const html = await request('https://html.duckduckgo.com/html/', {
+}
+
+export class DuckDuckGoProvider {
+  name = 'ddg';
+  async search(query, { region = 'ID', limit = 10, offset = 0, timeoutMs = 10000 } = {}) {
+    const body = new URLSearchParams({
+      q: query,
+      kl: String(region).toLowerCase() === 'id' ? 'id-id' : 'wt-wt',
+      s: String(Math.max(0, offset))
+    });
+    const html = await fetchText('https://html.duckduckgo.com/html/', {
       method: 'POST',
-      headers: { 'User-Agent': 'Mozilla/5.0', 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'text/html,application/xhtml+xml'
+      },
       body: body.toString()
     }, timeoutMs);
-    return parseDdg(html).slice(0, limit);
+    const results = parseDdg(html).slice(0, limit);
+    if (!results.length) throw new Error('DuckDuckGo tidak mengembalikan hasil yang dapat dibaca.');
+    return results;
   }
-  if (name === 'bing') {
-    const params = new URLSearchParams({ q: query, count: String(Math.min(30, Math.max(10, limit))), first: String(offset + 1), mkt: lang + '-' + region });
-    const html = await request('https://www.bing.com/search?' + params, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9' }
+}
+
+export class BingProvider {
+  name = 'bing';
+  async search(query, { lang = 'id', region = 'ID', limit = 10, offset = 0, timeoutMs = 10000 } = {}) {
+    const params = new URLSearchParams({
+      q: query,
+      count: String(Math.min(30, Math.max(10, limit))),
+      first: String(Math.max(1, offset + 1)),
+      mkt: lang + '-' + region
+    });
+    const html = await fetchText('https://www.bing.com/search?' + params.toString(), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': lang + '-' + region + ',' + lang + ';q=0.9'
+      }
     }, timeoutMs);
-    const results = parseBing(html);
+    const results = parseBing(html).slice(0, limit);
     if (!results.length) throw new Error('Bing tidak mengembalikan hasil organik yang dapat dibaca.');
-    return results.slice(0, limit);
+    return results;
   }
-  if (name === 'news') {
-    const params = new URLSearchParams({ q: query, hl: lang + '-' + region, gl: region, ceid: region + ':' + lang });
-    const xml = await request('https://news.google.com/rss/search?' + params, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OcarlizSearch/1.0)' } }, timeoutMs);
+}
+
+export class GoogleNewsProvider {
+  name = 'news';
+  async search(query, { lang = 'id', region = 'ID', limit = 10, timeoutMs = 10000 } = {}) {
+    const params = new URLSearchParams({
+      q: query,
+      hl: lang + '-' + region,
+      gl: region.toUpperCase(),
+      ceid: region.toUpperCase() + ':' + lang
+    });
+    const xml = await fetchText('https://news.google.com/rss/search?' + params.toString(), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; OcarlizSearch/1.0)',
+        Accept: 'application/rss+xml,application/xml;q=0.9,*/*;q=0.8'
+      }
+    }, timeoutMs);
     return parseNews(xml).slice(0, limit);
   }
-  throw new Error('Provider tidak didukung.');
 }
-export async function googleSearch(rawQuery, {
-  mode = 'web', provider = 'auto', limit = 7, page = 1,
-  lang = 'id', region = 'ID', timeoutMs = 10000
-} = {}) {
-  const query = queryFor(rawQuery, mode);
-  const safeLimit = Math.max(1, Math.min(10, Number(limit) || 7));
-  const safePage = Math.max(1, Math.min(20, Number(page) || 1));
-  const providers = provider === 'auto' ? ['google', 'ddg', 'bing'] : [provider];
-  if (providers.some(name => !['google','ddg','bing','news'].includes(name))) throw new Error('Provider harus auto, google, ddg, atau news.');
-  const key = crypto.createHash('sha256').update(JSON.stringify({ query, providers, safeLimit, safePage, lang, region })).digest('hex');
-  const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return { ...cached.value, meta: { ...cached.value.meta, cacheHit: true } };
-  const diskFile = path.join(CACHE_DIR, key + '.json');
-  try {
-    const disk = JSON.parse(fs.readFileSync(diskFile, 'utf8'));
-    if (disk.expiresAt > Date.now()) { cache.set(key, disk); return { ...disk.value, meta: { ...disk.value.meta, cacheHit: true } }; }
-  } catch {}
-  const started = Date.now(), attempts = [];
-  let results = [], providerUsed = null, hasNextPage = false;
-  for (const name of providers) {
-    const circuit = state(name);
-    if (circuit.openedAt && Date.now() - circuit.openedAt < 5 * 60_000) { attempts.push({ provider: name, status: 'circuit_open' }); continue; }
-    try {
-      const delay = Math.max(0, 1200 - (Date.now() - lastRequestAt));
-      if (delay) await sleep(delay + Math.floor(Math.random() * 250));
-      lastRequestAt = Date.now();
-      const found = await providerSearch(name, query, { lang, region, limit: safeLimit + 1, page: safePage, offset: (safePage - 1) * safeLimit, timeoutMs });
-      circuit.failures = 0;
-      circuit.openedAt = 0;
-      attempts.push({ provider: name, status: 'ok', count: found.length });
-      if (found.length) { results = found; hasNextPage = found.length > safeLimit; providerUsed = name; break; }
-      throw new Error(name.toUpperCase() + ' tidak menemukan hasil yang dapat dibaca.');
-    } catch (error) {
-      circuit.failures += 1;
-      if (circuit.failures >= 2) circuit.openedAt = Date.now();
-      attempts.push({ provider: name, status: 'error', message: error.message });
-      if (error.noRetry) continue;
-    }
-  }
-  const ranked = score(unique(results), query).slice(0, safeLimit);
-  const output = {
-    query, page: safePage, limit: safeLimit, results: ranked,
-    meta: { providerUsed, cacheHit: false, count: ranked.length, durationMs: Date.now() - started, attempts, hasNextPage }
-  };
-  if (ranked.length) {
-    const entry = { expiresAt: Date.now() + CACHE_TTL, value: output };
-    cache.set(key, entry);
-    try { fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(diskFile, JSON.stringify(entry)); } catch {}
-  }
-  return output;
+
+const searchEngine = new SearchEngine({
+  providers: [
+    new GoogleProvider(),
+    new DuckDuckGoProvider(),
+    new BingProvider(),
+    new GoogleNewsProvider()
+  ],
+  cacheDir: CACHE_DIR,
+  cacheTtlMs: CACHE_TTL,
+  minDelayMs: 1200,
+  jitterMs: 250,
+  failureThreshold: 2,
+  resetTimeoutMs: 5 * 60_000
+});
+
+export async function googleSearch(rawQuery, options = {}) {
+  const query = queryFor(rawQuery, options.mode || 'web');
+  return searchEngine.search(query, {
+    lang: options.lang || 'id',
+    region: options.region || 'ID',
+    limit: options.limit || 7,
+    page: options.page || 1,
+    provider: options.provider || 'auto',
+    useCache: options.useCache !== false,
+    timeoutMs: options.timeoutMs || 10000
+  });
 }
+
+export function searchProviderStatus() {
+  return searchEngine.providerStatus();
+}
+
 export { queryFor };
