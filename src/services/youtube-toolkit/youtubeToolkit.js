@@ -51,13 +51,17 @@ export class YouTubeToolkit extends EventEmitter {
     const key = 'search:' + selected.name + ':' + safePage + ':' + safeLimit + ':' + String(query).trim().toLowerCase();
     if (useCache) {
       const cached = this.cache.get(key);
-      if (cached) return cached.map(item => item);
+      if (cached) {
+        const restored = cached.items.map(item => item);
+        Object.defineProperty(restored, 'hasNextPage', { value: cached.hasNextPage, enumerable: false });
+        return restored;
+      }
     }
     const found = await selected.search(query, { limit: safeLimit, page: safePage, signal });
     const hasNextPage = found.length > safeLimit;
     const results = found.slice(0, safeLimit);
     Object.defineProperty(results, 'hasNextPage', { value: hasNextPage, enumerable: false });
-    if (useCache && results.length) this.cache.set(key, results);
+    if (useCache && results.length) this.cache.set(key, { items: results, hasNextPage });
     return results;
   }
 
