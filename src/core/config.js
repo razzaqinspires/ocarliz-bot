@@ -23,9 +23,11 @@ const settings = {
   ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
   nexoraInstagram: {
-    enabled: hasSiblingNexoraInstall,
-    root: hasSiblingNexoraInstall ? detectedNexoraRoot : '',
-    ...(privateSettings.nexoraInstagram ?? {})
+    // Legacy config.local.js files may still contain enabled:false from the old template.
+    // A valid sibling install now auto-enables; use disabled:true for an explicit opt-out.
+    enabled: privateSettings.nexoraInstagram?.disabled !== true
+      && (hasSiblingNexoraInstall || privateSettings.nexoraInstagram?.enabled === true),
+    root: String(privateSettings.nexoraInstagram?.root || (hasSiblingNexoraInstall ? detectedNexoraRoot : '')).trim()
   },
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
 };
