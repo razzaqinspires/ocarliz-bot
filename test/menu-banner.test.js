@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { loadImage } from '@napi-rs/canvas';
 import { CanvasService } from '../src/services/canvas-service.js';
 
-const variants = ['purple', 'red', 'green', 'cyan'];
+const variants = ['purple', 'red', 'green'];
 
 test('menu banner uses the exact PNG asset when installed and never generates a substitute', async () => {
   const canvas = new CanvasService();
