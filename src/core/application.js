@@ -9,6 +9,7 @@ import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
 import { EnergyMiddleware } from '../middleware/energy-middleware.js';
 import { UserService } from '../services/user-service.js';
 import { ProgressionRewardService } from '../services/progression-reward-service.js';
+import { QuestEngine } from '../services/quest-engine.js';
 import { AIService } from '../services/ai-service.js';
 import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
@@ -63,6 +64,7 @@ export class OcarlizApplication {
     await this.workerPool.start();
     this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
     this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: this.logger });
+    this.questEngine = new QuestEngine({ databases: this.databases, progressionRewards: this.progressionRewards, timezone: this.config.timezone, logger: this.logger });
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();
     this.users = new UserService(this.databases, this.policyManager, this.logger);
@@ -71,7 +73,7 @@ export class OcarlizApplication {
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
-    this.games = new GameService(this.databases, this.logger, this.progressionRewards);
+    this.games = new GameService(this.databases, this.logger, this.progressionRewards, this.questEngine);
     this.premium = new PremiumService(this.databases, this.logger);
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
