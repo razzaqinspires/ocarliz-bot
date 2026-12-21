@@ -114,3 +114,29 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #619 on commit `6ecd30b35406aeaba86b5a79015ed0c199b9b0ee` completed successfully: `npm ci`, `npm run check`, `npm test`, Python compile validation, and Python unit tests all passed.
 - The initial CI attempt exposed a nested `hookified@2.2.0` lockfile entry that the dependency-pruning pass had removed; the nested entry was restored and the subsequent run passed.
 - Added latest task reward summary to user records and profile output. Final branch-head GitHub Actions run #622 passed all steps, including clean `npm ci`, `npm run check`, `npm test`, Python compile validation, and Python unit tests.
+
+
+## Quest & Achievement Engine + AI Relationship/Emotion Engine — 21 December 2026
+
+### Quest progression
+- Added a dedicated quest-state database for daily/weekly missions, lifetime metrics, achievements, group contribution totals, event deduplication and work-chain state.
+- Each player receives three deterministic daily quests and three weekly quests per local period, rotated using the configured timezone.
+- Achievements cover first work, quest milestones, perfect daily/weekly runs, community activity, AI discussions, game wins and work-chain milestones, with rarity tiers.
+- Added the ordered chain command → AI → game → claim. Completion within 12 hours awards a special worker-backed reward, once per local day.
+- Meaningful group messages use a 60-second per-user/per-group cooldown. Every fifth lifetime contribution grants a community bonus; group contributor totals are queryable.
+- Quest, achievement, chain and community rewards reuse ProgressionRewardService and its idempotency/daily caps.
+
+### AI relationship and adaptive emotion
+- Player progression title is distinct from AI relationship role: Orang Asing, Kenalan, Akrab, Teman Dekat, Dipercaya, Inner Circle and Ikatan Kuat.
+- Persisted closeness, trust, warmth, extroversion, excitement, irritation, mood, familiarity and interaction counters.
+- Relationship evolves after successful AI generation only; provider errors do not change it. Standard and premium prompts both receive relationship context.
+- Initial persona is guarded, concise and mildly aloof. Positive exchanges increase warmth and expressiveness; repeated hostile/pressuring exchanges may create an irritated or angry, firmer response.
+- Emotion is a simulated response style. It cannot reduce factual accuracy, withhold safe information, falsify chronology, override access control, insult or threaten.
+
+### Commands
+- .quest / .quests: daily/weekly missions, work chain, achievements and group contributor ranks.
+- .relationship / .bond: relationship role, closeness, trust, warmth, extroversion, excitement, irritation and mood.
+
+### Verification
+- Added unit tests for quest assignment, work-chain rewards, event deduplication, claim counting, group contribution cooldown/bonus and relationship evolution/bounds.
+- GitHub Actions will verify the feature branch. Termux runtime and WhatsApp rendering still require deployment-side testing.
