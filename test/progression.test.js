@@ -46,10 +46,10 @@ test('rank boundaries are centralized and inclusive', () => {
 
 test('rank details expose the next tier milestone', () => {
   assert.deepEqual(rankDetailsForLevel(4), {
-    name: 'BRONZE', minLevel: 1, maxLevel: 4, nextRank: 'SILVER', nextRankLevel: 5
+    name: 'BRONZE', title: 'Novice', minLevel: 1, maxLevel: 4, nextRank: 'SILVER', nextRankLevel: 5
   });
   assert.deepEqual(rankDetailsForLevel(100), {
-    name: 'SINGULARITY', minLevel: 100, maxLevel: null, nextRank: null, nextRankLevel: null
+    name: 'SINGULARITY', title: 'Singularity', minLevel: 100, maxLevel: null, nextRank: null, nextRankLevel: null
   });
 });
 
@@ -59,5 +59,6 @@ test('getProgression combines XP, level and rank from one source', () => {
   assert.equal(progression.totalXp, 100);
   assert.equal(progression.level, 2);
   assert.equal(progression.rank, 'BRONZE');
+  assert.equal(progression.role, 'Novice');
   assert.equal(progression.rankInfo.nextRank, 'SILVER');
 });
