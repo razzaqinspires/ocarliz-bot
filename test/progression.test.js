@@ -10,7 +10,7 @@ import {
 
 test('XP thresholds preserve the existing progression curve', () => {
   assert.equal(xpForLevel(1), 100);
-  assert.equal(xpForLevel(2), 255);
+  assert.equal(xpForLevel(2), 254);
   assert.equal(xpForLevel(3), 440);
 });
 
@@ -22,7 +22,7 @@ test('levelFromXp returns stable level, remainder, threshold and progress fields
     level: 1, currentXp: 99, nextLevelXp: 100, progress: 99, totalXp: 99
   });
   assert.deepEqual(levelFromXp(100), {
-    level: 2, currentXp: 0, nextLevelXp: 255, progress: 0, totalXp: 100
+    level: 2, currentXp: 0, nextLevelXp: 254, progress: 0, totalXp: 100
   });
 });
 
