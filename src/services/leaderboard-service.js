@@ -13,6 +13,7 @@ export class LeaderboardService {
         return {
           rank: index + 1,
           rankName: progression.rank,
+          role: progression.role,
           id: user.id,
           name: user.name,
           xp: progression.xp,
