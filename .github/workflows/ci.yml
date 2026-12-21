@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, feature/progression-system-structure]
+    branches: [main, feature/progression-system-structure, feature/quest-emotional-engine]
   pull_request:
     branches: [main]
 permissions:
