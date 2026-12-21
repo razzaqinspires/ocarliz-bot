@@ -26,12 +26,11 @@ export class UserService {
     const energy = Math.max(0, Math.min(100, regen - (decision.energyCost || 0)));
     user.energy = Number(energy.toFixed(2));
     user.energyUpdatedAt = now;
-    user.xp = (user.xp || 0) + (decision.xp || 0);
+    // XP, coins and points are granted only by ProgressionRewardService after
+    // a completed task has been evaluated by the worker.
     user.aiCloseness = Math.min(1000, (user.aiCloseness || 0) + (decision.closeness || 0));
     user.aiRelationshipLevel = Math.max(1, Math.floor(user.aiCloseness / 100) + 1);
-    user.aiMood = decision.mood || user.aiMood;
-    if (decision.pointDrop) user.points = (user.points || 0) + 1;
-    user.level = levelFromXp(user.xp).level;
+    if (decision.mood) user.aiMood = decision.mood;
     user.lastSeenAt = now;
     if (ai) user.totalMessages = (user.totalMessages || 0) + 1;
     await db.set(userId, user);
