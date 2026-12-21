@@ -75,3 +75,36 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Upload requests specify the exact `bytes` query parameter, avoiding Cloudflare's documented 4 GB default reservation when that parameter is omitted.
 - Removed `speedtest-net` from `package.json` and pruned the unused lockfile dependency tree while retaining packages still reachable from other dependencies.
 - Runtime network measurement, `npm run check`, `npm test`, and `npm audit` remain pending on the Termux host. Do not treat the dependency audit as clean until those commands are run.
+
+
+## Worker-backed dynamic progression — 21 December 2026
+
+### Current-state audit
+- XP previously came from a probabilistic worker decision during energy consumption; command XP could therefore be granted before the command handler completed.
+- AI turns also had a separate small quality bonus, so XP sources were split across energy and AI paths.
+- Level thresholds and rank tiers were centralized, but rank had no descriptive progression title.
+- Coins were mainly awarded by game settlement; points came from AI random drops and group item drops.
+- No progression role/title system was connected to rank, and the role title is explicitly cosmetic rather than an authorization role.
+
+### Implemented
+- Added a worker-backed `task-reward` evaluation path. Reward size now depends on plugin complexity, declared capabilities, AI quality, first daily task, five-task milestones, activity streaks, and repeated use of the same command.
+- Separated energy consumption from XP/coin/point rewards. The energy worker no longer rolls random XP or point drops.
+- Command rewards are evaluated only after the plugin handler completes without throwing. Passive/read-only commands and owner-only maintenance commands are excluded from command XP farming.
+- Successful AI turns receive quality-based task rewards; AI provider failures do not grant XP.
+- Completed Tic-Tac-Toe matches grant participation/win-scaled progression rewards to actual players. AI is not treated as a player account.
+- Claimed item drops grant rewards based on item rarity.
+- Added per-user idempotency keys to prevent duplicate event rewards, a daily XP cap of 300, daily coin cap of 100, and daily point cap of 5.
+- Added daily task count and activity streak tracking using the configured timezone.
+- Added cosmetic role titles derived from rank: Novice, Explorer, Veteran, Elite, Champion, Ascendant, and Singularity.
+- Profile and status now expose role title, daily task count, streak, and daily XP progress.
+- Fixed the previously ignored `freeEnergy` flag so energy-free commands actually receive zero energy cost.
+
+### Reward policy
+- Base XP scales with command complexity and capabilities such as network, render, database-heavy, performance, AI, web-sync, and group-mutation.
+- Quality, first-task, milestone, and streak bonuses can increase the award.
+- Repeated use of the same task is progressively reduced to discourage command farming.
+- Coins scale from awarded XP; points are granted for task milestones and selected streak milestones.
+
+### Verification status
+- Added worker, reward-policy, idempotency, daily-cap, and role-title tests.
+- GitHub Actions and Termux runtime tests have not yet been confirmed. Run `npm run check` and `npm test` before treating the implementation as verified.
