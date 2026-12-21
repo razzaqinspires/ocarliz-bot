@@ -341,22 +341,26 @@ export class MessageHandler {
       // Owner-only maintenance commands do not grant player progression.
       const rewardExemptCommands = new Set(['claim', 'tictactoe', 'profile', 'status', 'energy', 'limit', 'ping', 'menu', 'help', 'leaderboard']);
       if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.progressionRewards) {
-        const result = await this.app.progressionRewards.award({
-          userId: serialized.senderId,
-          eventId: message.key?.id,
-          kind: 'command',
-          plugin,
-          quality: 3,
-          durationMs: Date.now() - taskStartedAt
-        });
-        if (result.reward?.levelUp) {
-          await this.app.levelNotifications.notify({
-            sock,
+        try {
+          const result = await this.app.progressionRewards.award({
             userId: serialized.senderId,
-            user: result.user,
-            previousLevel: result.reward.previousLevel,
-            currentLevel: result.reward.currentLevel
-          }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
+            eventId: message.key?.id,
+            kind: 'command',
+            plugin,
+            quality: 3,
+            durationMs: Date.now() - taskStartedAt
+          });
+          if (result.reward?.levelUp) {
+            await this.app.levelNotifications.notify({
+              sock,
+              userId: serialized.senderId,
+              user: result.user,
+              previousLevel: result.reward.previousLevel,
+              currentLevel: result.reward.currentLevel
+            }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
+          }
+        } catch (rewardError) {
+          this.app.logger.warn({ err: rewardError, command: plugin.name, sender: serialized.senderId }, 'Progression reward worker failed');
         }
       }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
