@@ -27,7 +27,6 @@
     "zod": "^4.1.5"
   },
   "optionalDependencies": {
-    "speedtest-net": "^2.2.0",
     "systeminformation": "^5.27.7"
   }
 }
