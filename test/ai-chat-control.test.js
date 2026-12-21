@@ -40,6 +40,9 @@ function makeApp({ aiChatEnabled = false, omitAiChatSetting = false } = {}) {
         user.xp += amount;
         records.set(id, user);
         return user;
+      },
+      async getStatus(id) {
+        return records.get(id) || { id, xp: 0, energy: 100 };
       }
     },
     groups: {
@@ -60,7 +63,14 @@ function makeApp({ aiChatEnabled = false, omitAiChatSetting = false } = {}) {
       async preview() { return { allowed: true, decision: { energyCost: 0 }, available: 100 }; },
       async commit() { return { energy: 100 }; }
     },
-    policyManager: { async evaluateAiTurn() { return { xpBonus: 0, mood: 'calm' }; } },
+    policyManager: { async evaluateAiTurn() { return { quality: 3, mood: 'calm' }; } },
+    progressionRewards: {
+      async award({ userId }) {
+        const user = records.get(userId) || { id: userId, xp: 0, energy: 100 };
+        records.set(userId, user);
+        return { user, reward: { xp: 0, coins: 0, points: 0, levelUp: false } };
+      }
+    },
     levelNotifications: { async notify() {} },
     leaderboard: { async hit() {} },
     get aiCalls() { return aiCalls; }
