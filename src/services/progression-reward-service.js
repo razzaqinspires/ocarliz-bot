@@ -30,7 +30,7 @@ export class ProgressionRewardService {
     this.locks = new Map();
   }
 
-  async award({ userId, eventId, kind = 'command', plugin = null, quality = 3 }) {
+  async award({ userId, eventId, kind = 'command', plugin = null, quality = 3, bonusPoints = 0 }) {
     if (!userId) throw new Error('Progression reward requires a user ID.');
     const key = String(userId);
     const previous = this.locks.get(key) || Promise.resolve();
@@ -78,8 +78,8 @@ export class ProgressionRewardService {
       const xp = Math.min(Math.max(0, Math.floor(Number(evaluated.xp) || 0)), remainingDailyXp);
       const remainingDailyCoins = Math.max(0, 100 - (sameDay ? Math.max(0, Number(oldDaily.coins) || 0) : 0));
       const coins = Math.min(Math.max(0, Math.floor(Number(evaluated.coins) || 0)), remainingDailyCoins);
-      const remainingDailyPoints = Math.max(0, 5 - (sameDay ? Math.max(0, Number(oldDaily.points) || 0) : 0));
-      const points = Math.min(Math.max(0, Math.floor(Number(evaluated.points) || 0)), remainingDailyPoints);
+      const remainingDailyPoints = Math.max(0, 30 - (sameDay ? Math.max(0, Number(oldDaily.points) || 0) : 0));
+      const points = Math.min(Math.max(0, Math.floor(Number(evaluated.points) || 0) + (Number(bonusPoints) || 0)), remainingDailyPoints);
       const previousLevel = levelFromXp(user.xp || 0).level;
 
       user.xp = Math.max(0, Number(user.xp) || 0) + xp;
