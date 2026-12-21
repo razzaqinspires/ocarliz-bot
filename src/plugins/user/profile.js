@@ -13,7 +13,7 @@ export default {
       name:ctx.user.name||ctx.senderName,level:progression.level,progress:progression.progress,
       closeness:ctx.user.aiCloseness||0,mood:ctx.user.aiMood||'calm',energy:ctx.user.energy,
       coins:wallet.coins||0,points:ctx.user.points||0,xp:ctx.user.xp||0,
-      rank:progression.rank,warnings:ctx.user.warnings||0,
+      rank:progression.rank,role:progression.role,warnings:ctx.user.warnings||0,
       commandHits,messages:ctx.user.totalMessages||0,relationship:ctx.user.aiRelationshipLevel||1
     });
     const body = [
@@ -21,6 +21,7 @@ export default {
       '',
       '*PROGRESSION*',
       'Rank: ' + progression.rank,
+      'Role: ' + progression.role,
       'Level: ' + progression.level,
       'XP: ' + Number(ctx.user.xp || 0).toLocaleString('id-ID'),
       'Progress: ' + progression.progress + '% menuju level berikutnya',
