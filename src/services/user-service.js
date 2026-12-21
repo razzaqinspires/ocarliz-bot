@@ -1,12 +1,7 @@
 import { formatDuration } from '../utils/text.js';
+import { levelFromXp, xpForLevel } from '../systems/progression/index.js';
 
-export function xpForLevel(level) { return Math.floor(100 * Math.pow(Math.max(1, level), 1.35)); }
-export function levelFromXp(xp) {
-  let level = 1;
-  let remaining = Math.max(0, xp || 0);
-  while (remaining >= xpForLevel(level) && level < 1000) { remaining -= xpForLevel(level); level++; }
-  return { level, currentXp: remaining, nextLevelXp: xpForLevel(level), progress: Number((remaining / xpForLevel(level) * 100).toFixed(1)) };
-}
+export { levelFromXp, xpForLevel };
 
 export class UserService {
   constructor(databases, policyManager, logger) { this.databases = databases; this.policyManager = policyManager; this.logger = logger; }
