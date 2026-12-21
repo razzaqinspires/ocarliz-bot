@@ -11,6 +11,15 @@ export default {
     const points = drop.points || 1;
     user.points = (user.points || 0) + points;
     await ctx.app.databases.get('users').set(ctx.senderId, user);
-    await ctx.reply(`Item ${drop.name} berhasil diklaim. +${points} poin.`);
+    const rarityQuality = { common: 2, uncommon: 3, rare: 4, epic: 5, legendary: 5 };
+    const taskReward = await ctx.app.progressionRewards?.award({
+      userId: ctx.senderId,
+      eventId: 'drop:' + drop.id + ':' + ctx.senderId,
+      kind: 'item-drop',
+      plugin: { name: 'claim', category: 'GAME', capabilities: ['database-heavy', 'performance'], complexity: 2 },
+      quality: rarityQuality[String(drop.rarity || '').toLowerCase()] || 3
+    });
+    const earned = taskReward?.reward || { xp: 0, coins: 0 };
+    await ctx.reply(`Item ${drop.name} berhasil diklaim. +${points} poin · +${earned.xp} XP · +${earned.coins} coins.`);
   }
 };
