@@ -22,6 +22,7 @@ export default {
       return null;
     });
     const earned = taskReward?.reward || { xp: 0, coins: 0, points: 0 };
+    await ctx.app.questEngine?.recordEvent({userId:ctx.senderId,eventId:'claim:'+drop.id+':'+ctx.senderId,kind:'claim'}).catch(error=>ctx.app.logger.warn({err:error,dropId:drop.id,userId:ctx.senderId},'Quest claim tracking failed'));
     await ctx.reply(`Item ${drop.name} berhasil diklaim. +${earned.points} poin · +${earned.xp} XP · +${earned.coins} coins.`);
   }
 };
