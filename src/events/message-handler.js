@@ -387,13 +387,19 @@ export class MessageHandler {
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
       const aiTurn = await this.app.policyManager.evaluateAiTurn(prompt);
-      const result = await this.app.progressionRewards.award({
-        userId: serialized.senderId,
-        eventId: message.key?.id,
-        kind: 'ai',
-        plugin: { name: 'ai-chat', category: 'AI', capabilities: ['ai'], complexity: 2 },
-        quality: aiTurn.quality
-      });
+      let result;
+      try {
+        result = await this.app.progressionRewards.award({
+          userId: serialized.senderId,
+          eventId: message.key?.id,
+          kind: 'ai',
+          plugin: { name: 'ai-chat', category: 'AI', capabilities: ['ai'], complexity: 2 },
+          quality: aiTurn.quality
+        });
+      } catch (rewardError) {
+        this.app.logger.warn({ err: rewardError, sender: serialized.senderId }, 'AI progression reward worker failed');
+        result = { user: await this.app.users.getStatus(serialized.senderId), reward: null };
+      }
       const updated = result.user;
       updated.aiMood = aiTurn.mood;
       await this.app.databases.get('users').set(serialized.senderId, updated);
