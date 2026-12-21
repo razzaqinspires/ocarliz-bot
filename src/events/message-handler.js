@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
-import { levelFromXp } from '../services/user-service.js';
+import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
