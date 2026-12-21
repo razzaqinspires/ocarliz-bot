@@ -10,13 +10,13 @@ class MemoryDatabase {
   values() { return [...this.records.values()]; }
 }
 
-function createService() {
+function createService(progressionRewards = null) {
   const databases = new Map([
     ['games', new MemoryDatabase()],
     ['users', new MemoryDatabase([['owner@s.whatsapp.net', { gameWins: 0, gamePlayed: 0 }]])],
     ['economy', new MemoryDatabase()]
   ]);
-  return new GameService({ get: name => databases.get(name) }, { warn() {}, error() {} });
+  return new GameService({ get: name => databases.get(name) }, { warn() {}, error() {} }, progressionRewards);
 }
 
 test('AI match starts with an empty board and does not move before the player', async () => {
@@ -107,4 +107,35 @@ test('issuing a web token migrates legacy LID-leaking session IDs', async () => 
   assert.match(game.id, /^\d+-[a-f0-9]{12}$/);
   assert.notEqual(game.id, '1797505461160-9@lid');
   assert.notEqual(token, legacyToken);
+});
+
+
+test('finished game sends a single idempotent worker reward to the actual player', async () => {
+  const rewards = [];
+  const games = createService({
+    async award(input) {
+      rewards.push(input);
+      return { reward: { xp: 20, coins: 4 } };
+    }
+  });
+  const game = await games.create({
+    chatId: 'owner@s.whatsapp.net',
+    creatorId: 'owner@s.whatsapp.net',
+    opponentId: 'ai',
+    mode: 'ai',
+    bet: 0
+  });
+  game.board = ['X', 'X', null, 'O', 'O', null, null, null, null];
+  game.turn = 'X';
+  await games.databases.get('games').set(game.chatId, game);
+
+  const finished = await games.move(game.chatId, game.creatorId, 2);
+
+  assert.equal(finished.status, 'finished');
+  assert.equal(finished.winner, 'X');
+  assert.equal(rewards.length, 1);
+  assert.equal(rewards[0].userId, game.creatorId);
+  assert.equal(rewards[0].kind, 'game');
+  assert.equal(rewards[0].quality, 5);
+  assert.equal(rewards[0].eventId, 'game:' + game.id + ':' + game.creatorId);
 });
