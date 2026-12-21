@@ -77,7 +77,7 @@ test('daily XP, coin and point caps are enforced', async () => {
   const databases = { get(name) { return name === 'users' ? users : name === 'economy' ? economy : null; } };
   const policyManager = {
     async evaluateTaskReward() {
-      return { xp: 500, coins: 80, points: 6, breakdown: {}, agent: 'test' };
+      return { xp: 500, coins: 80, points: 60, breakdown: {}, agent: 'test' };
     }
   };
   const service = new ProgressionRewardService({ databases, policyManager, timezone: 'Asia/Jakarta' });
@@ -87,10 +87,11 @@ test('daily XP, coin and point caps are enforced', async () => {
 
   assert.equal(first.reward.xp, 300);
   assert.equal(first.reward.coins, 80);
-  assert.equal(first.reward.points, 5);
+  assert.equal(first.reward.points, 30);
   assert.equal(second.reward.xp, 0);
   assert.equal(second.reward.coins, 20);
   assert.equal(second.reward.points, 0);
   assert.equal(users.raw('user1').progressionDaily.xp, 300);
+  assert.equal(users.raw('user1').progressionDaily.points, 30);
   assert.equal(economy.raw('user1').coins, 100);
 });
