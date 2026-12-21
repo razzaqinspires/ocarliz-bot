@@ -93,7 +93,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Successful AI turns receive quality-based task rewards; AI provider failures do not grant XP.
 - Completed Tic-Tac-Toe matches grant participation/win-scaled progression rewards to actual players. AI is not treated as a player account.
 - Claimed item drops grant rewards based on item rarity.
-- Added per-user idempotency keys to prevent duplicate event rewards, a daily XP cap of 300, daily coin cap of 100, and daily point cap of 5.
+- Added per-user idempotency keys to prevent duplicate event rewards, a daily XP cap of 300, daily coin cap of 100, and daily point cap of 30.
 - Added daily task count and activity streak tracking using the configured timezone.
 - Added cosmetic role titles derived from rank: Novice, Explorer, Veteran, Elite, Champion, Ascendant, and Singularity.
 - Profile and status now expose role title, daily task count, streak, and daily XP progress.
