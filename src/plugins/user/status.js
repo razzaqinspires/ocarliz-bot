@@ -16,7 +16,7 @@ export default {
     const banText=banned?'Active for '+formatDuration(user.bannedUntil-Date.now())+' more':'No active ban';
     const wallet=ctx.app.databases.get('economy').get(ctx.senderId,{coins:0});
     const image=await ctx.app.canvas.status({
-      name:user.name||ctx.senderName,level:progression.level,rank:progression.rank,progress:progression.progress,xp:user.xp||0,
+      name:user.name||ctx.senderName,level:progression.level,rank:progression.rank,role:progression.role,progress:progression.progress,xp:user.xp||0,
       energy:user.energy,coins:wallet.coins||0,points:user.points||0,warnings:user.warnings||0,
       banned,banText,drop:groupDrop,mood:user.aiMood||'calm',
       closeness:user.aiCloseness||0,relationship:user.aiRelationshipLevel||1
@@ -30,6 +30,7 @@ export default {
       'Banned: '+(banned?'Active':'Not active'),
       'Warning: '+(user.warnings||0)+'/5',
       'Rank: '+progression.rank,
+      'Role: '+progression.role,
       'Level: '+progression.level+' ('+progression.progress+'% to next level)',
       'XP: '+(user.xp||0),
       'Energy: '+user.energy+'%',
