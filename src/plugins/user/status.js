@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { formatDuration } from '../../utils/text.js';
-import { levelFromXp } from '../../services/user-service.js';
+import { getProgression } from '../../systems/progression/index.js';
 
 export default {
   name:'status',aliases:['me-status'],category:'USER',usage:'',
@@ -8,7 +8,7 @@ export default {
   capabilities:['database-heavy','render'],complexity:2,freeEnergy:true,
   async execute(ctx){
     const user=await ctx.app.users.getStatus(ctx.senderId);
-    const level=levelFromXp(user.xp||0);
+    const progression=getProgression(user.xp||0);
     const groupDrop=ctx.group?.activeDrop
       ?ctx.group.activeDrop.name+' active — ends in '+formatDuration(ctx.group.activeDrop.expiresAt-Date.now())
       :ctx.group?.nextDropAt?'Next drop in '+formatDuration(ctx.group.nextDropAt-Date.now()):'Not available in private chat';
@@ -16,7 +16,7 @@ export default {
     const banText=banned?'Active for '+formatDuration(user.bannedUntil-Date.now())+' more':'No active ban';
     const wallet=ctx.app.databases.get('economy').get(ctx.senderId,{coins:0});
     const image=await ctx.app.canvas.status({
-      name:user.name||ctx.senderName,level:level.level,progress:level.progress,xp:user.xp||0,
+      name:user.name||ctx.senderName,level:progression.level,rank:progression.rank,progress:progression.progress,xp:user.xp||0,
       energy:user.energy,coins:wallet.coins||0,points:user.points||0,warnings:user.warnings||0,
       banned,banText,drop:groupDrop,mood:user.aiMood||'calm',
       closeness:user.aiCloseness||0,relationship:user.aiRelationshipLevel||1
@@ -29,7 +29,8 @@ export default {
       '*STATUS '+(user.name||ctx.senderName)+'*',
       'Banned: '+(banned?'Active':'Not active'),
       'Warning: '+(user.warnings||0)+'/5',
-      'Level: '+level.level+' ('+level.progress+'% to next level)',
+      'Rank: '+progression.rank,
+      'Level: '+progression.level+' ('+progression.progress+'% to next level)',
       'XP: '+(user.xp||0),
       'Energy: '+user.energy+'%',
       'Coins: '+(wallet.coins||0),
