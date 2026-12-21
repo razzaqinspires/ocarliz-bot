@@ -113,4 +113,4 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### CI verification update
 - GitHub Actions run #619 on commit `6ecd30b35406aeaba86b5a79015ed0c199b9b0ee` completed successfully: `npm ci`, `npm run check`, `npm test`, Python compile validation, and Python unit tests all passed.
 - The initial CI attempt exposed a nested `hookified@2.2.0` lockfile entry that the dependency-pruning pass had removed; the nested entry was restored and the subsequent run passed.
-- Added latest task reward summary to user records and profile output after that run. A fresh CI run for the final branch head is pending.
+- Added latest task reward summary to user records and profile output. Final branch-head GitHub Actions run #622 passed all steps, including clean `npm ci`, `npm run check`, `npm test`, Python compile validation, and Python unit tests.
