@@ -39,7 +39,7 @@ export function chooseAiMove(board) {
 }
 
 export class GameService {
-  constructor(databases, logger) { this.databases = databases; this.logger = logger; this.locks = new Map(); }
+  constructor(databases, logger, progressionRewards = null) { this.databases = databases; this.logger = logger; this.progressionRewards = progressionRewards; this.locks = new Map(); }
   async create({ chatId, creatorId, opponentId = 'ai', bet = 0, mode = 'ai' }) {
     const db = this.databases.get('games');
     const current = db.get(chatId);
@@ -163,7 +163,21 @@ export class GameService {
     for (const id of participants) {
       const users = this.databases.get('users');
       const user = users.get(id);
-      if (user) { user.gamePlayed = (user.gamePlayed || 0) + 1; await users.set(id, user); }
+      if (user) {
+        user.gamePlayed = (user.gamePlayed || 0) + 1;
+        await users.set(id, user);
+        if (this.progressionRewards) {
+          const playerMark = id === game.creatorId ? 'X' : 'O';
+          const quality = game.winner === 'draw' ? 3 : game.winner === playerMark ? 5 : 2;
+          await this.progressionRewards.award({
+            userId: id,
+            eventId: 'game:' + game.id + ':' + id,
+            kind: 'game',
+            plugin: { name: 'tictactoe', category: 'GAME', capabilities: ['database-heavy', 'performance'], complexity: 3 },
+            quality
+          });
+        }
+      }
     }
   }
   async resign(chatId, userId) {
