@@ -1,11 +1,11 @@
 export const RANK_TIERS = Object.freeze([
-  Object.freeze({ name: 'BRONZE', minLevel: 1 }),
-  Object.freeze({ name: 'SILVER', minLevel: 5 }),
-  Object.freeze({ name: 'GOLD', minLevel: 15 }),
-  Object.freeze({ name: 'PLATINUM', minLevel: 30 }),
-  Object.freeze({ name: 'DIAMOND', minLevel: 50 }),
-  Object.freeze({ name: 'MYTHIC', minLevel: 75 }),
-  Object.freeze({ name: 'SINGULARITY', minLevel: 100 })
+  Object.freeze({ name: 'BRONZE', title: 'Novice', minLevel: 1 }),
+  Object.freeze({ name: 'SILVER', title: 'Explorer', minLevel: 5 }),
+  Object.freeze({ name: 'GOLD', title: 'Veteran', minLevel: 15 }),
+  Object.freeze({ name: 'PLATINUM', title: 'Elite', minLevel: 30 }),
+  Object.freeze({ name: 'DIAMOND', title: 'Champion', minLevel: 50 }),
+  Object.freeze({ name: 'MYTHIC', title: 'Ascendant', minLevel: 75 }),
+  Object.freeze({ name: 'SINGULARITY', title: 'Singularity', minLevel: 100 })
 ]);
 
 function normalizeLevel(level) {
@@ -27,6 +27,7 @@ export function rankDetailsForLevel(level) {
 
   return {
     name: current.name,
+    title: current.title,
     minLevel: current.minLevel,
     maxLevel: next ? next.minLevel - 1 : null,
     nextRank: next?.name || null,
