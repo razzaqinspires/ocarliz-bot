@@ -8,6 +8,7 @@ import { HotReloader } from './hot-reloader.js';
 import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
 import { EnergyMiddleware } from '../middleware/energy-middleware.js';
 import { UserService } from '../services/user-service.js';
+import { ProgressionRewardService } from '../services/progression-reward-service.js';
 import { AIService } from '../services/ai-service.js';
 import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
@@ -61,6 +62,7 @@ export class OcarlizApplication {
     if (!ownerConfig.has('access-mode')) await ownerConfig.set('access-mode', { mode: 'self', ebotEnabled: true, updatedAt: Date.now() });
     await this.workerPool.start();
     this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
+    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: this.logger });
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();
     this.users = new UserService(this.databases, this.policyManager, this.logger);
