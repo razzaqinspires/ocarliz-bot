@@ -12,6 +12,7 @@ export function getProgression(xp) {
     ...levelInfo,
     xp: levelInfo.totalXp,
     rank: rankInfo.name,
+    role: rankInfo.title,
     rankInfo
   };
 }
