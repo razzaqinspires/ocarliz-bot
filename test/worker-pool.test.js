@@ -14,7 +14,13 @@ test('policy worker chooses stable low-latency ping cooldown and dynamic energy 
     assert.ok(heavy.seconds > ping.seconds);
     const energy = await pool.run('energy-decision', { kind: 'ai', text: 'Halo, apa kabar?', capabilities: ['ai'], systemLoad: 0.1 });
     assert.ok(energy.energyCost >= 0 && energy.energyCost <= 12);
-    assert.ok(energy.xp >= 0);
+    assert.equal(energy.xp, undefined, 'energy policy must not award XP before task completion');
+    const free = await pool.run('energy-decision', { kind: 'command', text: '.status', capabilities: ['render'], freeEnergy: true });
+    assert.equal(free.energyCost, 0);
+    const reward = await pool.run('task-reward', { kind: 'command', capabilities: ['network', 'performance'], complexity: 4, quality: 5, dailyTaskCount: 0, repeatCount: 0, streakDays: 7 });
+    assert.ok(reward.xp > 0);
+    assert.ok(reward.coins > 0);
+    assert.equal(reward.breakdown.firstTaskBonus, 10);
   } finally { await pool.close(); }
 });
 test('worker pool rejects non-cloneable payloads without losing the worker', async () => {
