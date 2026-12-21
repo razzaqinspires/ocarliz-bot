@@ -1,4 +1,5 @@
 import { getProgression } from '../../systems/progression/index.js';
+import { getRelationshipProfile } from '../../systems/relationship/engine.js';
 
 export default {
   name:'profile',aliases:['me','profil'],category:'USER',usage:'',
@@ -6,12 +7,13 @@ export default {
   capabilities:['render','database-heavy'],complexity:2,
   async execute(ctx){
     const progression=getProgression(ctx.user.xp||0);
+    const relationship=getRelationshipProfile(ctx.user);
     const wallet=ctx.app.databases.get('economy').get(ctx.senderId,{coins:0});
     const commandHits=Object.values(ctx.user.commandHits||{}).reduce((a,b)=>a+b,0);
     const premium = ctx.app.premium.getStatus(ctx.senderId);
     const image=await ctx.app.canvas.profile({
       name:ctx.user.name||ctx.senderName,level:progression.level,progress:progression.progress,
-      closeness:ctx.user.aiCloseness||0,mood:ctx.user.aiMood||'calm',energy:ctx.user.energy,
+      closeness:relationship.closeness,mood:relationship.mood,energy:ctx.user.energy,
       coins:wallet.coins||0,points:ctx.user.points||0,xp:ctx.user.xp||0,
       rank:progression.rank,role:progression.role,warnings:ctx.user.warnings||0,
       commandHits,messages:ctx.user.totalMessages||0,relationship:ctx.user.aiRelationshipLevel||1
@@ -21,7 +23,7 @@ export default {
       '',
       '*PROGRESSION*',
       'Rank: ' + progression.rank,
-      'Role: ' + progression.role,
+      'Progression title: ' + progression.role,
       'Level: ' + progression.level,
       'XP: ' + Number(ctx.user.xp || 0).toLocaleString('id-ID'),
       'Progress: ' + progression.progress + '% menuju level berikutnya',
@@ -41,9 +43,11 @@ export default {
       'Messages: ' + Number(ctx.user.totalMessages || 0).toLocaleString('id-ID'),
       '',
       '*AI RELATIONSHIP*',
-      'Closeness: ' + (ctx.user.aiCloseness || 0),
-      'Relationship level: ' + (ctx.user.aiRelationshipLevel || 1),
-      'Mood: ' + (ctx.user.aiMood || 'calm'),
+      'AI role: ' + relationship.role + ' · Level ' + relationship.level + '/7',
+      'Closeness: ' + relationship.closeness + '/1000 · Trust: ' + Math.round(relationship.trust) + '/100',
+      'Warmth: ' + Math.round(relationship.warmth) + ' · Extroversion: ' + Math.round(relationship.extroversion),
+      'Excitement: ' + Math.round(relationship.excitement) + ' · Irritation: ' + Math.round(relationship.irritation),
+      'Mood: ' + relationship.mood,
       '',
       '*PREMIUM MEMBERSHIP*',
       'Status: ' + (premium.active ? 'PREMIUM' : 'FREE'),
