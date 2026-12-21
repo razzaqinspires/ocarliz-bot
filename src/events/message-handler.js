@@ -339,7 +339,8 @@ export class MessageHandler {
 
       // Reward only after the plugin completes without throwing.
       // Owner-only maintenance commands do not grant player progression.
-      if (!plugin.ownerOnly && this.app.progressionRewards) {
+      const rewardExemptCommands = new Set(['claim', 'tictactoe', 'profile', 'status', 'energy', 'limit', 'ping', 'menu', 'help', 'leaderboard']);
+      if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.progressionRewards) {
         const result = await this.app.progressionRewards.award({
           userId: serialized.senderId,
           eventId: message.key?.id,
