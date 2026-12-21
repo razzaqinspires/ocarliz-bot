@@ -53,3 +53,16 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Updated README command documentation.
 - Code commits: `d992cfa192a73940984e43c0b412c7708aa39166` (plugin) and `03f6122e3682932f35bc1af93d3a42e8b91331d2` (menu).
 - Pending: run `npm run check` and `npm test` on Termux and verify the owner `.menu` output. No Instagram publishing performed.
+
+## Progression system structure — 21 December 2026
+
+- Created `src/systems/progression/` as the single source of truth for progression logic.
+- `xp.js` owns XP normalization, per-level thresholds, level calculation, and progress percentage.
+- `rank.js` owns the BRONZE → SINGULARITY rank thresholds and next-rank milestone metadata.
+- `index.js` exports the unified `getProgression(xp)` resolver.
+- Migrated user profile, status, menu, group welcome/leave cards, level-up notifications, event handlers, and leaderboard consumers to the shared module.
+- Preserved `UserService` exports and `app.rankForLevel()` as compatibility interfaces.
+- Added rank tier names to status and leaderboard visual/text output.
+- Added unit coverage in `test/progression.test.js`.
+- Work is isolated on `feature/progression-system-structure`; `main` was not changed.
+- Pending verification: run `npm run check` and `npm test` on the Termux checkout. Runtime WhatsApp rendering has not been verified.
