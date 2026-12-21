@@ -87,6 +87,15 @@ export class ProgressionRewardService {
       user.points = Math.max(0, Number(user.points) || 0) + points;
       user.lastXpReason = kind + ':' + taskKey;
       user.lastProgressionAt = now;
+      user.lastProgressionReward = {
+        kind,
+        task: taskKey,
+        xp,
+        coins,
+        points,
+        breakdown: evaluated.breakdown || {},
+        at: now
+      };
       user.progressionDaily = {
         dayKey,
         taskCount: dailyTaskCount + 1,
