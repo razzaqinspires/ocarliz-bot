@@ -76,8 +76,10 @@ export class ProgressionRewardService {
 
       const remainingDailyXp = Math.max(0, DAILY_XP_CAP - (sameDay ? Math.max(0, Number(oldDaily.xp) || 0) : 0));
       const xp = Math.min(Math.max(0, Math.floor(Number(evaluated.xp) || 0)), remainingDailyXp);
-      const coins = Math.max(0, Math.floor(Number(evaluated.coins) || 0));
-      const points = Math.max(0, Math.floor(Number(evaluated.points) || 0));
+      const remainingDailyCoins = Math.max(0, 100 - (sameDay ? Math.max(0, Number(oldDaily.coins) || 0) : 0));
+      const coins = Math.min(Math.max(0, Math.floor(Number(evaluated.coins) || 0)), remainingDailyCoins);
+      const remainingDailyPoints = Math.max(0, 5 - (sameDay ? Math.max(0, Number(oldDaily.points) || 0) : 0));
+      const points = Math.min(Math.max(0, Math.floor(Number(evaluated.points) || 0)), remainingDailyPoints);
       const previousLevel = levelFromXp(user.xp || 0).level;
 
       user.xp = Math.max(0, Number(user.xp) || 0) + xp;
@@ -89,6 +91,8 @@ export class ProgressionRewardService {
         dayKey,
         taskCount: dailyTaskCount + 1,
         xp: (sameDay ? Math.max(0, Number(oldDaily.xp) || 0) : 0) + xp,
+        coins: (sameDay ? Math.max(0, Number(oldDaily.coins) || 0) : 0) + coins,
+        points: (sameDay ? Math.max(0, Number(oldDaily.points) || 0) : 0) + points,
         streakDays,
         commandCounts: { ...commandCounts, [taskKey]: repeatCount + 1 }
       };
@@ -98,8 +102,6 @@ export class ProgressionRewardService {
       const economy = this.databases.get('economy');
       const wallet = economy.get(key, { coins: 0, escrow: 0 });
       await economy.set(key, { ...wallet, coins: Math.max(0, Number(wallet.coins) || 0) + coins });
-      await users.set(key, user);
-
       const progression = getProgression(user.xp);
       user.progressionRole = progression.role;
       await users.set(key, user);
