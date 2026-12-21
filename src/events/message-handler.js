@@ -225,6 +225,10 @@ export class MessageHandler {
 
     // Mute is a hard group-level gate: block owner operators and all other commands too.
     if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) return;
+    if (serialized.isGroup && !serialized.isCommand && !serialized.isEbot && serialized.text.trim().length >= 12 && this.app.questEngine) {
+      try { await this.app.questEngine.recordContribution({userId:serialized.senderId,groupId:serialized.chatId,eventId:'group:'+serialized.chatId+':'+serialized.senderId+':'+String(message.key?.id||Date.now()),textLength:serialized.text.trim().length}); }
+      catch(error){this.app.logger.warn({err:error,groupId:serialized.chatId,userId:serialized.senderId},'Quest group contribution tracking failed');}
+    }
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
     if (serialized.text.startsWith(String.fromCharCode(36))) return this.#ownerOperator(sock, message, serialized, user, group);
@@ -363,6 +367,10 @@ export class MessageHandler {
           this.app.logger.warn({ err: rewardError, command: plugin.name, sender: serialized.senderId }, 'Progression reward worker failed');
         }
       }
+      if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.questEngine) {
+        try { await this.app.questEngine.recordEvent({userId:serialized.senderId,eventId:'command:'+serialized.chatId+':'+String(message.key?.id||Date.now()),kind:'command',command:plugin.name}); }
+        catch(questError){this.app.logger.warn({err:questError,command:plugin.name,sender:serialized.senderId},'Quest command tracking failed');}
+      }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
       this.app.logger.error({ command: plugin.name, sender: serialized.senderId, err: error }, 'Command execution failed');
@@ -401,8 +409,8 @@ export class MessageHandler {
         result = { user: await this.app.users.getStatus(serialized.senderId), reward: null };
       }
       const updated = result.user;
-      updated.aiMood = aiTurn.mood;
-      await this.app.databases.get('users').set(serialized.senderId, updated);
+      try { await this.app.questEngine?.recordEvent({userId:serialized.senderId,eventId:'ai:'+serialized.chatId+':'+String(message.key?.id||Date.now()),kind:'ai'}); }
+      catch(questError){this.app.logger.warn({err:questError,sender:serialized.senderId},'Quest AI tracking failed');}
       if (result.reward?.levelUp) {
         await this.app.levelNotifications.notify({
           sock,
