@@ -1,5 +1,5 @@
 import { sendCommandMessage } from '../core/command-context.js';
-import { levelFromXp } from './user-service.js';
+import { getProgression } from '../systems/progression/index.js';
 
 export class LevelNotificationService {
   constructor({ databases, canvas, logger }) {
@@ -32,15 +32,16 @@ export class LevelNotificationService {
     } else if (preference.enabled === false) return false;
 
     const targetChat = user.lastActivityChatId || userId;
+    const progression = getProgression(user.xp || 0);
     const image = await this.canvas.levelUpNotification({
       name: user.name || 'Player',
       previousLevel,
       level: currentLevel,
-      rank: currentLevel >= 100 ? 'SINGULARITY' : currentLevel >= 75 ? 'MYTHIC' : currentLevel >= 50 ? 'DIAMOND' : currentLevel >= 30 ? 'PLATINUM' : currentLevel >= 15 ? 'GOLD' : currentLevel >= 5 ? 'SILVER' : 'BRONZE',
-      xp: user.xp || 0,
-      currentXp: levelFromXp(user.xp || 0).currentXp,
-      nextLevelXp: levelFromXp(user.xp || 0).nextLevelXp,
-      progress: levelFromXp(user.xp || 0).progress
+      rank: progression.rank,
+      xp: progression.xp,
+      currentXp: progression.currentXp,
+      nextLevelXp: progression.nextLevelXp,
+      progress: progression.progress
     });
     await sendCommandMessage({
       app: { config: { botName: 'OCARLIZ BOT' }, logger: this.logger },
@@ -51,7 +52,7 @@ export class LevelNotificationService {
       text: [
         '*LEVEL UP DETECTED*',
         (user.name || 'Player') + ' naik dari Level ' + previousLevel + ' ke Level ' + currentLevel + '.',
-        'Rank: ' + (currentLevel >= 100 ? 'SINGULARITY' : currentLevel >= 75 ? 'MYTHIC' : currentLevel >= 50 ? 'DIAMOND' : currentLevel >= 30 ? 'PLATINUM' : currentLevel >= 15 ? 'GOLD' : currentLevel >= 5 ? 'SILVER' : 'BRONZE'),
+        'Rank: ' + progression.rank,
         'Total XP: ' + Number(user.xp || 0).toLocaleString('id-ID'),
         '',
         'Notifikasi ini dikirim ke percakapan terakhir Anda. Anda dapat mengatur jeda notifikasi kapan saja.'
