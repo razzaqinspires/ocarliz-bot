@@ -1,8 +1,8 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 Repository: https://github.com/razzaqinspires/ocarliz-bot
-Target branch: main
+Target branch: feature/progression-system-structure
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ## NEXORA Instagram CLI integration
@@ -108,3 +108,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification status
 - Added worker, reward-policy, idempotency, daily-cap, and role-title tests.
 - GitHub Actions and Termux runtime tests have not yet been confirmed. Run `npm run check` and `npm test` before treating the implementation as verified.
+
+
+### CI verification update
+- GitHub Actions run #619 on commit `6ecd30b35406aeaba86b5a79015ed0c199b9b0ee` completed successfully: `npm ci`, `npm run check`, `npm test`, Python compile validation, and Python unit tests all passed.
+- The initial CI attempt exposed a nested `hookified@2.2.0` lockfile entry that the dependency-pruning pass had removed; the nested entry was restored and the subsequent run passed.
+- Added latest task reward summary to user records and profile output after that run. A fresh CI run for the final branch head is pending.
