@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { formatDuration } from '../../utils/text.js';
 import { getProgression } from '../../systems/progression/index.js';
+import { getRelationshipProfile } from '../../systems/relationship/engine.js';
 
 export default {
   name:'status',aliases:['me-status'],category:'USER',usage:'',
@@ -9,6 +10,7 @@ export default {
   async execute(ctx){
     const user=await ctx.app.users.getStatus(ctx.senderId);
     const progression=getProgression(user.xp||0);
+    const relationship=getRelationshipProfile(user);
     const groupDrop=ctx.group?.activeDrop
       ?ctx.group.activeDrop.name+' active — ends in '+formatDuration(ctx.group.activeDrop.expiresAt-Date.now())
       :ctx.group?.nextDropAt?'Next drop in '+formatDuration(ctx.group.nextDropAt-Date.now()):'Not available in private chat';
@@ -18,8 +20,8 @@ export default {
     const image=await ctx.app.canvas.status({
       name:user.name||ctx.senderName,level:progression.level,rank:progression.rank,role:progression.role,progress:progression.progress,xp:user.xp||0,
       energy:user.energy,coins:wallet.coins||0,points:user.points||0,warnings:user.warnings||0,
-      banned,banText,drop:groupDrop,mood:user.aiMood||'calm',
-      closeness:user.aiCloseness||0,relationship:user.aiRelationshipLevel||1
+      banned,banText,drop:groupDrop,mood:relationship.mood,
+      closeness:relationship.closeness,relationship:relationship.level
     });
     const token=randomBytes(32).toString('hex');
     const expiresAt=Date.now()+24*60*60*1000;
@@ -30,7 +32,7 @@ export default {
       'Banned: '+(banned?'Active':'Not active'),
       'Warning: '+(user.warnings||0)+'/5',
       'Rank: '+progression.rank,
-      'Role: '+progression.role,
+      'Progression title: '+progression.role,
       'Level: '+progression.level+' ('+progression.progress+'% to next level)',
       'XP: '+(user.xp||0),
       'Daily tasks: '+Number(user.progressionDaily?.taskCount||0),
@@ -39,8 +41,11 @@ export default {
       'Energy: '+user.energy+'%',
       'Coins: '+(wallet.coins||0),
       'Points: '+(user.points||0),
-      'AI closeness: '+(user.aiCloseness||0)+' / relationship Lv.'+(user.aiRelationshipLevel||1),
-      'AI mood: '+(user.aiMood||'calm'),
+      'AI role: '+relationship.role+' / Lv.'+relationship.level,
+      'AI closeness: '+relationship.closeness+'/1000 · trust '+Math.round(relationship.trust)+'/100',
+      'Warmth: '+Math.round(relationship.warmth)+' · extroversion '+Math.round(relationship.extroversion),
+      'Excitement: '+Math.round(relationship.excitement)+' · irritation '+Math.round(relationship.irritation),
+      'AI mood: '+relationship.mood,
       'Group drop: '+groupDrop
     ].join('\n');
     await ctx.reply(body,{
