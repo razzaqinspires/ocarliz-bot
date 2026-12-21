@@ -175,7 +175,7 @@ export class GameService {
             kind: 'game',
             plugin: { name: 'tictactoe', category: 'GAME', capabilities: ['database-heavy', 'performance'], complexity: 3 },
             quality
-          });
+          }).catch(error => this.logger?.warn?.({ err: error, gameId: game.id, userId: id }, 'Game progression reward failed'));
         }
       }
     }
