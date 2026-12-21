@@ -334,7 +334,30 @@ export class MessageHandler {
         await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user, previousLevel, currentLevel }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
       }
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
+      const taskStartedAt = Date.now();
       await plugin.execute(context);
+
+      // Reward only after the plugin completes without throwing.
+      // Owner-only maintenance commands do not grant player progression.
+      if (!plugin.ownerOnly && this.app.progressionRewards) {
+        const result = await this.app.progressionRewards.award({
+          userId: serialized.senderId,
+          eventId: message.key?.id,
+          kind: 'command',
+          plugin,
+          quality: 3,
+          durationMs: Date.now() - taskStartedAt
+        });
+        if (result.reward?.levelUp) {
+          await this.app.levelNotifications.notify({
+            sock,
+            userId: serialized.senderId,
+            user: result.user,
+            previousLevel: result.reward.previousLevel,
+            currentLevel: result.reward.currentLevel
+          }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
+        }
+      }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
       this.app.logger.error({ command: plugin.name, sender: serialized.senderId, err: error }, 'Command execution failed');
@@ -359,14 +382,30 @@ export class MessageHandler {
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
       const aiTurn = await this.app.policyManager.evaluateAiTurn(prompt);
-      const updated = await this.app.users.addXp(serialized.senderId, aiTurn.xpBonus, 'ai-quality');
-      const currentLevel = levelFromXp(updated.xp || 0).level;
-      if (currentLevel > previousLevel) {
-        await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user: updated, previousLevel, currentLevel }).catch(notificationError => this.app.logger.warn({ err: notificationError, userId: serialized.senderId }, 'Level notification failed'));
-      }
+      const result = await this.app.progressionRewards.award({
+        userId: serialized.senderId,
+        eventId: message.key?.id,
+        kind: 'ai',
+        plugin: { name: 'ai-chat', category: 'AI', capabilities: ['ai'], complexity: 2 },
+        quality: aiTurn.quality
+      });
+      const updated = result.user;
       updated.aiMood = aiTurn.mood;
       await this.app.databases.get('users').set(serialized.senderId, updated);
-      await sock.sendMessage(serialized.chatId, { text: `${answer}\n\n— Ocarliz AI  |  Lv.${levelFromXp(updated.xp || 0).level} | Energy ${committed.energy}%` }, { quoted: message });
+      if (result.reward?.levelUp) {
+        await this.app.levelNotifications.notify({
+          sock,
+          userId: serialized.senderId,
+          user: updated,
+          previousLevel: result.reward.previousLevel,
+          currentLevel: result.reward.currentLevel
+        }).catch(notificationError => this.app.logger.warn({ err: notificationError, userId: serialized.senderId }, 'Level notification failed'));
+      }
+      const earned = result.reward || { xp: 0, coins: 0, points: 0 };
+      await sock.sendMessage(serialized.chatId, {
+        text: answer + '\n\n— Ocarliz AI  |  Lv.' + levelFromXp(updated.xp || 0).level
+          + ' | Energy ' + committed.energy + '% | +' + earned.xp + ' XP · +' + earned.coins + ' coins'
+      }, { quoted: message });
     } catch (error) {
       this.app.logger.warn({ err: error }, 'AI provider unavailable');
       await sock.sendMessage(serialized.chatId, { text: 'Layanan AI utama dan fallback sedang tidak tersedia. Periksa koneksi Ollama atau status provider cadangan, lalu coba lagi.' }, { quoted: message });
