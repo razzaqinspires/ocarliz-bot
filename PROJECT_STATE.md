@@ -66,3 +66,12 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added unit coverage in `test/progression.test.js`.
 - Work is isolated on `feature/progression-system-structure`; `main` was not changed.
 - Pending verification: run `npm run check` and `npm test` on the Termux checkout. Runtime WhatsApp rendering has not been verified.
+
+
+## Cloudflare-native speed test — 21 December 2026
+
+- Replaced the optional `speedtest-net` / Ookla package with Node.js native Fetch and Cloudflare Network Quality measurement endpoints.
+- Preserved the owner-only `.dashboard speedtest` command and the existing dashboard result fields: download Mbps, upload Mbps, latency, and server.
+- Upload requests specify the exact `bytes` query parameter, avoiding Cloudflare's documented 4 GB default reservation when that parameter is omitted.
+- Removed `speedtest-net` from `package.json` and pruned the unused lockfile dependency tree while retaining packages still reachable from other dependencies.
+- Runtime network measurement, `npm run check`, `npm test`, and `npm audit` remain pending on the Termux host. Do not treat the dependency audit as clean until those commands are run.
