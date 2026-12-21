@@ -24,6 +24,7 @@ import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
 import { NexoraInstagramService } from '../services/nexora-instagram-service.js';
+import { rankForLevel as resolveRankForLevel } from '../systems/progression/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,13 +51,7 @@ export class OcarlizApplication {
   }
 
   rankForLevel(level) {
-    if (level >= 100) return 'SINGULARITY';
-    if (level >= 75) return 'MYTHIC';
-    if (level >= 50) return 'DIAMOND';
-    if (level >= 30) return 'PLATINUM';
-    if (level >= 15) return 'GOLD';
-    if (level >= 5) return 'SILVER';
-    return 'BRONZE';
+    return resolveRankForLevel(level);
   }
 
   async start() {
