@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { levelFromXp } from '../../services/user-service.js';
+import { getProgression } from '../../systems/progression/index.js';
 import { getLocalClock } from '../../utils/text.js';
 
 const CATEGORY_ORDER = [
@@ -120,9 +120,9 @@ export default {
     const hasAdminCommands = menuGroups.some(group => group.commands.some(command => command.adminOnly));
 
     const profile = await ctx.app.users.getStatus(ctx.senderId);
-    const level = levelFromXp(profile.xp || 0);
+    const progression = getProgression(profile.xp || 0);
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
-    const rank = ctx.app.rankForLevel(level.level);
+    const rank = progression.rank;
 
     let weather = 'Unavailable';
     try {
@@ -138,8 +138,8 @@ export default {
     const imageOptions = {
       name: ctx.senderName,
       owner: ctx.app.config.ownerName,
-      level: level.level,
-      progress: level.progress,
+      level: progression.level,
+      progress: progression.progress,
       weather,
       menuGroups,
       total: entries.length,
@@ -166,7 +166,7 @@ export default {
       entries.length + ' perintah utama tersedia dalam ' + categories.length + ' kategori.',
       '',
       '*PROFIL SINGKAT*',
-      'Level: ' + level.level + ' · ' + rank,
+      'Level: ' + progression.level + ' · ' + rank,
       'Energy: ' + Number(profile.energy || 0).toFixed(2) + '%',
       'Total XP: ' + Number(profile.xp || 0).toLocaleString('id-ID'),
       'Coins: ' + Number(wallet.coins || 0).toLocaleString('id-ID'),
