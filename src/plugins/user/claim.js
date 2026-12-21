@@ -18,6 +18,9 @@ export default {
       kind: 'item-drop',
       plugin: { name: 'claim', category: 'GAME', capabilities: ['database-heavy', 'performance'], complexity: 2 },
       quality: rarityQuality[String(drop.rarity || '').toLowerCase()] || 3
+    }).catch(error => {
+      ctx.app.logger.warn({ err: error, dropId: drop.id, userId: ctx.senderId }, 'Item-drop progression reward failed');
+      return null;
     });
     const earned = taskReward?.reward || { xp: 0, coins: 0 };
     await ctx.reply(`Item ${drop.name} berhasil diklaim. +${points} poin · +${earned.xp} XP · +${earned.coins} coins.`);
