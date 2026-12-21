@@ -39,7 +39,7 @@ export function chooseAiMove(board) {
 }
 
 export class GameService {
-  constructor(databases, logger, progressionRewards = null) { this.databases = databases; this.logger = logger; this.progressionRewards = progressionRewards; this.locks = new Map(); }
+  constructor(databases, logger, progressionRewards = null, questEngine = null) { this.databases = databases; this.logger = logger; this.progressionRewards = progressionRewards; this.questEngine = questEngine; this.locks = new Map(); }
   async create({ chatId, creatorId, opponentId = 'ai', bet = 0, mode = 'ai' }) {
     const db = this.databases.get('games');
     const current = db.get(chatId);
@@ -166,16 +166,16 @@ export class GameService {
       if (user) {
         user.gamePlayed = (user.gamePlayed || 0) + 1;
         await users.set(id, user);
+        const playerMark = id === game.creatorId ? 'X' : 'O';
+        const quality = game.winner === 'draw' ? 3 : game.winner === playerMark ? 5 : 2;
         if (this.progressionRewards) {
-          const playerMark = id === game.creatorId ? 'X' : 'O';
-          const quality = game.winner === 'draw' ? 3 : game.winner === playerMark ? 5 : 2;
-          await this.progressionRewards.award({
-            userId: id,
-            eventId: 'game:' + game.id + ':' + id,
-            kind: 'game',
-            plugin: { name: 'tictactoe', category: 'GAME', capabilities: ['database-heavy', 'performance'], complexity: 3 },
-            quality
-          }).catch(error => this.logger?.warn?.({ err: error, gameId: game.id, userId: id }, 'Game progression reward failed'));
+          await this.progressionRewards.award({userId:id,eventId:'game:'+game.id+':'+id,kind:'game',
+            plugin:{name:'tictactoe',category:'GAME',capabilities:['database-heavy','performance'],complexity:3},quality
+          }).catch(error=>this.logger?.warn?.({err:error,gameId:game.id,userId:id},'Game progression reward failed'));
+        }
+        if (this.questEngine) {
+          await this.questEngine.recordEvent({userId:id,eventId:'game-quest:'+game.id+':'+id,kind:'game',metadata:{won:game.winner===playerMark}})
+            .catch(error=>this.logger?.warn?.({err:error,gameId:game.id,userId:id},'Game quest tracking failed'));
         }
       }
     }
