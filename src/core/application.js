@@ -71,7 +71,7 @@ export class OcarlizApplication {
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
-    this.games = new GameService(this.databases, this.logger);
+    this.games = new GameService(this.databases, this.logger, this.progressionRewards);
     this.premium = new PremiumService(this.databases, this.logger);
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
