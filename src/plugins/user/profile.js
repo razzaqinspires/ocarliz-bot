@@ -28,6 +28,8 @@ export default {
       'Daily tasks: ' + Number(ctx.user.progressionDaily?.taskCount || 0),
       'Active streak: ' + Number(ctx.user.progressionDaily?.streakDays || 0) + ' hari',
       'Daily XP: ' + Number(ctx.user.progressionDaily?.xp || 0) + ' / 300',
+      'Latest task: ' + (ctx.user.lastProgressionReward?.task || 'Belum ada'),
+      'Latest reward: +' + Number(ctx.user.lastProgressionReward?.xp || 0) + ' XP · +' + Number(ctx.user.lastProgressionReward?.coins || 0) + ' coins',
       '',
       '*RESOURCES*',
       'Energy: ' + ctx.user.energy + '%',
