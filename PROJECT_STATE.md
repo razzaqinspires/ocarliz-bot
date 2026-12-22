@@ -110,3 +110,24 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Gate enabled continues to require per-Reel permission records. Gate default remains enabled.
 - Dry-run commands remain non-publishing. No real Instagram upload was performed.
 - Related NEXORA CLI PR #3: https://github.com/razzaqinspires/nexora-instagram-cli/pull/3 (draft; CI re-running).
+
+## Embedded NEXORA configuration auto-detection — 23 December 2026
+
+### Implemented
+- Ocarliz now detects the embedded NEXORA engine at `data/nexora/engine` when all required entry files exist: `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`.
+- A missing local NEXORA setting or the untouched example placeholder `{ enabled: false, root: '' }` now activates the embedded engine automatically when it is complete.
+- An explicit disable remains available by keeping a configured root and setting `enabled: false`; a custom root with `enabled: true` remains supported.
+- Added isolated unit tests for auto-detection, incomplete engine, placeholder config, explicit disable, and custom root.
+- No Instagram login, download, or publication is executed by this configuration change.
+
+### Changed files
+- `src/core/nexora-config.js` (new)
+- `src/core/config.js`
+- `config.local.example.js`
+- `test/nexora-config.test.js` (new)
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Validation
+- Automated GitHub Actions validation is pending for the updated branch head. Do not mark the full suite as passed until CI completes.
+- Target-device `.nexoraig status` and `.nexoraig doctor` remain required after fast-forward pull.
