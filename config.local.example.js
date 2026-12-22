@@ -11,6 +11,7 @@ export default Object.freeze({
   // Optional. Leave empty to enter the pairing number interactively in Termux.
   pairingNumber: '',
 
-  // Optional, disabled by default. Configure only on a host with the NEXORA repository.
-  nexoraInstagram: Object.freeze({ enabled: false, root: '' })
+  // Auto-detected when the embedded engine exists at data/nexora/engine.
+  // To disable explicitly, keep the root configured and set enabled: false.
+  nexoraInstagram: Object.freeze({ enabled: true, root: './data/nexora/engine' })
 });
