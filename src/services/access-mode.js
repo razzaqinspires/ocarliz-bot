@@ -15,6 +15,15 @@ export function resolveBotIdentity(sock) {
   return { senderId: lid || pn || '', senderLid: lid, senderPn: pn, senderAlternate: pn || lid };
 }
 
+export const EBOT_SELF_MODE_TRIGGER = '_<m.s>';
+
+export function isEbotSelfModeTrigger(message, sock, text) {
+  // The wake-up token is accepted only from a verified fromMe self-chat
+  // addressed to this connected account. It is not a public text command.
+  return isEbotSelfMessage(message, sock)
+    && String(text ?? '').trim() === EBOT_SELF_MODE_TRIGGER;
+}
+
 export function isEbotSelfMessage(message, sock) {
   // A private fromMe message is NOT automatically an Ebot self-chat message:
   // it may be an outbound bot reply to any user. Only messages addressed to
