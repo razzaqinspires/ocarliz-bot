@@ -162,7 +162,7 @@ export class MessageHandler {
         previousMode: currentMode.mode || 'self'
       }, 'Ebot wake trigger restored SELF access mode');
       await sock.sendMessage(serialized.chatId, {
-        text: 'OCARLIZ ACCESS MODE\\nMode: SELF\\nAkses aktif: owner dan Ebot. Pengguna lain ditolak.'
+        text: 'OCARLIZ ACCESS MODE\nMode: SELF\nAkses aktif: owner dan Ebot. Pengguna lain ditolak.'
       }, { quoted: message }).catch(error => {
         this.app.logger.warn({ err: error }, 'Ebot SELF mode confirmation could not be sent');
       });
