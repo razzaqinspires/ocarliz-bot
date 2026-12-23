@@ -206,3 +206,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added regression tests proving incomplete engines are not reported ready and safe repair preserves existing package/session fixtures.
 - Service-test fixtures were updated to model the complete runtime source contract, and config tests now assert that missing watermark/Python-provider files keep the integration disabled.
 - The six local test failures were user-reported; they have not yet been rerun after this code change. Await CI before asking for another Termux run.
+
+
+### Repair CI result — 23 December 2026
+- Latest repair head: `d81a01233e2b37ee74535aefc6c2ff1bc1a12cdd`.
+- GitHub Actions run [#51350517218](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/51350517218) completed **success**.
+- Node suite: 169 passed, 0 failed.
+- OCARLIZ Engine Python suite: 9 tests run, 8 passed and 1 skipped because optional PyTorch training extra is not installed; Python source compilation passed.
+- `npm ci`, `npm run check`, and `npm test` all passed.
+- CI does not run Instagram login, media download, queue production mutation, or publication.
+- The user's existing Termux checkout has not yet pulled this repair. Next action: fetch/fast-forward the branch, run `npm run nexora:setup` to add only missing source files, then run `npm test` again. Confirm the selected engine path contains the copied session without displaying its contents.
