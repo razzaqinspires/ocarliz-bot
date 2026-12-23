@@ -1,8 +1,8 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-21
+Last updated: 2026-12-23
 Repository: https://github.com/razzaqinspires/ocarliz-bot
-Target branch: feature/progression-system-structure
+Target branch: fix/nexora-local-engine-bootstrap
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ## NEXORA Instagram CLI integration
@@ -147,3 +147,30 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Quest Journal now exposes locked achievement targets and their current progress, in addition to unlocked achievements.
 - Added concurrent group contribution and achievement-progress regression tests.
 - Verified GitHub Actions run #635: `npm ci`, `npm run check`, `npm test` (146 passed, 0 failed), Python source compilation, and Python unit tests (9 passed) all succeeded.
+
+## NEXORA local engine restoration — 23 December 2026
+
+### Branch reconciliation
+- Latest feature branch inspected: `feature/quest-emotional-engine`, HEAD `6ced099bdbf8a72317355bc127bdfe748c655881`, including the latest Quest/Achievement, Relationship/Emotion, and Progression work.
+- This repair branch is based on that latest feature branch. It ports only the NEXORA-local changes; quest/progression/relationship source files are retained unchanged.
+- Earlier NEXORA work on `fix/ocarliz-nexora-autopilot-once` was based on main and diverged from the latest feature branch. Do not use that older branch as the deployment base when the server is intended to run the current Quest feature line.
+
+### NEXORA implementation
+- Restore the local NEXORA service and owner WhatsApp command surface, including Permission Gate controls, dry-run, and explicit live one-shot Autopilot.
+- Resolve the engine from private root config, `NEXORA_INSTAGRAM_ROOT`, embedded `data/nexora/engine`, or adjacent `../nexora-instagram-cli`.
+- Empty example config `{ enabled:false, root:'' }` is a placeholder; a configured root is enabled unless `enabled:false` is explicit.
+- Prefer the complete local engine that already contains `auth_ig/instagrapi-settings.json`; setup reuses an existing complete engine rather than duplicating source/session.
+- Add `npm run nexora:setup` using built-in Fetch to download a pinned source archive without Git history, then install lockfile Node dependencies and Python dependencies.
+- No Remote Control API, second host, or tunnel is part of this topology.
+
+### Safety and verification
+- Setup and automated tests do not log in, search Instagram, download media, mutate production queue, or publish.
+- Archive validation rejects traversal, symlinks, private session material, and runtime-data paths.
+- Copied session remains private and outside Git. No `.env`, `config.local.js`, session, backup, or runtime data is included in this commit.
+- Target-server status and session path still require deployment-side smoke testing.
+
+### Next steps
+1. Check `git status -sb` on the internal server before switching branches; preserve any local changes and backups.
+2. Pull this branch with fast-forward only, then run `npm ci`, `npm run nexora:setup`, `npm run check`, and `npm test`.
+3. Verify the copied Python session exists at `auth_ig/instagrapi-settings.json` inside the selected engine without printing it.
+4. Restart Ocarliz and verify `.nexoraig status` and `.nexoraig doctor`. Do not use live Autopilot as a connectivity test.

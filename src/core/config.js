@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { z } from 'zod';
 import appSettings from '../../config.js';
+import { resolveNexoraInstagramSettings } from './nexora-config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const localConfigUrl = new URL('../../config.local.js', import.meta.url);
@@ -19,7 +20,7 @@ const settings = {
   ...privateSettings,
   ai: { ...appSettings.ai, ...(privateSettings.ai ?? {}) },
   weather: { ...appSettings.weather, ...(privateSettings.weather ?? {}) },
-  nexoraInstagram: { enabled: false, root: '', ...(privateSettings.nexoraInstagram ?? {}) },
+  nexoraInstagram: resolveNexoraInstagramSettings({ projectRoot: ROOT, privateSettings }),
   logging: { ...appSettings.logging, ...(privateSettings.logging ?? {}) }
 };
 

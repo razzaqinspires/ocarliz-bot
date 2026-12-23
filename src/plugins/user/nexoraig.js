@@ -6,13 +6,13 @@ export default {
   name: 'nexoraig',
   aliases: ['igcli', 'instagramcli'],
   category: 'OWNER',
-  usage: 'status|login|doctor|permission status|enable|disable|queue|once|autopilot status|start|stop',
+  usage: 'status|login|doctor|permission status|enable|disable|queue|once|autopilot status|once|dry-run|start|stop',
   description: 'Owner controls for the local NEXORA Instagram CLI integration.',
   ownerOnly: true,
   hidden: false,
   menuCommands: [
     'status', 'login', 'doctor', 'permission status', 'permission enable',
-    'permission disable', 'queue', 'once', 'autopilot status', 'autopilot start', 'autopilot stop'
+    'permission disable', 'queue', 'once', 'autopilot status', 'autopilot once', 'autopilot dry-run', 'autopilot start', 'autopilot stop'
   ],
   capabilities: ['network'],
   complexity: 4,
@@ -30,9 +30,12 @@ export default {
         '.nexoraig permission status|enable|disable',
         '.nexoraig queue',
         '.nexoraig once',
-        '.nexoraig autopilot status|start|stop',
+        '.nexoraig autopilot status|once|dry-run|start|stop',
         '',
-        'Login is terminal-only. WhatsApp Autopilot runs dry-run and never publishes to Instagram.'
+        '`autopilot once` runs one live cycle without separate queue confirmation. Gate ENABLED requires valid per-Reel permission records; Gate DISABLED is an owner override that bypasses those records and queue confirmation with local audit logging.',
+        'Use Gate DISABLED only for media you own or already have permission to publish. Relevance, metadata, download, watermark, scheduling, and upload validation remain active.',
+        '`autopilot dry-run` prepares media without publishing. `autopilot start` remains a recurring dry-run loop.',
+        'Login is terminal-only; Instagram credentials and security challenges stay in the NEXORA host terminal.'
       ].join('\n'));
 
       await ctx.react('⏳');
@@ -60,6 +63,8 @@ export default {
       if (action === 'once') return ctx.reply('*NEXORA AUTOPILOT · ONCE · DRY-RUN*\n' + formatResult(await service.once({ dryRun: true })));
       if (action === 'autopilot') {
         if (!sub || sub === 'status') return ctx.reply('*NEXORA AUTOPILOT*\n' + JSON.stringify(service.autopilotState, null, 2));
+        if (sub === 'once') return ctx.reply('*NEXORA AUTOPILOT · LIVE · ONCE*\n' + formatResult(await service.publishOnce()));
+        if (sub === 'dry-run') return ctx.reply('*NEXORA AUTOPILOT · DRY-RUN · ONCE*\n' + formatResult(await service.once({ dryRun: true })));
         if (sub === 'start') return ctx.reply('*NEXORA AUTOPILOT*\nDry-run loop started; 15-minute interval. No Instagram publishing.\n' + JSON.stringify(await service.startAutopilot(), null, 2));
         if (sub === 'stop') return ctx.reply('*NEXORA AUTOPILOT*\n' + JSON.stringify(service.stopAutopilot(), null, 2));
       }

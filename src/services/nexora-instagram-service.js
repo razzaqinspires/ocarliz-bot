@@ -7,14 +7,14 @@ const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const COMMANDS = Object.freeze({
   auth: new Set(['status --local', 'diagnose', 'python-status', 'python-diagnose', 'verify --provider python']),
   doctor: new Set(['']), permission: new Set(['status', 'enable', 'disable']),
-  queue: new Set(['--status']), autopilot: new Set(['--dry-run --once']), config: new Set(['show']), search: null
+  queue: new Set(['--status']), autopilot: new Set(['--dry-run --once', '--once']), config: new Set(['show']), search: null
 });
 
 export function normalizeNexoraCommandArgs(args = []) {
   if (!Array.isArray(args) || !args.length) throw new TypeError('NEXORA command must be a non-empty array.');
   const [command, ...values] = args.map(String);
   if (!Object.hasOwn(COMMANDS, command)) throw new Error('NEXORA command not allowed by Ocarliz integration.');
-  if (values.some(value => value.length > 2048 || /[\\u0000-\\u001f\\u007f]/.test(value))) throw new Error('NEXORA argument contains forbidden characters or is too long.');
+  if (values.some(value => value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value))) throw new Error('NEXORA argument contains forbidden characters or is too long.');
   if (command === 'search') {
     if (values.length !== 1 || !values[0].trim() || values[0].length > 120) throw new Error('NEXORA search accepts one query up to 120 characters.');
     return [command, values[0].trim()];
@@ -88,6 +88,16 @@ export class NexoraInstagramService {
     if (!result.ok) this.autopilotState.lastError = result.timedOut ? 'timeout' : cleanOutput(result.stderr || result.stdout, 1200);
     return result;
   }
+  async publishOnce() {
+    if (this.autopilotState.enabled) throw new Error('NEXORA Autopilot dry-run loop is active. Stop it before starting a live one-shot run.');
+    this.autopilotState = { ...this.autopilotState, mode: 'live-once', startedAt: Date.now(), lastError: null };
+    const result = await this.run(['autopilot', '--once'], { timeoutMs: 15 * 60 * 1000 });
+    this.autopilotState.lastRunAt = Date.now();
+    this.autopilotState.lastExitCode = result.code;
+    if (!result.ok) this.autopilotState.lastError = result.timedOut ? 'timeout' : cleanOutput(result.stderr || result.stdout, 1200);
+    return result;
+  }
+
   async startAutopilot({ intervalMs = 15 * 60 * 1000 } = {}) {
     if (this.autopilotState.enabled) throw new Error('NEXORA Autopilot is already running.');
     if (!Number.isInteger(intervalMs) || intervalMs < 5 * 60 * 1000 || intervalMs > 24 * 60 * 60 * 1000) throw new Error('Autopilot interval must be between 5 minutes and 24 hours.');

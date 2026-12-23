@@ -441,22 +441,30 @@ ffmpeg -version
 
 ## NEXORA Instagram CLI Integration
 
+Ocarliz runs the NEXORA engine locally on the same internal server. No second NEXORA server, Remote Control API, or tunnel is used. To avoid storing Git history, the setup command fetches a pinned source archive with Node.js built-in `fetch`:
+
+```bash
+npm run nexora:setup
+```
+
+The default source is NEXORA v1.23.0 commit `0fa7863ea593430b9c2949502cc413d35d08ac22`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`.
+
+Setup is manual and does not run at bot startup. It does not overwrite an existing incomplete engine, and it does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
+
 Owner-only WhatsApp commands:
 - `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
-- `.nexoraig login` — prints the terminal-only NEXORA login command. Instagram passwords and challenge codes must never be sent through WhatsApp.
+- `.nexoraig login` — prints the terminal-only NEXORA login command. Credentials and security challenges must never be sent through WhatsApp.
 - `.nexoraig doctor` — checks NEXORA installation and dependencies.
 - `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
 - `.nexoraig queue` — inspect queue state.
-- `.nexoraig once` — one Autopilot dry-run preparation cycle.
-- `.nexoraig autopilot status|start|stop` — recurring dry-run loop (15-minute default).
+- `.nexoraig once` — one non-publishing dry-run preparation cycle.
+- `.nexoraig autopilot once` — one live Autopilot cycle. This can publish; never use it as a connectivity test.
+- `.nexoraig autopilot dry-run` — prepare media and queue jobs without publishing.
+- `.nexoraig autopilot status|start|stop` — inspect or control the recurring dry-run loop (15-minute default).
 
-Configure privately in `config.local.js`:
-```js
-nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli' }
-```
-Or set `NEXORA_INSTAGRAM_ROOT` on the bot host. The NEXORA root must contain `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
+The local adapter uses `spawn` with no shell interpolation, a strict command allowlist, root/file validation, bounded output, timeouts and one concurrent operation. Root resolution checks a private configured root, `NEXORA_INSTAGRAM_ROOT`, the embedded engine and an adjacent `../nexora-instagram-cli` checkout. The untouched `{ enabled: false, root: '' }` example is a placeholder; to disable explicitly, keep a root configured and set `enabled: false`.
 
-Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. WhatsApp Autopilot is dry-run only; it may download/process explicitly permitted media and create local queue jobs, but it does not upload to Instagram. Permission bypass is for controlled debugging, not creator consent.
+Permission Gate defaults to ENABLED and requires valid per-Reel permission records. DISABLED is an audited owner override for Autopilot LIVE that bypasses those records and queue confirmation; relevance, metadata, media, path, watermark, scheduling, and upload checks remain active. Use it only for media you own or already have permission to publish. Automated tests and setup never publish to Instagram.
 
 ## NEXORA Instagram CLI controls
 
