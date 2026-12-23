@@ -197,3 +197,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 5. Do not run .nexoraig autopilot once as a connectivity test; it is a live publishing command.
 
 - Follow-up configuration default: a private `nexoraInstagram.root` enables the integration unless `enabled: false` is explicitly set. This keeps older local configs that specify only a root working without weakening an intentional disable.
+
+
+## Final CI verification and PR disposition — 23 December 2026
+
+- Latest local-engine branch head: `1c2d8b30794fa78dc53eac84247c2a629a01c795`.
+- GitHub Actions run #51274803688 completed **success**. `npm ci`, `npm run check`, `npm test`, OCARLIZ Engine Python validation, and Engine foundation tests all passed.
+- Branch comparison against `main`: 27 commits ahead, 0 behind.
+- PR #3 remains open and draft pending target-host deployment/smoke test: https://github.com/razzaqinspires/ocarliz-bot/pull/3.
+- The incorrect Remote Control API PR #4 was closed without merging. Its branch/history was retained; no repository files or user data were deleted.
+- The code and CI are verified, but the internal Ocarliz server has not been updated or restarted from this chat. Confirm the private transferred session file and WhatsApp `.nexoraig status` after deploying the branch.
