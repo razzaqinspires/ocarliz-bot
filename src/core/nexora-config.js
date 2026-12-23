@@ -18,9 +18,14 @@ export function resolveNexoraInstagramSettings({ projectRoot, privateSettings = 
   if (environmentRoot) return Object.freeze({ enabled: true, root: environmentRoot });
 
   // { enabled:false, root:'' } is the untouched example placeholder, not an explicit disable.
-  for (const candidate of AUTO_DETECTION_ROOTS) {
-    const ready = REQUIRED_ENGINE_FILES.every(relative => fileExists(path.join(projectRoot, candidate, relative)));
-    if (ready) return Object.freeze({ enabled: true, root: candidate });
-  }
+  const readyRoots = AUTO_DETECTION_ROOTS.filter(candidate => (
+    REQUIRED_ENGINE_FILES.every(relative => fileExists(path.join(projectRoot, candidate, relative)))
+  ));
+  // Prefer the installation that already contains the copied private Python session.
+  const withSession = readyRoots.find(candidate => (
+    fileExists(path.join(projectRoot, candidate, 'auth_ig', 'instagrapi-settings.json'))
+  ));
+  if (withSession) return Object.freeze({ enabled: true, root: withSession });
+  if (readyRoots.length) return Object.freeze({ enabled: true, root: readyRoots[0] });
   return Object.freeze({ enabled: false, root: '' });
 }

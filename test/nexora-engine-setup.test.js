@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { DEFAULT_NEXORA_ENGINE_REF, buildNexoraArchiveUrl, validateNexoraEngineRef, validateArchiveEntries, isNexoraEngineComplete } from '../scripts/setup-nexora-engine.mjs';
+import { DEFAULT_NEXORA_ENGINE_REF, buildNexoraArchiveUrl, validateNexoraEngineRef, validateArchiveEntries, isNexoraEngineComplete, findExistingNexoraEngineRoot } from '../scripts/setup-nexora-engine.mjs';
 
 test('pins a full commit SHA and builds a source-only GitHub archive URL', () => {
   assert.match(DEFAULT_NEXORA_ENGINE_REF, /^[a-f0-9]{40}$/);
@@ -23,4 +23,14 @@ test('checks required source and dependency manifests', () => {
   const files=new Set(['package.json','package-lock.json','src/cli.js','python/requirements.txt','python/nexora_instagram_auth/cli.py'].map(p=>path.join(root,p)));
   assert.equal(isNexoraEngineComplete(root,p=>files.has(p)),true);
   assert.equal(isNexoraEngineComplete(root,()=>false),false);
+});
+
+test('reuses an existing checkout that already contains the Python session',()=>{
+  const root='/tmp/ocarliz-root';
+  const sibling=path.resolve(root,'../nexora-instagram-cli');
+  const files=new Set([
+    'package.json','src/cli.js','python/nexora_instagram_auth/cli.py',
+    'auth_ig/instagrapi-settings.json'
+  ].map(p=>path.join(sibling,p)));
+  assert.equal(findExistingNexoraEngineRoot(root,p=>files.has(p),{}),sibling);
 });

@@ -207,3 +207,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - PR #3 remains open and draft pending target-host deployment/smoke test: https://github.com/razzaqinspires/ocarliz-bot/pull/3.
 - The incorrect Remote Control API PR #4 was closed without merging. Its branch/history was retained; no repository files or user data were deleted.
 - The code and CI are verified, but the internal Ocarliz server has not been updated or restarted from this chat. Confirm the private transferred session file and WhatsApp `.nexoraig status` after deploying the branch.
+
+- Session preservation follow-up: local engine detection and setup now prefer/reuse an existing complete installation that already contains `auth_ig/instagrapi-settings.json`. This prevents a second embedded source copy from shadowing the copied session in an adjacent checkout.

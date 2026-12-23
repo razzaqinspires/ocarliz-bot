@@ -42,6 +42,18 @@ export function validateArchiveEntries(entries) {
 export function isNexoraEngineComplete(root, fileExists = fs.existsSync) {
   return REQUIRED_FILES.every(relative => fileExists(path.join(root, relative)));
 }
+export function findExistingNexoraEngineRoot(projectRoot, fileExists = fs.existsSync, environment = process.env) {
+  const candidates = [
+    String(environment.NEXORA_INSTAGRAM_ROOT ?? '').trim(),
+    path.resolve(projectRoot, NEXORA_ENGINE_ROOT),
+    path.resolve(projectRoot, '../nexora-instagram-cli')
+  ].filter(Boolean).map(candidate => path.isAbsolute(candidate) ? candidate : path.resolve(projectRoot, candidate));
+  const unique = [...new Set(candidates)];
+  const complete = unique.filter(root => isNexoraEngineComplete(root, fileExists));
+  const withSession = complete.find(root => fileExists(path.join(root, 'auth_ig', 'instagrapi-settings.json')));
+  return withSession || complete[0] || null;
+}
+
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: options.cwd, env: process.env, encoding: 'utf8', stdio: 'inherit', timeout: options.timeout || 600000, windowsHide: true });
   if (result.error) throw result.error;
@@ -125,8 +137,17 @@ async function installRuntimeDependencies(engineRoot) {
 }
 export async function setupNexoraEngine({ projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), ref = process.env.NEXORA_ENGINE_REF || DEFAULT_NEXORA_ENGINE_REF, fetchImpl = globalThis.fetch } = {}) {
   const commit = validateNexoraEngineRef(ref);
-  const engineRoot = path.resolve(projectRoot, NEXORA_ENGINE_ROOT);
-  await ensureEngineSource(projectRoot, engineRoot, commit, fetchImpl);
+  const configuredRoot = String(process.env.NEXORA_INSTAGRAM_ROOT ?? '').trim();
+  const existingRoot = findExistingNexoraEngineRoot(projectRoot);
+  if (configuredRoot && !existingRoot) {
+    throw new Error('NEXORA_INSTAGRAM_ROOT is configured but the engine is incomplete; setup will not install files into a different directory.');
+  }
+  const engineRoot = existingRoot || path.resolve(projectRoot, NEXORA_ENGINE_ROOT);
+  if (existingRoot) {
+    console.log('[NEXORA] Reusing existing local engine at ' + engineRoot + '; the source and copied session will not be duplicated.');
+  } else {
+    await ensureEngineSource(projectRoot, engineRoot, commit, fetchImpl);
+  }
   await installRuntimeDependencies(engineRoot);
   console.log('[NEXORA] Setup completed. No Instagram login, queue operation, download, or publication was started.');
   return engineRoot;
