@@ -140,3 +140,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification
 - Added unit tests for quest assignment, work-chain rewards, event deduplication, claim counting, group contribution cooldown/bonus and relationship evolution/bounds.
 - GitHub Actions will verify the feature branch. Termux runtime and WhatsApp rendering still require deployment-side testing.
+
+
+### Hardening update — 23 December 2026
+- Group leaderboard writes now use a dedicated per-group lock, preventing concurrent contributions from different users from overwriting each other's counters.
+- Quest Journal now exposes locked achievement targets and their current progress, in addition to unlocked achievements.
+- Added concurrent group contribution and achievement-progress regression tests.
+- Verified GitHub Actions run #635: `npm ci`, `npm run check`, `npm test` (146 passed, 0 failed), Python source compilation, and Python unit tests (9 passed) all succeeded.
