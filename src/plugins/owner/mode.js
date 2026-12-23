@@ -28,7 +28,8 @@ export default {
         '*OCARLIZ ACCESS MODE*',
         'Mode: *' + mode + '*',
         'Akses ebot: *' + ebot + '*',
-        'Akses pengguna: ' + access
+        'Akses pengguna: ' + access,
+        'Pemulihan dari PUBLIC: kirim _<m.s> melalui chat pribadi akun bot.'
       ].join('\n');
     };
 
