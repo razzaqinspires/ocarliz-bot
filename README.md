@@ -378,7 +378,7 @@ OCARLIZ starts in `self` mode by default. In this mode, only the configured owne
 - `.mode public` — allow the owner and other users, while disabling ebot.
 - `.mode ebot on` / `.mode ebot off` — control ebot access while in self mode.
 
-Mode changes are owner-only and persist in the `owner-config` database. Public mode does not bypass individual command permissions such as owner-only, admin-only, or group-only restrictions. Ebot is identified only from a `fromMe` private self-chat message whose JID matches the connected WhatsApp account; messages sent by the bot to groups or other contacts are not treated as ebot commands.
+Mode changes are owner-only and persist in the `owner-config` database. Public mode does not bypass individual command permissions such as owner-only, admin-only, or group-only restrictions. Ebot is identified only from a `fromMe` private self-chat message whose JID matches the connected WhatsApp account; messages sent by the bot to groups or other contacts are not treated as ebot commands. If PUBLIC mode has disabled Ebot, send the exact text `_<m.s>` from the bot account's own private self-chat (without a command prefix) to restore SELF mode and re-enable Ebot. The token is accepted only when Baileys marks the message `fromMe` and its destination matches the connected account's own PN/LID; a message from another user or a group cannot activate it.
 
 
 
