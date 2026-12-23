@@ -4,14 +4,11 @@
  */
 export default Object.freeze({
   ownerName: 'Owner',
-
   // Required for owner-only bot commands. Use international digits without '+'.
   ownerNumbers: [],
-
   // Optional. Leave empty to enter the pairing number interactively in Termux.
   pairingNumber: '',
-
-  // Auto-detected when the embedded engine exists at data/nexora/engine.
-  // To disable explicitly, keep the root configured and set enabled: false.
-  nexoraInstagram: Object.freeze({ enabled: true, root: './data/nexora/engine' })
+  // Auto-detected after running: npm run nexora:setup
+  // To disable explicitly, configure root and set enabled:false.
+  nexoraInstagram: Object.freeze({ enabled: false, root: '' })
 });

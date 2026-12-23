@@ -1,6 +1,6 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-20
+Last updated: 2026-12-23
 Repository: https://github.com/razzaqinspires/ocarliz-bot
 Target branch: main
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
@@ -154,3 +154,44 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Validation
 - Focused access-mode tests added; execution and full repository test suite are pending GitHub Actions CI.
 - Device smoke test still required: set `.mode public`, send `_<m.s>` from the connected account's own self-chat, then verify `.mode status` shows SELF and that a different user cannot invoke commands.
+
+
+## NEXORA local source bootstrap and disabled-status correction — 23 December 2026
+
+### Repository inspection
+- Inspected Ocarliz main at b03073cc9367087bcf61b0ca748a8393f9fe3d68. Its active config still defaulted NEXORA to enabled:false/root:'' and did not import embedded-engine detection.
+- Continued from local-engine branch fix/ocarliz-nexora-autopilot-once at 410de0cee70bcdad7f8ec088a68ffb0b3fb247c6, not the incorrect Remote Control API branch.
+- Inspected NEXORA branch feature/watermark-space-grotesk-circle at source commit 0fa7863ea593430b9c2949502cc413d35d08ac22 (v1.23.0).
+- The disabled status on Ocarliz main is explained by config default + missing root. The local engine branch already contained auto-detection, but no fetch-based source bootstrap existed.
+
+### Implemented on local-engine branch
+- Added npm run nexora:setup. It fetches a pinned GitHub source tarball using Node.js built-in fetch, without Git history or a .git directory.
+- Installs source at data/nexora/engine, then installs locked Node.js dependencies and Python 3.11+ requirements in the engine-local .venv.
+- Installer is manual, never auto-runs at bot startup, refuses to overwrite an existing incomplete engine, validates archive paths and rejects symlinks/private session/runtime paths.
+- Installer never reads, copies, rewrites, deletes, or prints Instagram session contents.
+- NEXORA config resolver now recognizes a private configured root, NEXORA_INSTAGRAM_ROOT, the embedded engine, or an adjacent ../nexora-instagram-cli checkout. Empty disabled example config is an auto-detection placeholder.
+- No Remote Control API, second server, or tunnel is part of this implementation.
+
+### Changed files
+- scripts/setup-nexora-engine.mjs (new)
+- src/core/nexora-config.js
+- test/nexora-engine-setup.test.js (new)
+- test/nexora-config.test.js
+- config.local.example.js
+- package.json
+- scripts/check.mjs
+- README.md
+- PROJECT_STATE.md
+
+### Safety and verification
+- Tests use offline fixtures only. No Instagram login, search, download, queue mutation, or publishing is invoked.
+- No .env, config.local.js, session, backup, or runtime data is included in the commit.
+- GitHub Actions validation is required for this commit before marking it complete.
+- A green CI run cannot verify the target server's private session file or WhatsApp runtime.
+
+### Next steps
+1. On the Ocarliz host, inspect git status -sb and preserve local changes/backups before switching to this branch.
+2. Pull this branch with fast-forward only; run npm ci, npm run nexora:setup, npm run check, and npm test.
+3. Confirm the copied private Python session exists at data/nexora/engine/auth_ig/instagrapi-settings.json without printing its contents.
+4. Restart Ocarliz and verify .nexoraig status, .nexoraig doctor, .nexoraig permission status, and .nexoraig queue.
+5. Do not run .nexoraig autopilot once as a connectivity test; it is a live publishing command.

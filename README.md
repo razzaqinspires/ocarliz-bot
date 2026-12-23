@@ -441,6 +441,16 @@ ffmpeg -version
 
 ## NEXORA Instagram CLI Integration
 
+Ocarliz runs the NEXORA engine locally on the same internal server. No second NEXORA server, Remote Control API, or tunnel is used. To save space, the setup command fetches a pinned GitHub source archive without Git history or a .git directory:
+
+```bash
+npm run nexora:setup
+```
+
+The default engine source is NEXORA v1.23.0 commit 0fa7863ea593430b9c2949502cc413d35d08ac22. Override it only with a reviewed full 40-character commit SHA in NEXORA_ENGINE_REF. The installer places source at data/nexora/engine, installs locked Node dependencies, and creates an engine-local Python 3.11+ virtual environment with instagrapi 3.2.26.
+
+The installer is manual, not part of bot startup. It refuses to overwrite an existing incomplete engine, validates archive paths, and rejects private session/runtime files. It never copies, rewrites, or deletes Instagram session data. GitHub archives do not contain auth_ig because that directory is gitignored. The copied Python session should remain at data/nexora/engine/auth_ig/instagrapi-settings.json on the Ocarliz host; never display or commit its contents.
+
 Owner-only WhatsApp commands:
 - `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
 - `.nexoraig login` — prints the terminal-only NEXORA login command. Instagram passwords and challenge codes must never be sent through WhatsApp.

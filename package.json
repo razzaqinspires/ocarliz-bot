@@ -13,7 +13,8 @@
     "check": "node scripts/check.mjs",
     "test": "node --test",
     "pair": "node src/index.js --pair",
-    "menu:assets:check": "node scripts/check-menu-assets.mjs"
+    "menu:assets:check": "node scripts/check-menu-assets.mjs",
+    "nexora:setup": "node scripts/setup-nexora-engine.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",

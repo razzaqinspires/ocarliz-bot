@@ -2,42 +2,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const EMBEDDED_NEXORA_ROOT = './data/nexora/engine';
+const AUTO_DETECTION_ROOTS = Object.freeze([EMBEDDED_NEXORA_ROOT, '../nexora-instagram-cli']);
+const REQUIRED_ENGINE_FILES = Object.freeze(['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py']);
 
-const REQUIRED_ENGINE_FILES = Object.freeze([
-  'package.json',
-  'src/cli.js',
-  'python/nexora_instagram_auth/cli.py'
-]);
-
-export function resolveNexoraInstagramSettings({
-  projectRoot,
-  privateSettings = {},
-  fileExists = fs.existsSync
-} = {}) {
+export function resolveNexoraInstagramSettings({ projectRoot, privateSettings = {}, environment = process.env, fileExists = fs.existsSync } = {}) {
   if (!projectRoot) throw new TypeError('projectRoot is required.');
-
   const local = privateSettings.nexoraInstagram;
   const localRoot = String(local?.root ?? '').trim();
 
-  // A copied example's { enabled: false, root: '' } is an untouched
-  // placeholder. If the embedded engine is installed, use that installation.
-  // An explicit disable is preserved when a root is configured.
-  const hasExplicitLocalChoice = Boolean(local)
-    && (local.enabled === true || localRoot.length > 0);
+  // A configured private root is an explicit local choice. Keep it disabled when requested.
+  if (localRoot) return Object.freeze({ enabled: local.enabled === true, root: localRoot });
 
-  if (hasExplicitLocalChoice) {
-    return Object.freeze({
-      enabled: local.enabled === true,
-      root: localRoot
-    });
+  // NEXORA_INSTAGRAM_ROOT is private host configuration and overrides auto-detection.
+  const environmentRoot = String(environment.NEXORA_INSTAGRAM_ROOT ?? '').trim();
+  if (environmentRoot) return Object.freeze({ enabled: true, root: environmentRoot });
+
+  // { enabled:false, root:'' } is the untouched example placeholder, not an explicit disable.
+  for (const candidate of AUTO_DETECTION_ROOTS) {
+    const ready = REQUIRED_ENGINE_FILES.every(relative => fileExists(path.join(projectRoot, candidate, relative)));
+    if (ready) return Object.freeze({ enabled: true, root: candidate });
   }
-
-  const engineReady = REQUIRED_ENGINE_FILES.every(relative => (
-    fileExists(path.join(projectRoot, EMBEDDED_NEXORA_ROOT, relative))
-  ));
-
-  return Object.freeze({
-    enabled: engineReady,
-    root: engineReady ? EMBEDDED_NEXORA_ROOT : ''
-  });
+  return Object.freeze({ enabled: false, root: '' });
 }
