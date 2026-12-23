@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../src/services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotSelfModeTrigger, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -34,6 +34,24 @@ test('only a fromMe message addressed to the connected bot identity is Ebot self
     senderPn: '6281234567890@s.whatsapp.net',
     senderAlternate: '6281234567890@s.whatsapp.net'
   });
+});
+
+test('the prefix-independent Ebot wake token is accepted only from the connected account self-chat', () => {
+  const sock = { user: { id: '6281234567890:4@s.whatsapp.net', lid: '123456789012345@lid' } };
+  const ownSelfChat = { key: { fromMe: true, remoteJid: '6281234567890@s.whatsapp.net' } };
+  const ownLidSelfChat = { key: { fromMe: true, remoteJid: '123456789012345@lid' } };
+  const incomingUser = { key: { fromMe: false, remoteJid: '6289999999999@s.whatsapp.net' } };
+  const outgoingToUser = { key: { fromMe: true, remoteJid: '6289999999999@s.whatsapp.net' } };
+  const ownGroup = { key: { fromMe: true, remoteJid: '120363012345678901@g.us' } };
+
+  assert.equal(isEbotSelfModeTrigger(ownSelfChat, sock, '_<m.s>'), true);
+  assert.equal(isEbotSelfModeTrigger(ownLidSelfChat, sock, '  _<m.s>  '), true);
+  assert.equal(isEbotSelfModeTrigger(ownSelfChat, sock, '._<m.s>'), false);
+  assert.equal(isEbotSelfModeTrigger(ownSelfChat, sock, '_<M.S>'), false);
+  assert.equal(isEbotSelfModeTrigger(incomingUser, sock, '_<m.s>'), false);
+  assert.equal(isEbotSelfModeTrigger(outgoingToUser, sock, '_<m.s>'), false);
+  assert.equal(isEbotSelfModeTrigger(ownGroup, sock, '_<m.s>'), false);
+  assert.equal(isEbotSelfModeTrigger(ownSelfChat, {}, '_<m.s>'), false);
 });
 
 test('Ebot group messages are recognized only when sent by the connected bot account', () => {
