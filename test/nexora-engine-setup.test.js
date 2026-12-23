@@ -34,3 +34,10 @@ test('reuses an existing checkout that already contains the Python session',()=>
   ].map(p=>path.join(sibling,p)));
   assert.equal(findExistingNexoraEngineRoot(root,p=>files.has(p),{}),sibling);
 });
+
+test('does not fall back to another engine when an explicit host root is configured but incomplete',()=>{
+  const root='/tmp/ocarliz-root';
+  const sibling=path.resolve(root,'../nexora-instagram-cli');
+  const files=new Set(['package.json','src/cli.js','python/nexora_instagram_auth/cli.py'].map(p=>path.join(sibling,p)));
+  assert.equal(findExistingNexoraEngineRoot(root,p=>files.has(p),{NEXORA_INSTAGRAM_ROOT:'/srv/nexora'}),null);
+});

@@ -43,11 +43,15 @@ export function isNexoraEngineComplete(root, fileExists = fs.existsSync) {
   return REQUIRED_FILES.every(relative => fileExists(path.join(root, relative)));
 }
 export function findExistingNexoraEngineRoot(projectRoot, fileExists = fs.existsSync, environment = process.env) {
+  const configuredRoot = String(environment.NEXORA_INSTAGRAM_ROOT ?? '').trim();
+  if (configuredRoot) {
+    const explicitRoot = path.isAbsolute(configuredRoot) ? configuredRoot : path.resolve(projectRoot, configuredRoot);
+    return isNexoraEngineComplete(explicitRoot, fileExists) ? explicitRoot : null;
+  }
   const candidates = [
-    String(environment.NEXORA_INSTAGRAM_ROOT ?? '').trim(),
     path.resolve(projectRoot, NEXORA_ENGINE_ROOT),
     path.resolve(projectRoot, '../nexora-instagram-cli')
-  ].filter(Boolean).map(candidate => path.isAbsolute(candidate) ? candidate : path.resolve(projectRoot, candidate));
+  ];
   const unique = [...new Set(candidates)];
   const complete = unique.filter(root => isNexoraEngineComplete(root, fileExists));
   const withSession = complete.find(root => fileExists(path.join(root, 'auth_ig', 'instagrapi-settings.json')));
