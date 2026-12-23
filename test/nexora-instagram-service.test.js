@@ -14,6 +14,7 @@ async function createNexoraFixture(t) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   await fs.mkdir(path.join(root, 'src'), { recursive: true });
   await fs.mkdir(path.join(root, 'python', 'nexora_instagram_auth'), { recursive: true });
+  await fs.mkdir(path.join(root, 'assets', 'fonts'), { recursive: true });
   await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'nexora-fixture' }));
   await fs.writeFile(path.join(root, 'python', 'nexora_instagram_auth', 'cli.py'), '# fixture only\n');
   await fs.writeFile(path.join(root, 'src', 'cli.js'), `

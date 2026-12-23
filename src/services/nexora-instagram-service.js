@@ -34,7 +34,7 @@ function cleanOutput(value, max = 10000) {
 function validateRoot(root) {
   const resolved = path.resolve(root); const metadata = fs.lstatSync(resolved);
   if (!metadata.isDirectory() || metadata.isSymbolicLink()) throw new Error('NEXORA root must be a regular directory, not a symlink.');
-  for (const relative of ['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py']) {
+  for (const relative of ['package.json', 'src/cli.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt']) {
     const stat = fs.lstatSync(path.join(resolved, relative));
     if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('NEXORA installation is missing a regular file: ' + relative);
   }

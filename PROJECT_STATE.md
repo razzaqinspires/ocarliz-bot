@@ -189,3 +189,19 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - PR #4 (Remote Control API architecture) was closed without merging. No remote API or tunnel deployment is required.
 - No Instagram session was read or modified by CI; no real Instagram login, search, download, queue operation, or publication was performed.
 - The internal Ocarliz host still requires a fast-forward pull, manual local engine setup/reuse, restart, and WhatsApp status/doctor smoke test. Actual device-side status cannot be claimed until that is done.
+
+
+## NEXORA incomplete-engine repair — 23 December 2026
+
+### User-side test result
+- Termux run of `npm test` from the Ocarliz root: 316 tests, 310 passed, 6 failed.
+- Failures are isolated to the nested NEXORA engine source under `data/nexora/engine`: XARVIONEX lock-up PNG missing, Space Grotesk font/OFL missing, and `python/auth_fallback.py` missing (the latter causes five Python-provider tests to fail).
+- This is not an Instagram connectivity or Permission Gate failure. The nested engine folder was treated as complete because the previous resolver/installer checked only a small subset of source files.
+- The pinned NEXORA source commit `0fa7863ea593430b9c2949502cc413d35d08ac22` contains all of these files in its tracked tree.
+
+### Repair implemented
+- Expanded installer, config auto-detection, and runtime root validation to require the Python provider, watermark implementation, lock-up PNG, bundled font/license, and relevant tests.
+- Installer now detects an existing incomplete engine (preferring the directory with the copied Python session), downloads the pinned source archive, and copies only missing required source files into that directory.
+- Existing regular files are never overwritten. Symlinks and non-regular paths are rejected. Session files are never read, copied, moved, printed, or deleted.
+- Added regression tests proving incomplete engines are not reported ready and safe repair preserves existing package/session fixtures.
+- The six local test failures were user-reported; they have not yet been rerun after this code change. Await CI before asking for another Termux run.

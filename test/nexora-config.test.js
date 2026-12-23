@@ -4,7 +4,7 @@ import path from 'node:path';
 import { EMBEDDED_NEXORA_ROOT, resolveNexoraInstagramSettings } from '../src/core/nexora-config.js';
 const root='/tmp/ocarliz-config-fixture';
 function enginePaths(base=EMBEDDED_NEXORA_ROOT) {
-  return ['package.json','src/cli.js','python/nexora_instagram_auth/cli.py'].map(p=>path.join(root,base,p));
+  return ['package.json','src/cli.js','src/python-instagram-provider.js','src/instagram-watermark.js','python/auth_fallback.py','python/nexora_instagram_auth/cli.py','assets/xarvionex-lockup.png','assets/fonts/SpaceGrotesk-SemiBold.ttf','assets/fonts/SpaceGrotesk-OFL.txt'].map(p=>path.join(root,base,p));
 }
 test('auto-enables a complete embedded NEXORA engine when local config is absent',()=>{
   const available=new Set(enginePaths());

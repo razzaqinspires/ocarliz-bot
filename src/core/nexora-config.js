@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export const EMBEDDED_NEXORA_ROOT = './data/nexora/engine';
 const AUTO_DETECTION_ROOTS = Object.freeze([EMBEDDED_NEXORA_ROOT, '../nexora-instagram-cli']);
-const REQUIRED_ENGINE_FILES = Object.freeze(['package.json', 'src/cli.js', 'python/nexora_instagram_auth/cli.py']);
+const REQUIRED_ENGINE_FILES = Object.freeze(['package.json', 'src/cli.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt']);
 
 export function resolveNexoraInstagramSettings({ projectRoot, privateSettings = {}, environment = process.env, fileExists = fs.existsSync } = {}) {
   if (!projectRoot) throw new TypeError('projectRoot is required.');

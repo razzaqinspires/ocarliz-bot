@@ -447,9 +447,9 @@ Ocarliz runs the NEXORA engine locally on the same internal server. No second NE
 npm run nexora:setup
 ```
 
-The default source is NEXORA v1.23.0 commit `0fa7863ea593430b9c2949502cc413d35d08ac22`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`.
+The default source is NEXORA v1.23.0 commit `0fa7863ea593430b9c2949502cc413d35d08ac22`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`. It validates the Python provider entry point, watermark source, XARVIONEX lock-up PNG, Space Grotesk font and OFL license before marking the engine ready.
 
-Setup is manual and does not run at bot startup. It does not overwrite an existing incomplete engine, and it does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
+Setup is manual and does not run at bot startup. If an existing engine is incomplete, setup downloads a pinned archive and adds only missing required source files; existing files are never overwritten. It does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
 
 Owner-only WhatsApp commands:
 - `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
