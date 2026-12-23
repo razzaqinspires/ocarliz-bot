@@ -178,3 +178,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI workflow now includes the latest-base NEXORA repair branch and pull requests targeting `feature/quest-emotional-engine`, so the branch is validated by the same full Node/Python job.
 
 - Initial CI run #51276250080 found one new setup-test fixture omitted two required manifests (`package-lock.json` and `python/requirements.txt`); the implementation guard was correct. Test fixture is amended to model a complete NEXORA checkout.
+
+
+## Final NEXORA local integration verification — 23 December 2026
+
+- Latest NEXORA repair branch head before this state-only update: `87d5a2ca36d6254cc9e9204cfe31e20cb659b2b6`.
+- GitHub Actions run #51276549520 completed **success**. The workflow passed `npm ci`, `npm run check`, `npm test`, Python source compilation, and OCARLIZ Engine foundation unit tests.
+- The earlier #51276250080 failure was isolated to the newly added test fixture omitting `package-lock.json` and `python/requirements.txt`, both required for a complete engine. The fixture was corrected; no runtime code change was needed for that test failure.
+- PR #5 remains open, draft, targeting `feature/quest-emotional-engine`; current integration change is isolated to its own branch.
+- PR #4 (Remote Control API architecture) was closed without merging. No remote API or tunnel deployment is required.
+- No Instagram session was read or modified by CI; no real Instagram login, search, download, queue operation, or publication was performed.
+- The internal Ocarliz host still requires a fast-forward pull, manual local engine setup/reuse, restart, and WhatsApp status/doctor smoke test. Actual device-side status cannot be claimed until that is done.
