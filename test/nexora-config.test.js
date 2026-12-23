@@ -18,6 +18,10 @@ test('preserves an explicit disable when a root is configured',()=>{
   const available=new Set(enginePaths());
   assert.deepEqual(resolveNexoraInstagramSettings({projectRoot:root,privateSettings:{nexoraInstagram:{enabled:false,root:EMBEDDED_NEXORA_ROOT}},fileExists:p=>available.has(p)}),{enabled:false,root:EMBEDDED_NEXORA_ROOT});
 });
+test('does not enable an engine missing the watermark or Python provider assets',()=>{
+  const available=new Set(enginePaths().filter(file=>!/(xarvionex-lockup|SpaceGrotesk|auth_fallback)/.test(file)));
+  assert.deepEqual(resolveNexoraInstagramSettings({projectRoot:root,fileExists:p=>available.has(p)}),{enabled:false,root:''});
+});
 test('does not enable NEXORA when no complete engine exists',()=>{
   assert.deepEqual(resolveNexoraInstagramSettings({projectRoot:root,fileExists:()=>false}),{enabled:false,root:''});
 });

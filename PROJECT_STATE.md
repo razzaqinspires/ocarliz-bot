@@ -204,4 +204,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Installer now detects an existing incomplete engine (preferring the directory with the copied Python session), downloads the pinned source archive, and copies only missing required source files into that directory.
 - Existing regular files are never overwritten. Symlinks and non-regular paths are rejected. Session files are never read, copied, moved, printed, or deleted.
 - Added regression tests proving incomplete engines are not reported ready and safe repair preserves existing package/session fixtures.
+- Service-test fixtures were updated to model the complete runtime source contract, and config tests now assert that missing watermark/Python-provider files keep the integration disabled.
 - The six local test failures were user-reported; they have not yet been rerun after this code change. Await CI before asking for another Termux run.

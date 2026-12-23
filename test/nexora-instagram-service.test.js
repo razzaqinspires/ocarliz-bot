@@ -17,6 +17,12 @@ async function createNexoraFixture(t) {
   await fs.mkdir(path.join(root, 'assets', 'fonts'), { recursive: true });
   await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'nexora-fixture' }));
   await fs.writeFile(path.join(root, 'python', 'nexora_instagram_auth', 'cli.py'), '# fixture only\n');
+  await fs.writeFile(path.join(root, 'src', 'python-instagram-provider.js'), '// fixture only\\n');
+  await fs.writeFile(path.join(root, 'src', 'instagram-watermark.js'), '// fixture only\\n');
+  await fs.writeFile(path.join(root, 'python', 'auth_fallback.py'), '# fixture only\\n');
+  await fs.writeFile(path.join(root, 'assets', 'xarvionex-lockup.png'), 'fixture');
+  await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-SemiBold.ttf'), 'fixture');
+  await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-OFL.txt'), 'fixture');
   await fs.writeFile(path.join(root, 'src', 'cli.js'), `
 const args = process.argv.slice(2);
 process.stdout.write(JSON.stringify(args));
