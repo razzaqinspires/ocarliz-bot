@@ -176,3 +176,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 4. Restart Ocarliz and verify `.nexoraig status` and `.nexoraig doctor`. Do not use live Autopilot as a connectivity test.
 
 - CI workflow now includes the latest-base NEXORA repair branch and pull requests targeting `feature/quest-emotional-engine`, so the branch is validated by the same full Node/Python job.
+
+- Initial CI run #51276250080 found one new setup-test fixture omitted two required manifests (`package-lock.json` and `python/requirements.txt`); the implementation guard was correct. Test fixture is amended to model a complete NEXORA checkout.
