@@ -131,3 +131,26 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Validation
 - Automated GitHub Actions validation is pending for the updated branch head. Do not mark the full suite as passed until CI completes.
 - Target-device `.nexoraig status` and `.nexoraig doctor` remain required after fast-forward pull.
+
+## Ebot self-mode wake trigger — 23 December 2026
+
+### Implemented
+- Added the exact prefix-independent self-chat token `_<m.s>`.
+- The token is accepted only when Baileys marks the message `fromMe` and the private destination JID matches the connected bot account's own PN/LID identity.
+- On a valid trigger, the owner-config `access-mode` state is persisted as `mode: self` and `ebotEnabled: true`; this restores owner + Ebot access after PUBLIC mode disabled Ebot.
+- Ordinary users, incoming messages, messages sent to other contacts, group messages, prefixed variants, and case variants cannot trigger the transition.
+- The handler returns immediately after transition; the token is not sent to command dispatch or AI chat. A self-chat confirmation is attempted and outbound echoes remain subject to existing echo suppression.
+- Added focused identity/trigger tests and updated mode help and README.
+- No Instagram publication or other external action is involved.
+
+### Changed files
+- `src/services/access-mode.js`
+- `src/events/message-handler.js`
+- `src/plugins/owner/mode.js`
+- `test/access-mode.test.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Validation
+- Focused access-mode tests added; execution and full repository test suite are pending GitHub Actions CI.
+- Device smoke test still required: set `.mode public`, send `_<m.s>` from the connected account's own self-chat, then verify `.mode status` shows SELF and that a different user cannot invoke commands.
