@@ -7,7 +7,7 @@ export default {
   aliases: ['igcli', 'instagramcli'],
   category: 'OWNER',
   usage: 'status|login|doctor|permission status|enable|disable|queue|once|autopilot status|once|dry-run|start|stop',
-  description: 'Owner controls for the local NEXORA Instagram CLI integration.',
+  description: 'Owner controls for the remote NEXORA Instagram API on a separate device.',
   ownerOnly: true,
   hidden: false,
   menuCommands: [
@@ -45,7 +45,7 @@ export default {
           '*NEXORA INSTAGRAM STATUS*',
           'Integration: ' + (s.enabled ? 'ENABLED' : 'DISABLED'),
           'Ready: ' + (s.ready ? 'YES' : 'NO'),
-          'Root: ' + s.root,
+          'Remote API: ' + (s.endpoint || '(not configured)'),
           s.error || '',
           '', '*AUTH*', s.auth || 'N/A',
           '', '*PERMISSION GATE*', s.permission || 'N/A',
@@ -55,7 +55,7 @@ export default {
       }
       if (action === 'login') {
         const i = service.loginInstructions();
-        return ctx.reply(['*NEXORA LOGIN · TERMINAL ONLY*', 'Run in the NEXORA host terminal:', '```bash', i.command, '```', i.note].join('\n'));
+        return ctx.reply(['*NEXORA LOGIN · REMOTE DEVICE*', 'Run on the separate device that hosts NEXORA:', '```bash', i.command, '```', i.note].join('\n'));
       }
       if (action === 'doctor') return ctx.reply('*NEXORA DOCTOR*\n' + formatResult(await service.doctor()));
       if (action === 'permission') return ctx.reply('*NEXORA PERMISSION GATE*\n' + formatResult(await service.permission(sub || 'status')));

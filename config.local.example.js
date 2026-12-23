@@ -11,7 +11,9 @@ export default Object.freeze({
   // Optional. Leave empty to enter the pairing number interactively in Termux.
   pairingNumber: '',
 
-  // Auto-detected when the embedded engine exists at data/nexora/engine.
-  // To disable explicitly, keep the root configured and set enabled: false.
-  nexoraInstagram: Object.freeze({ enabled: true, root: './data/nexora/engine' })
+  // Remote NEXORA device. Keep the API token only in the server environment.
+  nexoraInstagram: Object.freeze({
+    enabled: true,
+    endpoint: process.env.NEXORA_INSTAGRAM_API_URL || ''
+  })
 });

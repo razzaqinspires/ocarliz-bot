@@ -452,9 +452,9 @@ Owner-only WhatsApp commands:
 - `.nexoraig autopilot dry-run` — prepare media and queue jobs without publishing.
 - `.nexoraig autopilot status|start|stop` — inspect or control the recurring dry-run loop (15-minute default).
 
-The embedded engine is auto-detected at `./data/nexora/engine` when it contains `package.json`, `src/cli.js`, and `python/nexora_instagram_auth/cli.py`; no machine-specific path is needed in `config.local.js`. An untouched example setting `{ enabled: false, root: '' }` is treated as an unconfigured placeholder and auto-detection is applied. To disable the integration explicitly, retain a configured root and set `enabled: false`. A custom installation can still be selected privately with `nexoraInstagram: { enabled: true, root: '/absolute/path/to/nexora-instagram-cli' }` or `NEXORA_INSTAGRAM_ROOT`. Ocarliz and NEXORA must run on the same host/filesystem. Do not commit machine-specific paths, `.env`, Instagram sessions, or runtime data.
+NEXORA runs on a separate device and is controlled through an authenticated HTTPS remote API. Ocarliz does not detect or execute an embedded NEXORA directory and does not need access to the NEXORA filesystem. Configure the HTTPS endpoint and private token in the Ocarliz server environment. Do not commit machine-specific paths, .env files, API tokens, Instagram sessions, or runtime data.
 
-Login is completed in the NEXORA terminal. The WhatsApp adapter uses `spawn` with no shell interpolation, validates the project root, restricts commands and arguments, bounds output, and allows one NEXORA process at a time. Live once is a separate owner-triggered operation; it does not execute during tests. Permission Gate DISABLED is an audited owner override for Autopilot LIVE: it skips per-Reel permission-record checks and queue confirmation, while relevance, metadata, media, path, watermark, scheduling, and upload checks remain active. Use it only for media you own or already have permission to publish. The Gate defaults to ENABLED; re-enable it to require permission records again.
+Login is completed in the separate NEXORA device terminal. The WhatsApp adapter sends only predefined remote actions through an authenticated API and polls for completion; it never spawns a local NEXORA CLI process on the Ocarliz server. Live once is a separate owner-triggered operation; it does not execute during tests. Permission Gate DISABLED is an audited owner override for Autopilot LIVE: it skips per-Reel permission-record checks and queue confirmation, while relevance, metadata, media, path, watermark, scheduling, and upload checks remain active. Use it only for media you own or already have permission to publish. The Gate defaults to ENABLED; re-enable it to require permission records again.
 
 ## NEXORA Instagram CLI controls
 
@@ -477,3 +477,14 @@ The owner command directory lists the NEXORA integration and its supported subco
 ```
 
 The integration is owner-only. Login is performed in the NEXORA host terminal. Only `autopilot once` starts a live one-shot cycle; `once`, `autopilot dry-run`, and the recurring `autopilot start` loop do not publish to Instagram.
+
+
+## NEXORA CLI on a separate device
+
+NEXORA is expected to run on its own device. Ocarliz does not need a local NEXORA checkout, Instagram session, queue, or media directory. Control requests are sent over HTTPS to the device running NEXORA.
+
+On the NEXORA device, generate a token using openssl rand -hex 32. Store it only in that device's ignored .env as NEXORA_REMOTE_CONTROL_TOKEN. Start the listener with npm run remote-control:server. It binds only to 127.0.0.1:8787. Publish this loopback listener through a trusted HTTPS tunnel; never open the port directly to the public internet.
+
+On the Ocarliz server, set NEXORA_INSTAGRAM_API_URL to the HTTPS tunnel URL and NEXORA_INSTAGRAM_API_TOKEN to the same private token. In config.local.js enable nexoraInstagram and set endpoint to process.env.NEXORA_INSTAGRAM_API_URL. Keep the token in the server environment or secret manager, not in JavaScript config or Git.
+
+After restarting the bot, verify .nexoraig status, .nexoraig doctor, .nexoraig permission status and .nexoraig queue. The live Autopilot command can publish content. Do not invoke it until connectivity, Instagram session and content-use permissions have been checked. The remote API uses bearer authentication, a strict action allowlist, bounded payloads and one command at a time.

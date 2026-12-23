@@ -66,7 +66,7 @@ const settingsSchema = z.object({
   autoReactionDefault: z.boolean(),
   defaultGroupMuted: z.boolean(),
   welcomeDefault: z.boolean(),
-  nexoraInstagram: z.object({ enabled: z.boolean().default(false), root: z.string().default('') }).default({ enabled: false, root: '' }),
+  nexoraInstagram: z.object({ enabled: z.boolean().default(false), endpoint: z.string().url().or(z.literal('')).default('') }).default({ enabled: false, endpoint: '' }),
   logging: z.object({
     level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
     pretty: z.boolean(),
@@ -125,7 +125,7 @@ export const config = freeze({
     maxHistory: raw.ai.maxHistory
   }),
   weather: freeze({ ...raw.weather }),
-  nexoraInstagram: freeze({ enabled: raw.nexoraInstagram.enabled, root: raw.nexoraInstagram.root.trim() }),
+  nexoraInstagram: freeze({ enabled: raw.nexoraInstagram.enabled, endpoint: raw.nexoraInstagram.endpoint.trim() }),
   dataDir: resolve(raw.dataDir),
   archiveThresholdBytes: raw.archiveThresholdBytes,
   workerCount: raw.workerCount,

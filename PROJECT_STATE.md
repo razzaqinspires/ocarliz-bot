@@ -154,3 +154,17 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Validation
 - Focused access-mode tests added; execution and full repository test suite are pending GitHub Actions CI.
 - Device smoke test still required: set `.mode public`, send `_<m.s>` from the connected account's own self-chat, then verify `.mode status` shows SELF and that a different user cannot invoke commands.
+
+
+## Cross-device NEXORA remote API integration — 23 December 2026
+
+- Corrected deployment topology: NEXORA runs on a separate device; Ocarliz runs on its internal server.
+- Supersedes the embedded-engine auto-detection entry above. Ocarliz no longer expects data/nexora/engine or a shared filesystem.
+- Ocarliz uses NEXORA_INSTAGRAM_API_URL (HTTPS) and NEXORA_INSTAGRAM_API_TOKEN (private environment secret).
+- Instagram sessions, queues, downloaded media, watermark processing, audit logs and publication remain on the NEXORA device.
+- The bot's NEXORA adapter maps only predefined actions to remote API action identifiers; arbitrary shell commands and CLI arguments are not forwarded.
+- Remote calls use job polling. A timeout or lost connection warns the operator not to resubmit a live action before checking the job on the NEXORA device.
+- Requires a strong bearer token (at least 32 bytes), HTTPS for non-loopback endpoints, and a trusted HTTPS tunnel to the loopback-bound NEXORA listener.
+- Changed files: service adapter, remote configuration resolver/schema, owner plugin labels, config example, focused tests, README and this state file.
+- No Instagram login, media download, production queue mutation or real Instagram publication was executed.
+- CI and target-device validation remain pending on this branch. The existing local config.local.js must be backed up/preserved and reviewed before any manual editing; never replace user settings automatically.
