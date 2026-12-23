@@ -1,9 +1,9 @@
 name: CI
 on:
   push:
-    branches: [main, feature/progression-system-structure, feature/quest-emotional-engine]
+    branches: [main, feature/progression-system-structure, feature/quest-emotional-engine, fix/nexora-local-engine-bootstrap]
   pull_request:
-    branches: [main]
+    branches: [main, feature/quest-emotional-engine]
 permissions:
   contents: read
 jobs:
