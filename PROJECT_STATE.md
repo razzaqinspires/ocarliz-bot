@@ -167,4 +167,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Requires a strong bearer token (at least 32 bytes), HTTPS for non-loopback endpoints, and a trusted HTTPS tunnel to the loopback-bound NEXORA listener.
 - Changed files: service adapter, remote configuration resolver/schema, owner plugin labels, config example, focused tests, README and this state file.
 - No Instagram login, media download, production queue mutation or real Instagram publication was executed.
-- CI and target-device validation remain pending on this branch. The existing local config.local.js must be backed up/preserved and reviewed before any manual editing; never replace user settings automatically.
+- GitHub Actions run #640 (51269410808) pada commit `af3f821dde53ac11bc21e6b32cdace5beb3c9617`: **success**. Job `test` selesai sukses, termasuk `npm run check`, `npm test`, validasi compile dan test Python engine.
+- Target-device validation remains pending. The existing local `config.local.js` must be backed up/preserved and reviewed before any manual editing; never replace user settings automatically.
+
+
+## Pull request and deployment state — 23 December 2026
+- PR #4 remains open and draft: https://github.com/razzaqinspires/ocarliz-bot/pull/4.
+- The remote API adapter has passed repository CI but is not yet merged or deployed on the internal Ocarliz server.
+- Keep the NEXORA API URL and shared bearer token in private server environment variables only.
+- Device-to-device HTTPS tunnel and `.nexoraig status` smoke test remain pending.
+- No real Instagram publication was performed.
