@@ -5,7 +5,7 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../services/user-service.js';
 import { runOwnerCli } from '../services/owner-cli.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotSelfModeTrigger, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -141,6 +141,33 @@ export class MessageHandler {
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
     if (!serialized.chatId || !serialized.senderId) return;
+
+    // This exact, prefix-independent token restores SELF mode from the bot's
+    // own private self-chat even while PUBLIC mode blocks ordinary Ebot input.
+    // The helper requires fromMe=true and a destination matching this socket's
+    // own PN/LID, so a user copying the token cannot activate this transition.
+    if (isEbotSelfModeTrigger(message, sock, serialized.text)) {
+      const modeDb = this.app.databases.get('owner-config');
+      const currentMode = modeDb.get('access-mode', { mode: 'self', ebotEnabled: true });
+      await modeDb.set('access-mode', {
+        ...currentMode,
+        mode: 'self',
+        ebotEnabled: true,
+        updatedAt: Date.now(),
+        updatedBy: 'ebot-self-wake-trigger'
+      });
+      this.app.logger.info({
+        sessionId: sock.__ocarlizSessionId || null,
+        chatId: serialized.chatId,
+        previousMode: currentMode.mode || 'self'
+      }, 'Ebot wake trigger restored SELF access mode');
+      await sock.sendMessage(serialized.chatId, {
+        text: 'OCARLIZ ACCESS MODE\\nMode: SELF\\nAkses aktif: owner dan Ebot. Pengguna lain ditolak.'
+      }, { quoted: message }).catch(error => {
+        this.app.logger.warn({ err: error }, 'Ebot SELF mode confirmation could not be sent');
+      });
+      return;
+    }
 
     // Group membership snapshot and the global contact index are maintained
     // even when a sender is not allowed to run commands in the active access mode.
