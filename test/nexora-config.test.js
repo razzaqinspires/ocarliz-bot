@@ -31,3 +31,7 @@ test('auto-detects an adjacent NEXORA checkout',()=>{
   const available=new Set(enginePaths('../nexora-instagram-cli'));
   assert.deepEqual(resolveNexoraInstagramSettings({projectRoot:root,fileExists:p=>available.has(p)}),{enabled:true,root:'../nexora-instagram-cli'});
 });
+
+test('enables a configured local root when enabled is omitted',()=>{
+  assert.deepEqual(resolveNexoraInstagramSettings({projectRoot:root,privateSettings:{nexoraInstagram:{root:'/srv/nexora'}},fileExists:()=>false}),{enabled:true,root:'/srv/nexora'});
+});

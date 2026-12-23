@@ -11,7 +11,7 @@ export function resolveNexoraInstagramSettings({ projectRoot, privateSettings = 
   const localRoot = String(local?.root ?? '').trim();
 
   // A configured private root is an explicit local choice. Keep it disabled when requested.
-  if (localRoot) return Object.freeze({ enabled: local.enabled === true, root: localRoot });
+  if (localRoot) return Object.freeze({ enabled: local.enabled !== false, root: localRoot });
 
   // NEXORA_INSTAGRAM_ROOT is private host configuration and overrides auto-detection.
   const environmentRoot = String(environment.NEXORA_INSTAGRAM_ROOT ?? '').trim();

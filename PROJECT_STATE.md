@@ -195,3 +195,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 3. Confirm the copied private Python session exists at data/nexora/engine/auth_ig/instagrapi-settings.json without printing its contents.
 4. Restart Ocarliz and verify .nexoraig status, .nexoraig doctor, .nexoraig permission status, and .nexoraig queue.
 5. Do not run .nexoraig autopilot once as a connectivity test; it is a live publishing command.
+
+- Follow-up configuration default: a private `nexoraInstagram.root` enables the integration unless `enabled: false` is explicitly set. This keeps older local configs that specify only a root working without weakening an intentional disable.
