@@ -28,7 +28,7 @@ function spectrum(value) {
       : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma]
         : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
     const [r, g, b] = rgb.map(channel => Math.round(channel * 255));
-    return `\\x1b[38;2;${r};${g};${b}m${char}${RESET}`;
+    return `\x1b[38;2;${r};${g};${b}m${char}${RESET}`;
   }).join('');
 }
 const levelNames = {
@@ -62,7 +62,7 @@ const prettyStream = new Writable({
         const label = spectrum('[OCARLIZ]');
         const timeColor = '\x1b[38;2;115;175;205m';
         const reset = RESET;
-        process.stdout.write(`${timeColor}${timestamp}${reset} ${label} ${color}${levelNames[level] || 'LOG  '}${reset} ${message}${details ? `\\x1b[38;2;175;190;205m${details}${reset}` : ''}\\n`);
+        process.stdout.write(`${timeColor}${timestamp}${reset} ${label} ${color}${levelNames[level] || 'LOG  '}${reset} ${message}${details ? `\x1b[38;2;175;190;205m${details}${reset}` : ''}\n`);
       }
       callback();
     } catch (error) {
