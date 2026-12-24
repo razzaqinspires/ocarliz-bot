@@ -62,4 +62,6 @@ The economy wallet remains the spendable balance. Personal savings are stored se
 
 Store checkout debits wallet coins and credits the bot's Store treasury. Every movement receives a transaction ID and an idempotency marker in the economy wallet. Store grants are recorded in \`ownedProfileSkins\`; a charged-but-not-yet-granted purchase is recovered during startup or before a retry. This protects against duplicate debits following a repeated message or process interruption.
 
+Loadout replies include a generated 16:9 landscape preview image and an interactive owned-skin selector. Profile cards use the coordinate JSON safe areas so labels and values stay clear of template icons. If WhatsApp does not expose a profile-picture URL or the image cannot be fetched, the renderer draws a consistent generated avatar placeholder rather than leaving the avatar frame empty. Font preference is stored on the user's record and applied to every profile template family.
+
 The treasury is a coin ledger, not a real-money payment account. Real-money Premium invoices continue to use the existing \`premium-orders\` and \`payment-config\` services.
