@@ -227,7 +227,17 @@ async function createOverlay(profile, type, coords) {
   registerFonts();
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
-  const avatarImage = profile.avatarPath ? await loadImage(profile.avatarPath).catch(() => null) : null;
+  let avatarImage = profile.avatarPath ? await loadImage(profile.avatarPath).catch(() => null) : null;
+  if (!avatarImage && profile.avatarUrl) {
+    try {
+      const response = await fetch(profile.avatarUrl, { signal: AbortSignal.timeout(8000), redirect: 'follow' });
+      const declared = Number(response.headers.get('content-length') || 0);
+      if (response.ok && (!declared || declared <= 5 * 1024 * 1024)) {
+        const data = Buffer.from(await response.arrayBuffer());
+        if (data.length > 0 && data.length <= 5 * 1024 * 1024) avatarImage = await loadImage(data);
+      }
+    } catch {}
+  }
   const rankPath = path.join(ROOT, 'rank-badges', String(profile.rank || 'BRONZE').toLowerCase() + '.png');
   const rankImage = type === 2 ? null : (existsSync(rankPath) ? await loadImage(rankPath) : null);
   if (type === 1 || type === 3) await drawType1Or3(ctx, profile, coords, avatarImage, rankImage);
@@ -258,7 +268,7 @@ async function composeAnimated(background, overlay, type, profile) {
       if (existsSync(rankGif)) args.push('-stream_loop', '-1', '-i', rankGif);
       args.push('-loop', '1', '-framerate', '25', '-i', overlayPath);
       if (existsSync(rankGif)) {
-        args.push('-filter_complex', '[0:v][1:v]scale=208:125:force_original_aspect_ratio=decrease[badge];[0:v][badge]overlay=696+(208-overlay_w)/2:480+(125-overlay_h)/2[base];[base][2:v]overlay=0:0:format=auto,format=yuv420p[v]');
+        args.push('-filter_complex', '[1:v]scale=208:125:force_original_aspect_ratio=decrease[badge];[0:v][badge]overlay=696+(208-overlay_w)/2:480+(125-overlay_h)/2[base];[base][2:v]overlay=0:0:format=auto,format=yuv420p[v]');
       } else {
         args.push('-filter_complex', '[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]');
       }
@@ -316,11 +326,20 @@ export async function renderProfileCard(profile) {
     return { kind: 'video', buffer, mimeType: 'video/mp4', skin };
   } catch (error) {
     const poster = skin.path.replace(/\.gif$/i, '_poster.png');
-    if (existsSync(poster)) {
+    if (type === 2 || existsSync(poster)) {
       const canvas = createCanvas(WIDTH, HEIGHT), ctx = canvas.getContext('2d');
-      ctx.drawImage(await loadImage(poster), 0, 0, WIDTH, HEIGHT);
+      ctx.drawImage(await loadImage(type === 2 ? skin.path : poster), 0, 0, WIDTH, HEIGHT);
       ctx.drawImage(await loadImage(overlay), 0, 0);
-      return { kind: 'image', buffer: canvas.toBuffer('image/png'), skin, warning: 'FFmpeg unavailable; static poster used.' };
+      if (type === 2) {
+        const badgePath = path.join(ROOT, 'rank-badges', String(profile.rank || 'BRONZE').toLowerCase() + '.png');
+        if (existsSync(badgePath)) {
+          const badgeImage = await loadImage(badgePath);
+          const scale = Math.min(192 / badgeImage.width, 110 / badgeImage.height);
+          const badgeWidth = badgeImage.width * scale, badgeHeight = badgeImage.height * scale;
+          ctx.drawImage(badgeImage, 704 + (192 - badgeWidth) / 2, 487 + (110 - badgeHeight) / 2, badgeWidth, badgeHeight);
+        }
+      }
+      return { kind: 'image', buffer: canvas.toBuffer('image/png'), skin, warning: 'FFmpeg unavailable; static fallback used.' };
     }
     throw new Error('FFmpeg diperlukan untuk skin GIF Type ' + type + '. ' + error.message);
   }
