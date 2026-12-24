@@ -232,3 +232,19 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Automated CI has not yet completed for this branch. Do not claim this feature is verified until GitHub Actions succeeds.
 - No Instagram request, download, or upload was run as part of this logging change.
 - Existing local untracked fonts and all user backups/data remain untouched.
+
+
+## 2026-12-24 — NEXORA terminal spectrum and background log forwarding
+
+### Implemented on `feature/nexora-spectrum-logging`
+- Upgraded Ocarliz Pino pretty output to ANSI true-color 24-bit severity colors and a spectrum-gradient `[OCARLIZ]` label, with NO_COLOR/FORCE_COLOR handling.
+- `.nexoraig` WhatsApp commands are logged with the typed command, sender identity, chat ID/type, and action/subcommand. Common sensitive flags and assignments are masked.
+- NEXORA child processes now receive a correlation run ID. Ocarliz streams stdout/stderr lines in real time, while retaining bounded output for the WhatsApp reply.
+- Added lifecycle logs for spawn, timeout, spawn failure, completion, exit code, signal, and duration. Child output is sanitized for ANSI/OSC terminal sequences, control bytes, and credential-like assignments.
+- Permission gate, allowlisted commands, dry-run/live restrictions, session data, and upload policy remain unchanged.
+
+### Verification status
+- Added regression coverage for stdout/stderr forwarding, run ID correlation, and WhatsApp command logging.
+- CI has not yet completed on this branch; do not claim verified until checks pass.
+- No Instagram API calls, downloads, or uploads were performed for this logging change.
+- Local untracked fonts and user backups/data remain untouched.
