@@ -129,7 +129,7 @@ export default {
           row('Type 4 · Orbital', 'Prototype signature skin', '.store list 4'),
           row('Type 5 · Command Deck', 'Prototype flagship skin', '.store list 5'),
           row('My Loadout', 'Skin yang sudah dimiliki', '.loadout'),
-          row('Upgrade Premium', 'Membership berbayar', '.premium'),
+          row('Upgrade Premium', 'Membership berbayar', '.upgrade'),
           row('Bank', 'Wallet, tabungan, dan riwayat', '.bank')
         ];
         return ctx.reply([
@@ -157,7 +157,7 @@ export default {
           nativeButtons: selectButton('OCARLIZ STORE', rows, 'Pilih kategori atau layanan'),
           quickReplies: [
             { text: 'Loadout', id: '.loadout' },
-            { text: 'Upgrade Premium', id: '.premium' }
+            { text: 'Upgrade Premium', id: '.upgrade' }
           ],
           footer: 'OCARLIZ STORE · PLAYER MARKET'
         });
