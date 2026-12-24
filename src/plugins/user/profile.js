@@ -83,7 +83,7 @@ export default {
             + ' · ' + (owned.has(item.sku) ? 'DIMILIKI' : item.priceLabel)
           ));
         }
-        lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (profileUser.profileSkinId || 'default'));
+        lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (user.profileSkinId || 'default'));
         lines.push('Gunakan .loadout untuk memasang skin yang sudah dimiliki.');
         return ctx.reply(lines.join('\n'));
       }
