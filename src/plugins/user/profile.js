@@ -13,6 +13,29 @@ const usage = prefix => [
   'Type 4 Orbital Center · Type 5 Command Deck'
 ].join('\n');
 
+async function resolveAvatarUrl(ctx) {
+  const serialized = ctx.serialized || {};
+  const candidates = [
+    serialized.senderPn,
+    serialized.senderPnNumber ? String(serialized.senderPnNumber).replace(/\D/g, '') + '@s.whatsapp.net' : null,
+    serialized.senderAlternate,
+    ctx.senderId,
+    serialized.senderLid
+  ].map(value => String(value || '').trim()).filter(Boolean);
+  const unique = [...new Set(candidates)];
+  for (const jid of unique) {
+    for (const imageType of ['image', 'preview']) {
+      try {
+        const url = await ctx.sock.profilePictureUrl(jid, imageType);
+        if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url;
+      } catch {
+        // Try the PN/LID alternate before switching to the generated avatar fallback.
+      }
+    }
+  }
+  return null;
+}
+
 export default {
   name: 'profile',
   aliases: ['me', 'profil'],
@@ -69,7 +92,7 @@ export default {
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
     const commandHits = Object.values(user.commandHits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     const premium = ctx.app.premium.getStatus(ctx.senderId);
-    const avatarUrl = await ctx.sock.profilePictureUrl(ctx.senderId, 'image').catch(() => null);
+    const avatarUrl = await resolveAvatarUrl(ctx);
     const currentXp = Number(progression.currentXp || 0);
     const requiredXp = Number(progression.nextLevelXp || 1);
     const profile = {
@@ -78,6 +101,7 @@ export default {
       name: user.name || ctx.senderName || 'User',
       jid: ctx.senderId,
       avatarUrl,
+      fontFamily: user.profileFont || 'inter',
       level: progression.level,
       rank: progression.rank,
       role: progression.role,
