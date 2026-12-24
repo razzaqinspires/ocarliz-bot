@@ -21,6 +21,7 @@ export default {
   async execute(ctx) {
     const [action = 'status', sub = ''] = ctx.args;
     const typedCommand = String(ctx.serialized?.text || ['.nexoraig', ...ctx.args].join(' '))
+      .replace(/(--?(?:password|passwd|token|cookie|secret|session)\s+)\S+/gi, '$1[REDACTED]')
       .replace(/(password|passwd|token|cookie|secret|session)\s*([:=]\s*)[^\s]+/gi, '$1$2[REDACTED]')
       .slice(0, 320);
     ctx.app.logger.info({
