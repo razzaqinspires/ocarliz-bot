@@ -111,3 +111,23 @@ test('WhatsApp autopilot once routes to live one-shot while dry-run stays separa
   assert.match(replies[1], /DRY-RUN · ONCE/);
   assert.equal(nexoraigPlugin.ownerOnly, true);
 });
+
+
+test('NEXORA service forwards child stdout and stderr as structured live log events', async t => {
+  const root = await createNexoraFixture(t);
+  await fs.writeFile(path.join(root, 'src', 'cli.js'), "process.stdout.write('DISCOVERY STEP\\n'); process.stderr.write('PROVIDER WARNING\\n');\\n");
+  const events = [];
+  const service = new NexoraInstagramService({
+    config: { nexoraInstagram: { enabled: true, root } },
+    logger: { info(fields, message) { events.push({ level: 'info', fields, message }); }, warn(fields, message) { events.push({ level: 'warn', fields, message }); }, error(fields, message) { events.push({ level: 'error', fields, message }); } }
+  });
+  const result = await service.run(['doctor']);
+  assert.equal(result.ok, true);
+  assert.ok(events.some(event => event.fields.stream === 'stdout' && event.fields.line.includes('DISCOVERY STEP')));
+  assert.ok(events.some(event => event.fields.stream === 'stderr' && event.fields.line.includes('PROVIDER WARNING')));
+  const started = events.find(event => event.message === 'NEXORA child process started');
+  const finished = events.find(event => event.message === 'NEXORA child process finished');
+  assert.ok(started?.fields.runId);
+  assert.equal(finished.fields.runId, started.fields.runId);
+  assert.equal(finished.fields.ok, true);
+});
