@@ -29,39 +29,41 @@ export default {
     if ((args[0] || '').toLowerCase() === 'skin') {
       const action = (args[1] || 'list').toLowerCase();
       if (action === 'reset') {
-        delete user.profileSkinType;
-        delete user.profileSkinId;
-        await ctx.app.databases.get('users').set(ctx.senderId, user);
-        return ctx.reply('Preferensi skin dikembalikan ke Type 1 skin pertama.');
+        const result = await ctx.app.store.equip(ctx.senderId, 'T1-01', null, ctx.senderName);
+        return ctx.reply('Preferensi skin dikembalikan ke starter skin ' + result.item.name + '.');
       }
       if (action === 'list') {
         const type = args[2] ? Number(args[2]) : null;
         if (type !== null && !TYPES.includes(type)) return ctx.reply(usage(prefix));
-        const skins = await ctx.app.canvas.listProfileSkins(type);
-        if (!skins.length) return ctx.reply('Aset profil belum terpasang. Jalankan profile:assets:install.');
-        const groups = type === null ? TYPES.map(t => ({ type: t, skins: skins.filter(x => x.type === t) })).filter(x => x.skins.length) : [{ type, skins }];
+        await ctx.app.store.ensureUser(ctx.senderId, ctx.senderName);
+        const owned = new Set(await ctx.app.store.ownedSkus(ctx.senderId));
+        const skins = await ctx.app.store.catalog();
+        const filtered = type === null ? skins : skins.filter(item => item.type === type);
+        if (!filtered.length) return ctx.reply('Aset profil belum terpasang. Jalankan profile:assets:install.');
+        const groups = type === null ? TYPES.map(t => ({ type: t, skins: filtered.filter(x => x.type === t) })).filter(x => x.skins.length) : [{ type, skins: filtered }];
         const lines = ['*PROFILE SKIN CATALOG*'];
         for (const group of groups) {
           lines.push('', '*TYPE ' + group.type + '*');
-          group.skins.forEach(item => lines.push(String(item.number).padStart(2, '0') + '. ' + item.id + (item.animated ? ' · GIF' : ' · PNG')));
+          group.skins.forEach(item => lines.push(
+            (owned.has(item.sku) ? '✓ ' : '• ') + item.sku + ' ' + item.name
+            + ' · ' + (owned.has(item.sku) ? 'DIMILIKI' : item.priceLabel)
+          ));
         }
         lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (user.profileSkinId || 'default'));
-        lines.push('Pilih: ' + prefix + 'profile skin set <type> <nomor>');
+        lines.push('Gunakan .loadout untuk memasang skin yang sudah dimiliki.');
         return ctx.reply(lines.join('\n'));
       }
       if (action === 'set') {
         const type = Number(args[2]);
         const selection = args[3] || '1';
         if (!TYPES.includes(type)) return ctx.reply(usage(prefix));
-        const selected = await ctx.app.canvas.resolveProfileSkin(type, selection);
-        user.profileSkinType = type;
-        user.profileSkinId = selected.id;
-        await ctx.app.databases.get('users').set(ctx.senderId, user);
-        return ctx.reply('Skin disimpan: *TYPE ' + type + ' · ' + selected.id + '*.' + (selected.animated ? ' GIF aktif.' : ' PNG aktif.') + ' Gunakan .profile untuk melihatnya.');
+        const result = await ctx.app.store.equip(ctx.senderId, type, Number(selection), ctx.senderName);
+        return ctx.reply('Skin dipasang: *' + result.item.sku + ' · ' + result.item.name + '*.' + (result.item.animated ? ' GIF aktif.' : ' PNG aktif.') + ' Gunakan .profile untuk melihatnya.');
       }
       return ctx.reply(usage(prefix));
     }
 
+    await ctx.app.store.ensureUser(ctx.senderId, ctx.senderName);
     const progression = getProgression(user.xp || 0);
     const relationship = getRelationshipProfile(user);
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
