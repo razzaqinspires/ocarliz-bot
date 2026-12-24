@@ -248,10 +248,10 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
   drawRegion(r.resources?.energy, 'ENERGY', [Number(p.energy).toFixed(2) + '%']);
   drawRegion(r.resources?.coins, 'COINS', [Number(p.coins).toLocaleString('id-ID')]);
   drawRegion(r.resources?.points, 'POINTS', [Number(p.points).toLocaleString('id-ID')]);
-  drawRegion(r.activity, 'ACTIVITY', ['Commands ' + p.commandHits, 'Messages ' + p.messages]);
-  drawRegion(r.ai_relationship, 'AI RELATIONSHIP', ['Closeness ' + p.closeness, 'Level ' + p.relationship, 'Mood ' + p.mood]);
-  drawRegion(r.premium_membership, 'PREMIUM MEMBERSHIP', ['Status ' + p.premiumStatus, 'Remaining ' + p.premiumRemaining, 'Expires ' + p.premiumExpiry]);
-  drawRegion(r.account_safety, 'ACCOUNT SAFETY', ['Warnings ' + p.warnings + ' / ' + p.warningLimit]);
+  drawRegion(r.activity, 'ACTIVITY', [String(p.commandHits), String(p.messages)]);
+  drawRegion(r.ai_relationship, 'AI RELATIONSHIP', [String(p.closeness), 'Level ' + p.relationship, p.mood]);
+  drawRegion(r.premium_membership, 'PREMIUM MEMBERSHIP', [p.premiumStatus, p.premiumRemaining, p.premiumExpiry]);
+  drawRegion(r.account_safety, 'ACCOUNT SAFETY', [p.warnings + ' / ' + p.warningLimit]);
   if (r.footer) text(ctx, 'OCARLIZ BOT  •  PLAYER IDENTITY',
     r.footer.x + r.footer.width / 2, r.footer.y + r.footer.height / 2,
     { size: 22, align: 'center', maxWidth: r.footer.width, weight: '600' });
@@ -275,6 +275,21 @@ function drawType2(ctx, p, coords, avatarImage) {
     });
     text(ctx, 'by Arifi Razzaq', header.x + header.width / 2, header.y + header.height * .79, {
       size: 30, align: 'center', maxWidth: header.width - 120, color: '#C3D5ED', weight: '400'
+    });
+  }
+
+  const skinBadge = r.top_right_skin_badge;
+  if (skinBadge) {
+    const tier = String(p.skinTier || 'STARTER').toUpperCase();
+    const tierColors = {
+      STARTER: '#B8D9EA', STANDARD: '#9BE7C5', RARE: '#68C8FF',
+      PREMIUM: '#B79BFF', EPIC: '#D58BFF', LEGENDARY: '#FFC76B',
+      SPECIAL: '#FF9F80', MYTHIC: '#FF78D4', 'MYTHIC · SINGULARITY': '#FFF0A6',
+      'ASCENDANT PROTOTYPE': '#8FFFE2', 'SINGULARITY PROTOTYPE': '#FFF0A6'
+    };
+    text(ctx, tier, skinBadge.x + skinBadge.width / 2, skinBadge.y + skinBadge.height / 2, {
+      size: 43, align: 'center', maxWidth: skinBadge.width - 80,
+      color: tierColors[tier] || '#D9E8FF', weight: '700'
     });
   }
 
@@ -404,11 +419,11 @@ function drawType4Or5(ctx, p, coords, avatarImage, rankImage) {
   const safeCard = (slot, title, lines) => {
     if (slot) card(ctx, slot, title, lines, '#79DDF2', { safe: true, titleSize: 19, lineSize: 17, lineGap: 24 });
   };
-  safeCard(s.resources || r.resources, 'RESOURCES', ['Energy ' + Number(p.energy).toFixed(2) + '%', 'Coins ' + p.coins, 'Points ' + p.points]);
-  safeCard(s.activity || r.activity, 'ACTIVITY', ['Commands ' + p.commandHits, 'Messages ' + p.messages]);
-  safeCard(s.aiRelationship || r.aiRelationship, 'AI RELATIONSHIP', ['Closeness ' + p.closeness, 'Level ' + p.relationship, 'Mood ' + p.mood]);
-  safeCard(s.premium || r.premium, 'PREMIUM MEMBERSHIP', ['Status ' + p.premiumStatus, 'Remaining ' + p.premiumRemaining, 'Expires ' + p.premiumExpiry]);
-  safeCard(s.accountSafety || r.accountSafety, 'ACCOUNT SAFETY', ['Warnings ' + p.warnings + '/' + p.warningLimit]);
+  safeCard(s.resources || r.resources, 'RESOURCES', [Number(p.energy).toFixed(2) + '%', String(p.coins), String(p.points)]);
+  safeCard(s.activity || r.activity, 'ACTIVITY', [String(p.commandHits), String(p.messages)]);
+  safeCard(s.aiRelationship || r.aiRelationship, 'AI RELATIONSHIP', [String(p.closeness), 'Level ' + p.relationship, String(p.mood)]);
+  safeCard(s.premium || r.premium, 'PREMIUM MEMBERSHIP', [String(p.premiumStatus), String(p.premiumRemaining), String(p.premiumExpiry)]);
+  safeCard(s.accountSafety || r.accountSafety, 'ACCOUNT SAFETY', [p.warnings + ' / ' + p.warningLimit]);
   if (r.community) safeCard(s.community || r.community, 'PLAYER COMMUNITY', ['Messages ' + p.messages, 'Commands ' + p.commandHits]);
   drawSlot(ctx, s.footer, 'OCARLIZ BOT  •  PLAYER IDENTITY', { size: 18, color: '#C5D7ED' });
 }
