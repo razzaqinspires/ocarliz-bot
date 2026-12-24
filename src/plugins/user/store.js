@@ -31,6 +31,7 @@ export default {
   description: 'Store kosmetik profil dengan starter pack gratis dan transaksi koin melalui Bank OCARLIZ.',
   capabilities: ['database-heavy'],
   complexity: 2,
+  freeEnergy: true,
   async execute(ctx) {
     const service = ctx.app.store;
     const action = String(ctx.args[0] || 'home').toLowerCase();
