@@ -23,6 +23,7 @@ export default {
   description: 'Kelola koleksi kosmetik dan skin profil aktif.',
   capabilities: ['database-heavy', 'render'],
   complexity: 2,
+  freeEnergy: true,
   async execute(ctx) {
     const action = String(ctx.args[0] || 'home').toLowerCase();
     const service = ctx.app.store;
