@@ -144,6 +144,7 @@ export class BankService {
 
   async deposit(userId, amount) {
     const coins = integerAmount(amount);
+    await this.recoverPending();
     return this.#locked(String(userId), async () => {
       const id = makeId('DEP');
       const transaction = {
@@ -157,13 +158,19 @@ export class BankService {
         const account = await this.getAccount(userId);
         return { transactionId: id, amount: coins, walletBalance, savingsBalance: account.savingsCoins };
       } catch (error) {
-        await this.#mutateState(state => {
-          const current = state.transactions[id];
-          if (current?.status === 'prepared') {
-            current.status = 'rejected'; current.reason = error.message; current.updatedAt = Date.now();
-          }
-          return state;
-        });
+        const wallet = this.economy.get(String(userId), { coins: 0 });
+        const markers = Array.isArray(wallet?.bankTransactionIds) ? wallet.bankTransactionIds : [];
+        if (!markers.includes(id)) {
+          await this.#mutateState(state => {
+            const current = state.transactions[id];
+            if (current?.status === 'prepared') {
+              current.status = 'rejected'; current.reason = error.message; current.updatedAt = Date.now();
+            }
+            return state;
+          });
+        } else {
+          this.logger?.error?.({ err: error, transactionId: id }, 'Bank settlement deferred; transaction will be recovered idempotently');
+        }
         throw error;
       }
     });
@@ -171,6 +178,7 @@ export class BankService {
 
   async withdraw(userId, amount) {
     const coins = integerAmount(amount);
+    await this.recoverPending();
     return this.#locked(String(userId), async () => {
       const id = makeId('WDR');
       const transaction = {
@@ -211,6 +219,7 @@ export class BankService {
 
   async chargeStore(userId, sku, amount, itemName) {
     const coins = integerAmount(amount);
+    await this.recoverPending();
     return this.#locked(String(userId), async () => {
       const id = makeId('SHOP');
       await this.#prepare({
