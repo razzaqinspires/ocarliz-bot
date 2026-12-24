@@ -201,17 +201,23 @@ export class BankService {
         const account = await this.getAccount(userId);
         return { transactionId: id, amount: coins, walletBalance, savingsBalance: account.savingsCoins };
       } catch (error) {
-        await this.#mutateState(state => {
-          const current = state.transactions[id];
-          if (current?.status === 'prepared') {
-            const account = state.accounts[String(userId)] || { savingsCoins: 0 };
-            account.savingsCoins = (Number(account.savingsCoins) || 0) + coins;
-            account.updatedAt = Date.now();
-            state.accounts[String(userId)] = account;
-            current.status = 'rejected'; current.reason = error.message; current.updatedAt = Date.now();
-          }
-          return state;
-        });
+        const wallet = this.economy.get(String(userId), { coins: 0 });
+        const markers = Array.isArray(wallet?.bankTransactionIds) ? wallet.bankTransactionIds : [];
+        if (!markers.includes(id)) {
+          await this.#mutateState(state => {
+            const current = state.transactions[id];
+            if (current?.status === 'prepared') {
+              const account = state.accounts[String(userId)] || { savingsCoins: 0 };
+              account.savingsCoins = (Number(account.savingsCoins) || 0) + coins;
+              account.updatedAt = Date.now();
+              state.accounts[String(userId)] = account;
+              current.status = 'rejected'; current.reason = error.message; current.updatedAt = Date.now();
+            }
+            return state;
+          });
+        } else {
+          this.logger?.error?.({ err: error, transactionId: id }, 'Bank withdrawal settlement deferred for recovery');
+        }
         throw error;
       }
     });
