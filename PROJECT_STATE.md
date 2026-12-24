@@ -251,7 +251,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 
 ### Embedded NEXORA source synchronization
-- Updated the pinned embedded engine source ref to `239e84b8b46c8b530221c56e25a86414a672c0a6`, the NEXORA spectrum-logging branch head.
+- Updated the pinned embedded engine source ref to `695e1898d9204712e8351bd6087b90300719f54d`, the NEXORA spectrum-logging branch head.
 - Added `src/terminal-logger.js` to the required engine manifest.
 - Added explicit opt-in `NEXORA_UPDATE_MANAGED_SOURCE=1` to refresh only `src/cli.js` and `src/terminal-logger.js`; each existing file is backed up before atomic replacement.
 - Added `NEXORA_SKIP_RUNTIME_INSTALL=1` for source-only refresh so the update does not require reinstalling Node/Python dependencies.
