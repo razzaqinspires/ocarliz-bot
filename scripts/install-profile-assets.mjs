@@ -49,6 +49,8 @@ try {
   await fs.mkdir(staged, { recursive: true });
   run('unzip', ['-q', archive, '-d', extracted]);
   await copyPath('templates', 'type1/skins', extracted, staged);
+  await copyPath('coordinates_type1.json', 'type1/coordinates_type1.json', extracted, staged);
+  await copyPath('templates/catalog_type1.json', 'type1/catalog_type1.json', extracted, staged);
   await copyPath('profile-type2', 'type2', extracted, staged);
   await copyPath('profile-type3', 'type3', extracted, staged);
   await copyPath('profile-type4-v8-prototype', 'type4', extracted, staged);
