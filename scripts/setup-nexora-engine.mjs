@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const NEXORA_REPOSITORY = 'razzaqinspires/nexora-instagram-cli';
-export const DEFAULT_NEXORA_ENGINE_REF = '239e84b8b46c8b530221c56e25a86414a672c0a6';
+export const DEFAULT_NEXORA_ENGINE_REF = '695e1898d9204712e8351bd6087b90300719f54d';
 export const NEXORA_ENGINE_ROOT = './data/nexora/engine';
 export const MAX_ARCHIVE_BYTES = 40 * 1024 * 1024;
 export const REQUIRED_NEXORA_ENGINE_FILES = Object.freeze(['package.json', 'package-lock.json', 'src/cli.js', 'src/terminal-logger.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/requirements.txt', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt', 'tests/instagram-watermark.test.js', 'tests/python-instagram-provider.test.js']);
