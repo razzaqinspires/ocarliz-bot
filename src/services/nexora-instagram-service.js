@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const COMMANDS = Object.freeze({
@@ -28,7 +29,11 @@ export function isNexoraIntegrationEnabled(config = {}) {
 }
 
 function cleanOutput(value, max = 10000) {
-  return String(value || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').slice(-max);
+  return String(value || '')
+    .replace(/\\x1b\\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]/g, '')
+    .replace(/(password|passwd|token|cookie|authorization|api[_-]?key|secret|session(?:_id)?)\\s*([:=]\\s*)[^\\s,;]+/gi, '$1$2[REDACTED]')
+    .slice(-max);
 }
 
 function validateRoot(root) {
@@ -56,16 +61,57 @@ export class NexoraInstagramService {
     const args = normalizeNexoraCommandArgs(rawArgs); const root = this.getRoot();
     if (this.child) throw new Error('Another NEXORA operation is still running. Wait for it to finish.');
     const cliPath = path.join(root, 'src', 'cli.js');
+    const runId = randomUUID().slice(0, 8);
+    const startedAt = Date.now();
+    this.logger.info({ runId, component: 'NEXORA', command: args[0], args: args.slice(1) }, 'NEXORA child process started');
     return new Promise(resolve => {
       let stdout = '', stderr = '', settled = false;
-      const child = spawn(process.execPath, [cliPath, ...args], { cwd: root, shell: false, windowsHide: true, detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdoutPending = '', stderrPending = '';
+      const child = spawn(process.execPath, [cliPath, ...args], {
+        cwd: root, shell: false, windowsHide: true, detached: process.platform !== 'win32',
+        env: { ...process.env, NO_COLOR: '1', CI: '1', NEXORA_RUN_ID: runId },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
       this.child = child;
-      const finish = result => { if (settled) return; settled = true; clearTimeout(timer); if (this.child === child) this.child = null; resolve({ ...result, stdout: cleanOutput(stdout, maxOutput), stderr: cleanOutput(stderr, maxOutput) }); };
-      const timer = setTimeout(() => { try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM'); } catch {} finish({ ok: false, code: null, timedOut: true }); }, timeoutMs);
+      const forward = (stream, chunk, final = false) => {
+        const pendingKey = stream === 'stdout' ? 'stdoutPending' : 'stderrPending';
+        const combined = (stream === 'stdout' ? stdoutPending : stderrPending) + chunk;
+        const lines = combined.split(/\\r?\\n/);
+        if (stream === 'stdout') stdoutPending = final ? '' : lines.pop() || '';
+        else stderrPending = final ? '' : lines.pop() || '';
+        if (final && lines.length === 0 && combined) lines.push(combined);
+        for (const rawLine of lines) {
+          const line = cleanOutput(rawLine, 4000);
+          if (!line) continue;
+          const method = stream === 'stderr' ? 'warn' : 'info';
+          this.logger[method]({ runId, component: 'NEXORA', stream, line }, stream === 'stderr' ? 'NEXORA stderr' : 'NEXORA stdout');
+        }
+      };
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        forward('stdout', stdoutPending, true);
+        forward('stderr', stderrPending, true);
+        if (this.child === child) this.child = null;
+        const output = { ...result, stdout: cleanOutput(stdout, maxOutput), stderr: cleanOutput(stderr, maxOutput) };
+        this.logger.info({ runId, component: 'NEXORA', ok: output.ok, code: output.code, signal: output.signal || null, timedOut: Boolean(output.timedOut), durationMs: Date.now() - startedAt }, 'NEXORA child process finished');
+        resolve(output);
+      };
+      const timer = setTimeout(() => {
+        this.logger.warn({ runId, component: 'NEXORA', timeoutMs }, 'NEXORA child process timeout; sending SIGTERM');
+        try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM'); } catch {}
+        finish({ ok: false, code: null, timedOut: true });
+      }, timeoutMs);
       timer.unref?.();
-      child.stdout.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-maxOutput); });
-      child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-maxOutput); });
-      child.once('error', error => finish({ ok: false, code: 127, error: error.message, timedOut: false }));
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', chunk => { stdout = (stdout + chunk).slice(-maxOutput); forward('stdout', chunk); });
+      child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-maxOutput); forward('stderr', chunk); });
+      child.once('error', error => {
+        this.logger.error({ runId, component: 'NEXORA', err: error }, 'NEXORA child process spawn failed');
+        finish({ ok: false, code: 127, error: error.message, timedOut: false });
+      });
       child.once('close', (code, signal) => finish({ ok: code === 0, code: Number.isInteger(code) ? code : 1, signal: signal || null, timedOut: false }));
     });
   }
