@@ -235,10 +235,10 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
   });
   const rankSlot = r.progression?.fields?.rank_level;
   const xpSlot = r.progression?.fields?.xp_summary;
-  if (rankSlot) text(ctx, 'RANK ' + p.rank + '  •  LEVEL ' + p.level,
-    rankSlot.x, rankSlot.y + rankSlot.height / 2, { size: 30, color: '#FFD58B', maxWidth: rankSlot.width, weight: '700' });
-  if (xpSlot) text(ctx, 'TOTAL XP ' + Number(p.totalXp).toLocaleString('id-ID'),
-    xpSlot.x, xpSlot.y + xpSlot.height / 2, { size: 24, maxWidth: xpSlot.width, weight: '600' });
+  if (rankSlot) text(ctx, p.rank + '  •  LEVEL ' + p.level,
+    rankSlot.x + 42, rankSlot.y + rankSlot.height / 2, { size: 30, color: '#FFD58B', maxWidth: rankSlot.width - 50, weight: '700' });
+  if (xpSlot) text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP',
+    xpSlot.x + 42, xpSlot.y + xpSlot.height / 2, { size: 26, maxWidth: xpSlot.width - 50, weight: '600' });
 
   xpBar(ctx, r.xp_progress, p.currentXp, p.requiredXp);
   const drawRegion = (region, title, lines, accent) => {
@@ -280,12 +280,16 @@ function drawType2(ctx, p, coords, avatarImage) {
 
   const skinBadge = r.top_right_skin_badge;
   if (skinBadge) {
-    const tier = String(p.skinTier || 'STARTER').toUpperCase();
+    const rawTier = String(p.skinTier || 'STARTER').toUpperCase();
+    const tier = ({
+      STARTER: 'COMMON', STANDARD: 'COMMON', PREMIUM: 'RARE',
+      SPECIAL: 'EPIC', LEGENDARY: 'LEGENDARY', MYTHIC: 'MYTHIC',
+      'MYTHIC · SINGULARITY': 'MYTHIC', 'ASCENDANT PROTOTYPE': 'LEGENDARY',
+      'SINGULARITY PROTOTYPE': 'MYTHIC'
+    })[rawTier] || rawTier;
     const tierColors = {
-      STARTER: '#B8D9EA', STANDARD: '#9BE7C5', RARE: '#68C8FF',
-      PREMIUM: '#B79BFF', EPIC: '#D58BFF', LEGENDARY: '#FFC76B',
-      SPECIAL: '#FF9F80', MYTHIC: '#FF78D4', 'MYTHIC · SINGULARITY': '#FFF0A6',
-      'ASCENDANT PROTOTYPE': '#8FFFE2', 'SINGULARITY PROTOTYPE': '#FFF0A6'
+      COMMON: '#B8D9EA', RARE: '#68C8FF', EPIC: '#D58BFF',
+      LEGENDARY: '#FFC76B', MYTHIC: '#FF78D4'
     };
     text(ctx, tier, skinBadge.x + skinBadge.width / 2, skinBadge.y + skinBadge.height / 2, {
       size: 43, align: 'center', maxWidth: skinBadge.width - 80,
@@ -400,9 +404,9 @@ function drawType4Or5(ctx, p, coords, avatarImage, rankImage) {
     drawSlot(ctx, s.phoneJid, p.jid, { color: '#C5D7ED', weight: '400' });
   }
 
-  if (!r.identityRight) drawSlot(ctx, s.rank, 'RANK ' + p.rank, { color: '#FFD58B', weight: '700' });
-  drawSlot(ctx, s.level, 'LEVEL ' + p.level);
-  drawSlot(ctx, s.totalXp, 'TOTAL XP ' + Number(p.totalXp).toLocaleString('id-ID'));
+  if (!r.identityRight) drawSlot(ctx, s.rank, p.rank, { color: '#FFD58B', weight: '700' });
+  drawSlot(ctx, s.level, String(p.level));
+  drawSlot(ctx, s.totalXp, Number(p.totalXp).toLocaleString('id-ID') + ' XP');
   if (r.identity) text(ctx, p.name + '  •  ' + p.jid, r.identity.x + 48, r.identity.y + 52, {
     size: 31, maxWidth: r.identity.width - 96
   });
