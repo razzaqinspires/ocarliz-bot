@@ -422,10 +422,11 @@ async function createOverlay(profile, type, coords) {
         redirect: 'follow'
       });
       const declared = Number(response.headers.get('content-length') || 0);
-      const contentType = String(response.headers.get('content-type') || '').toLowerCase();
-      if (response.ok && contentType.startsWith('image/') && (!declared || declared <= 5 * 1024 * 1024)) {
+      if (response.ok && (!declared || declared <= 5 * 1024 * 1024)) {
         const data = Buffer.from(await response.arrayBuffer());
-        if (data.length > 0 && data.length <= 5 * 1024 * 1024) avatarImage = await loadImage(data);
+        if (data.length > 0 && data.length <= 5 * 1024 * 1024) {
+          try { avatarImage = await loadImage(data); } catch {}
+        }
       }
     } catch {}
   }
