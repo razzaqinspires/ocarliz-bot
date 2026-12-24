@@ -257,3 +257,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added `NEXORA_SKIP_RUNTIME_INSTALL=1` for source-only refresh so the update does not require reinstalling Node/Python dependencies.
 - Session, config, queue, downloads, media, and other local runtime data are not modified by the managed-source refresh.
 - Added regression coverage proving backups are retained and user config/session fixtures remain unchanged.
+
+
+## 2026-12-24 — CI verification for NEXORA spectrum logging
+
+- Branch: `feature/nexora-spectrum-logging`; PR #6 remains draft/open against `fix/nexora-local-engine-bootstrap`.
+- Latest source pin for embedded NEXORA: `695e1898d9204712e8351bd6087b90300719f54d`.
+- CI run #51526083225 passed: `npm ci`, `npm run check`, `npm test`, Python source compilation, and OCARLIZ engine foundation tests all succeeded.
+- NEXORA child stdout/stderr forwarding, run correlation, WhatsApp command logging, and managed-source backup/preservation tests are included in the passing suite.
+- Source refresh remains explicit: `NEXORA_UPDATE_MANAGED_SOURCE=1 NEXORA_SKIP_RUNTIME_INSTALL=1 npm run nexora:setup`. Existing managed files are backed up before replacement; session/config/queue/media remain untouched.
+- No live Instagram API call, media download, or upload was performed.
+- Existing local untracked fonts and user backups/data remain untouched.
