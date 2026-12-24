@@ -204,15 +204,26 @@ function drawType4Or5(ctx, p, coords, avatarImage, rankImage) {
   badge(ctx, rankImage, r.rankBadge);
   drawSlot(ctx, s.botTitle, 'OCARLIZ BOT', { family: '"Inter Bold"', weight: '700' });
   drawSlot(ctx, s.creatorCredit, 'by Arifi Razzaq', { family: 'Inter', color: '#C7D8EE' });
-  drawSlot(ctx, s.memberName, p.name, { family: '"Inter Bold"', weight: '700' });
-  drawSlot(ctx, s.phoneJid, p.jid, { family: 'Inter', color: '#C5D7ED' });
-  drawSlot(ctx, s.rank, 'RANK ' + p.rank, { color: '#FFD58B' });
+
+  // Type 4 has a left identity panel and a right-side rank emblem mount.
+  // Type 5 has separate name/JID slots in its left identity rail.
+  if (r.identityLeft) {
+    text(ctx, p.name, r.identityLeft.x + 24, r.identityLeft.y + 62, { size: 30, maxWidth: r.identityLeft.w - 48, weight: '700' });
+    text(ctx, p.jid, r.identityLeft.x + 24, r.identityLeft.y + 122, { size: 21, maxWidth: r.identityLeft.w - 48, color: '#C5D7ED' });
+  } else {
+    drawSlot(ctx, s.memberName, p.name, { family: '"Inter Bold"', weight: '700' });
+    drawSlot(ctx, s.phoneJid, p.jid, { family: 'Inter', color: '#C5D7ED' });
+  }
+
+  // Do not print rank text into Type 4's badge frame; Type 5 keeps rank text in its left rail.
+  if (!r.identityRight) drawSlot(ctx, s.rank, 'RANK ' + p.rank, { color: '#FFD58B' });
   drawSlot(ctx, s.level, 'LEVEL ' + p.level);
   drawSlot(ctx, s.totalXp, 'TOTAL XP ' + Number(p.totalXp).toLocaleString('id-ID'));
+
   if (r.identity) text(ctx, p.name + '  •  ' + p.jid, r.identity.x + 24, r.identity.y + 52, { size: 31, maxWidth: r.identity.width - 48 });
-  if (r.identityLeft) text(ctx, p.name + '  •  ' + p.jid, r.identityLeft.x + 24, r.identityLeft.y + 70, { size: 27, maxWidth: r.identityLeft.w - 48 });
-  if (r.identityRight) text(ctx, 'RANK ' + p.rank + '  •  LEVEL ' + p.level, r.identityRight.x + 20, r.identityRight.y + 65, { size: 25, color: '#FFD58B', maxWidth: r.identityRight.w - 40 });
+  if (r.identityRight) text(ctx, 'RANK ' + p.rank + '  •  LEVEL ' + p.level, r.identityRight.x + 24, r.identityRight.y + r.identityRight.h - 28, { size: 24, color: '#FFD58B', maxWidth: r.identityRight.w - 48 });
   if (r.progression) text(ctx, 'LEVEL ' + p.level + '  •  XP ' + p.currentXp + '/' + p.requiredXp, r.progression.x + r.progression.w / 2, r.progression.y + r.progression.h / 2 - 15, { size: 27, align: 'center', maxWidth: r.progression.w - 50 });
+
   xpBar(ctx, r.xpTrack, p.currentXp, p.requiredXp);
   card(ctx, r.resources, 'RESOURCES', ['Energy ' + Number(p.energy).toFixed(2) + '%', 'Coins ' + p.coins, 'Points ' + p.points]);
   card(ctx, r.activity, 'ACTIVITY', ['Commands ' + p.commandHits, 'Messages ' + p.messages]);
