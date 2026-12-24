@@ -190,6 +190,21 @@ export class StoreService {
     return { user, items, active };
   }
 
+  profileFonts() {
+    return this.canvas.listProfileFonts();
+  }
+
+  async setProfileFont(userId, value) {
+    const font = this.canvas.resolveProfileFont(value);
+    const user = await updateRecord(this.users, String(userId), current => ({
+      ...(current || { id: String(userId), name: String(userId) }),
+      profileFont: font,
+      profileFontUpdatedAt: Date.now()
+    }), { id: String(userId), name: String(userId), profileFont: 'inter' });
+    const option = this.profileFonts().find(item => item.id === font);
+    return { font, label: option?.label || font, user };
+  }
+
   async recoverPending() {
     const pending = await this.bank.pendingStorePurchases();
     for (const transaction of pending) {
