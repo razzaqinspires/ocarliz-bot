@@ -16,12 +16,23 @@ const usage = prefix => [
 async function resolveAvatarUrl(ctx) {
   const serialized = ctx.serialized || {};
   const candidates = [
+    serialized.isEbot ? ctx.sock.user?.id : null,
     serialized.senderPn,
     serialized.senderPnNumber ? String(serialized.senderPnNumber).replace(/\D/g, '') + '@s.whatsapp.net' : null,
     serialized.senderAlternate,
     ctx.senderId,
     serialized.senderLid
   ].map(value => String(value || '').trim()).filter(Boolean);
+
+  // Baileys v7 caches known LID ↔ PN pairs from message traffic. Resolve only
+  // through that verified cache; never manufacture a phone number from a LID.
+  const lid = serialized.senderLid || (String(ctx.senderId || '').endsWith('@lid') ? ctx.senderId : null);
+  if (lid && ctx.sock.signalRepository?.lidMapping?.getPNForLID) {
+    try {
+      const mapped = await ctx.sock.signalRepository.lidMapping.getPNForLID(lid);
+      if (mapped) candidates.unshift(mapped);
+    } catch { /* profile-picture lookup continues with the original LID */ }
+  }
   const unique = [...new Set(candidates)];
   for (const jid of unique) {
     for (const imageType of ['image', 'preview']) {
@@ -72,7 +83,7 @@ export default {
             + ' · ' + (owned.has(item.sku) ? 'DIMILIKI' : item.priceLabel)
           ));
         }
-        lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (user.profileSkinId || 'default'));
+        lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (profileUser.profileSkinId || 'default'));
         lines.push('Gunakan .loadout untuk memasang skin yang sudah dimiliki.');
         return ctx.reply(lines.join('\n'));
       }
@@ -87,33 +98,45 @@ export default {
     }
 
     await ctx.app.store.ensureUser(ctx.senderId, ctx.senderName);
-    const progression = getProgression(user.xp || 0);
-    const relationship = getRelationshipProfile(user);
+    // Refresh after ensureUser so the card renders the latest persisted state.
+    const profileUser = ctx.app.databases.get('users').get(ctx.senderId, user) || user;
+    const progression = getProgression(profileUser.xp || 0);
+    const relationship = getRelationshipProfile(profileUser);
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
-    const commandHits = Object.values(user.commandHits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+    const commandHits = Object.values(profileUser.commandHits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     const premium = ctx.app.premium.getStatus(ctx.senderId);
     const avatarUrl = await resolveAvatarUrl(ctx);
     const currentXp = Number(progression.currentXp || 0);
     const requiredXp = Number(progression.nextLevelXp || 1);
+    const equippedType = Number(profileUser.profileSkinType || 1);
+    const equippedId = String(profileUser.profileSkinId || '');
+    const equippedSkin = (await ctx.app.store.catalog()).find(item =>
+      item.type === equippedType && (item.id === equippedId || String(item.number) === equippedId)
+    );
+    const visibleJid = ctx.serialized?.isEbot
+      ? String(ctx.sock.user?.id || ctx.senderId).replace(/:\d+@/, '@')
+      : (ctx.serialized?.senderPn || ctx.senderId);
     const profile = {
-      type: Number(user.profileSkinType || 1),
-      skinSelection: user.profileSkinId || 1,
-      name: user.name || ctx.senderName || 'User',
-      jid: ctx.senderId,
+      type: equippedType,
+      skinSelection: profileUser.profileSkinId || 1,
+      skinTier: equippedSkin?.tier || 'STARTER',
+      skinName: equippedSkin?.name || 'Default',
+      name: profileUser.name || ctx.senderName || 'User',
+      jid: visibleJid,
       avatarUrl,
-      fontFamily: user.profileFont || 'inter',
+      fontFamily: profileUser.profileFont || 'inter',
       level: progression.level,
       rank: progression.rank,
       role: progression.role,
-      totalXp: Number(user.xp || 0),
+      totalXp: Number(profileUser.xp || 0),
       currentXp,
       requiredXp,
       progress: progression.progress,
-      energy: Number(user.energy || 0),
+      energy: Number(profileUser.energy || 0),
       coins: Number(wallet.coins || 0),
-      points: Number(user.points || 0),
+      points: Number(profileUser.points || 0),
       commandHits,
-      messages: Number(user.totalMessages || 0),
+      messages: Number(profileUser.totalMessages || 0),
       closeness: relationship.closeness,
       relationship: relationship.level,
       mood: relationship.mood,
@@ -121,7 +144,7 @@ export default {
       premiumRemaining: premium.active ? premium.remainingLabel : '—',
       premiumExpiry: premium.active && premium.expiresAt
         ? new Date(premium.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—',
-      warnings: Number(user.warnings || 0),
+      warnings: Number(profileUser.warnings || 0),
       warningLimit: 5
     };
 
@@ -151,7 +174,7 @@ export default {
       '*ACCOUNT SAFETY*',
       'Warnings: ' + profile.warnings + ' / ' + profile.warningLimit,
       '',
-      'Skin: Type ' + profile.type + ' · ' + (user.profileSkinId || 'default'),
+      'Skin: Type ' + profile.type + ' · ' + (profileUser.profileSkinId || 'default'),
       'OCARLIZ BOT  •  PLAYER IDENTITY'
     ].join('\n');
 
