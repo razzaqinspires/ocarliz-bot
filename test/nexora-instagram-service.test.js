@@ -88,6 +88,7 @@ test('live Permission Gate rejection is returned from NEXORA without being maske
 
 test('WhatsApp autopilot once routes to live one-shot while dry-run stays separate', async () => {
   const calls = [];
+  const commandLogs = [];
   const service = {
     autopilotState: { enabled: false, mode: 'stopped' },
     async publishOnce() { calls.push('live'); return { ok: true, stdout: 'live-started', stderr: '' }; },
@@ -96,20 +97,21 @@ test('WhatsApp autopilot once routes to live one-shot while dry-run stays separa
   const replies = [];
   const ctx = {
     args: ['autopilot', 'once'],
-    app: { nexoraInstagram: service, logger: { info(fields, message) { calls.push({ fields, message }); }, warn() {} } },
+    app: { nexoraInstagram: service, logger: { info(fields, message) { commandLogs.push({ fields, message }); }, warn() {} } },
     async react() {},
     async reply(value) { replies.push(value); return value; }
   };
 
   await nexoraigPlugin.execute(ctx);
-  assert.equal(calls[0].message, 'NEXORA WhatsApp command received');
-  assert.match(calls[0].fields.typedCommand, /autopilot once/);
-  assert.deepEqual(calls.slice(1), ['live']);
+  assert.equal(commandLogs[0].message, 'NEXORA WhatsApp command received');
+  assert.match(commandLogs[0].fields.typedCommand, /autopilot once/);
+  assert.deepEqual(calls, ['live']);
   assert.match(replies[0], /LIVE · ONCE/);
 
   ctx.args = ['autopilot', 'dry-run'];
   await nexoraigPlugin.execute(ctx);
-  assert.deepEqual(calls.slice(1), ['live', { dryRun: true }]);
+  assert.deepEqual(calls, ['live', { dryRun: true }]);
+  assert.equal(commandLogs.length, 2);
   assert.match(replies[1], /DRY-RUN · ONCE/);
   assert.equal(nexoraigPlugin.ownerOnly, true);
 });
