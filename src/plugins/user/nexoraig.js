@@ -20,6 +20,15 @@ export default {
 
   async execute(ctx) {
     const [action = 'status', sub = ''] = ctx.args;
+    const typedCommand = String(ctx.serialized?.text || ['.nexoraig', ...ctx.args].join(' '))
+      .replace(/(password|passwd|token|cookie|secret|session)\\s*([:=]\\s*)[^\\s]+/gi, '$1$2[REDACTED]')
+      .slice(0, 320);
+    ctx.app.logger.info({
+      component: 'NEXORA', source: 'whatsapp', typedCommand,
+      senderName: String(ctx.senderName || 'unknown').slice(0, 80),
+      senderId: ctx.senderId, chatId: ctx.chatId,
+      chatType: ctx.serialized?.isGroup ? 'group' : 'private', action, subcommand: sub || null
+    }, 'NEXORA WhatsApp command received');
     const service = ctx.app.nexoraInstagram;
     try {
       if (action === 'help') return ctx.reply([
