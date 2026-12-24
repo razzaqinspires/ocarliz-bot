@@ -6,7 +6,6 @@ const redact = {
   paths: ['*.password', '*.token', '*.apiKey', 'authState.creds', 'pairingCode'],
   censor: '[REDACTED]'
 };
-
 const RESET = '\x1b[0m';
 const colors = {
   10: '\x1b[38;2;145;160;180m',
@@ -16,6 +15,7 @@ const colors = {
   50: '\x1b[38;2;255;105;125m',
   60: '\x1b[1;38;2;255;65;105m'
 };
+const levelNames = { 10: 'TRACE', 20: 'DEBUG', 30: 'INFO ', 40: 'WARN ', 50: 'ERROR', 60: 'FATAL' };
 
 function spectrum(value) {
   const chars = [...String(value)];
@@ -27,20 +27,11 @@ function spectrum(value) {
     const rgb = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0]
       : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma]
         : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
-    const [r, g, b] = rgb.map(channel => Math.round(channel * 255));
-    return `\x1b[38;2;${r};${g};${b}m${char}${RESET}`;
+    const r = Math.round(rgb[0] * 255), g = Math.round(rgb[1] * 255), b = Math.round(rgb[2] * 255);
+    return '\x1b[38;2;' + r + ';' + g + ';' + b + 'm' + char + RESET;
   }).join('');
 }
-const levelNames = {
-  10: 'TRACE',
-  20: 'DEBUG',
-  30: 'INFO ',
-  40: 'WARN ',
-  50: 'ERROR',
-  60: 'FATAL'
-};
 
-// Small built-in TTY formatter: no pino-pretty dependency or lockfile drift.
 const prettyStream = new Writable({
   write(chunk, encoding, callback) {
     try {
@@ -52,17 +43,15 @@ const prettyStream = new Writable({
         const timestamp = entry.time ? new Date(entry.time).toLocaleTimeString() : new Date().toLocaleTimeString();
         const message = String(entry.msg || '');
         const context = { ...entry };
-        delete context.level;
-        delete context.time;
-        delete context.msg;
-        delete context.pid;
-        delete context.hostname;
+        delete context.level; delete context.time; delete context.msg; delete context.pid; delete context.hostname;
         const details = Object.keys(context).length ? ' ' + JSON.stringify(context) : '';
         const color = colors[level] || '';
         const label = spectrum('[OCARLIZ]');
         const timeColor = '\x1b[38;2;115;175;205m';
-        const reset = RESET;
-        process.stdout.write(`${timeColor}${timestamp}${reset} ${label} ${color}${levelNames[level] || 'LOG  '}${reset} ${message}${details ? `\x1b[38;2;175;190;205m${details}${reset}` : ''}\n`);
+        const detailColor = '\x1b[38;2;175;190;205m';
+        process.stdout.write(timeColor + timestamp + RESET + ' ' + label + ' '
+          + color + (levelNames[level] || 'LOG  ') + RESET + ' ' + message
+          + (details ? detailColor + details + RESET : '') + '\n');
       }
       callback();
     } catch (error) {
@@ -72,7 +61,10 @@ const prettyStream = new Writable({
 });
 
 const colorAllowed = process.env.NO_COLOR === undefined || process.env.NO_COLOR === '';
-const usePretty = colorAllowed && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR && process.env.FORCE_COLOR !== '0')) && config.logging.pretty;
+const usePretty = colorAllowed
+  && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR && process.env.FORCE_COLOR !== '0'))
+  && config.logging.pretty;
+
 export const logger = pino({
   level: config.logging.level,
   redact,
