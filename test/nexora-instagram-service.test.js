@@ -115,7 +115,7 @@ test('WhatsApp autopilot once routes to live one-shot while dry-run stays separa
 
 test('NEXORA service forwards child stdout and stderr as structured live log events', async t => {
   const root = await createNexoraFixture(t);
-  await fs.writeFile(path.join(root, 'src', 'cli.js'), "process.stdout.write('DISCOVERY STEP\\n'); process.stderr.write('PROVIDER WARNING\\n');\\n");
+  await fs.writeFile(path.join(root, 'src', 'cli.js'), "process.stdout.write('DISCOVERY STEP\n'); process.stderr.write('PROVIDER WARNING\n');\n");
   const events = [];
   const service = new NexoraInstagramService({
     config: { nexoraInstagram: { enabled: true, root } },
