@@ -23,7 +23,7 @@ async function createNexoraFixture(t) {
   await fs.writeFile(path.join(root, 'assets', 'xarvionex-lockup.png'), 'fixture');
   await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-SemiBold.ttf'), 'fixture');
   await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-OFL.txt'), 'fixture');
-  await fs.writeFile(path.join(root, 'src', 'cli.js'), `
+  await fs.writeFile(path.join(root, 'src', 'cli.js'), String.raw`process.stdout.write('DISCOVERY STEP\n'); process.stderr.write('PROVIDER WARNING\n');`);
 const args = process.argv.slice(2);
 process.stdout.write(JSON.stringify(args));
 if (args.includes('--once') && process.env.NEXORA_FIXTURE_GATE_DISABLED === '1') {
