@@ -7,6 +7,10 @@ import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
+function normalizedMentionJid(value) {
+  return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
+}
+
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
@@ -102,9 +106,9 @@ export class MessageHandler {
       || message.message?.imageMessage?.contextInfo
       || message.message?.videoMessage?.contextInfo
       || {};
-    const quoted = [content.participant, content.remoteJid].filter(Boolean);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    return quoted.some(value => botIds.some(bot => value === bot || value.split('@')[0] === String(bot).split('@')[0]));
+    const quoted = [content.participant, content.remoteJid].filter(Boolean).map(normalizedMentionJid);
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    return quoted.some(value => botIds.includes(value));
   }
   #isAiChatEnabled() {
     const settings = this.app.databases.get('owner-config').get('global', {});
@@ -138,8 +142,9 @@ export class MessageHandler {
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    serialized.isBotMentioned = serialized.isBotMentioned
+      || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
     // Group membership snapshot and the global contact index are maintained
