@@ -151,11 +151,8 @@ function avatar(ctx, image, box, profile = {}) {
     ctx.lineTo(cx - radius * .48, cy + radius);
     ctx.closePath();
     ctx.fill();
-    const initials = String(profile.name || 'O').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
-    text(ctx, initials || 'O', cx, cy + radius * .78, {
-      size: Math.max(24, Math.round(radius * .16)), align: 'center', maxWidth: radius * 1.2,
-      color: '#ffffff', weight: '700'
-    });
+    // Keep the generated fallback as a clean silhouette. Drawing initials at
+    // the lower edge overlaps the shoulders and produced a stray "0" glyph.
   }
   ctx.restore();
 }
@@ -190,8 +187,10 @@ function card(ctx, box, title, lines, accent = '#79DDF2', options = {}) {
   if (!box) return;
   const safe = Boolean(options.safe);
   const s = boxSize(box);
-  const x = box.x + (safe ? 0 : 24);
-  const width = Math.max(40, s.width - (safe ? 4 : 45));
+  // Supplied artwork already contains decorative icons at the left edge of
+  // each capsule. Keep all dynamic text in the clear text lane to their right.
+  const x = box.x + (safe ? 54 : 24);
+  const width = Math.max(40, s.width - (safe ? 60 : 45));
   const titleY = box.y + (safe ? 15 : 28);
   const firstLineY = box.y + (safe ? 49 : 63);
   const titleSize = options.titleSize || 20;
@@ -272,10 +271,10 @@ function drawType2(ctx, p, coords, avatarImage) {
   const header = r.header_center;
   if (header) {
     text(ctx, 'OCARLIZ BOT', header.x + header.width / 2, header.y + header.height * .61, {
-      size: 40, align: 'center', maxWidth: header.width - 100, weight: '700'
+      size: 66, align: 'center', maxWidth: header.width - 120, weight: '700'
     });
     text(ctx, 'by Arifi Razzaq', header.x + header.width / 2, header.y + header.height * .79, {
-      size: 21, align: 'center', maxWidth: header.width - 100, color: '#C3D5ED', weight: '400'
+      size: 30, align: 'center', maxWidth: header.width - 120, color: '#C3D5ED', weight: '400'
     });
   }
 
@@ -292,15 +291,15 @@ function drawType2(ctx, p, coords, avatarImage) {
   }
 
   const emblem = r.rank_emblem_slot;
-  const rankTextX = emblem ? emblem.x + emblem.width + 36 : 940;
-  text(ctx, 'RANK ' + p.rank, rankTextX, 544, { size: 31, color: '#FFD58B', maxWidth: 360, weight: '700' });
+  const rankTextX = emblem ? emblem.x + emblem.width + 104 : 1008;
+  text(ctx, 'RANK ' + p.rank, rankTextX, 544, { size: 31, color: '#FFD58B', maxWidth: 330, weight: '700' });
   const levelSlot = r.rank_metric_slot || { x: 1360, y: 488, width: 368, height: 112 };
   const xpSlot = r.rank_tier_slot || { x: 1840, y: 488, width: 416, height: 112 };
-  text(ctx, 'LEVEL ' + p.level, levelSlot.x + 82, levelSlot.y + levelSlot.height / 2, {
-    size: 30, align: 'left', maxWidth: levelSlot.width - 90, weight: '700'
+  text(ctx, 'LEVEL ' + p.level, levelSlot.x + 132, levelSlot.y + levelSlot.height / 2, {
+    size: 30, align: 'left', maxWidth: levelSlot.width - 142, weight: '700'
   });
-  text(ctx, 'TOTAL XP ' + Number(p.totalXp).toLocaleString('id-ID'), xpSlot.x + 82, xpSlot.y + xpSlot.height / 2, {
-    size: 26, align: 'left', maxWidth: xpSlot.width - 90, weight: '600'
+  text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP', xpSlot.x + 132, xpSlot.y + xpSlot.height / 2, {
+    size: 28, align: 'left', maxWidth: xpSlot.width - 142, weight: '600'
   });
 
   const xpTrack = r.xp_progress_bar;
@@ -323,10 +322,10 @@ function drawType2(ctx, p, coords, avatarImage) {
 
   const secondary = safe.secondary_cards || [];
   const details = [
-    ['AI RELATIONSHIP', ['Closeness ' + p.closeness, 'Level ' + p.relationship, p.mood]],
+    ['AI RELATIONSHIP', [String(p.closeness), 'Level ' + p.relationship, p.mood]],
     ['PREMIUM', [p.premiumStatus, p.premiumRemaining, p.premiumExpiry]],
-    ['ACCOUNT SAFETY', ['Warnings ' + p.warnings + '/' + p.warningLimit]],
-    ['PLAYER IDENTITY', [p.name, p.jid]]
+    ['ACCOUNT SAFETY', [p.warnings + ' / ' + p.warningLimit]],
+    ['PLAYER IDENTITY', [p.skinTier || 'STARTER', p.premiumRemaining || '—', p.premiumExpiry || '—']]
   ];
   details.forEach((entry, index) => {
     const slot = secondary[index] || r.secondary_cards?.[index];
@@ -334,6 +333,17 @@ function drawType2(ctx, p, coords, avatarImage) {
       safe: true, titleSize: 19, lineSize: 17, lineGap: 24
     });
   });
+
+  const safety = safe.account_safety_bar || r.account_safety_bar;
+  if (safety) {
+    const safetyBox = fitBox(safety);
+    const safetyValue = Number(p.warnings || 0) >= Number(p.warningLimit || 5)
+      ? 'ACCOUNT LOCK RISK'
+      : String(p.warnings || 0) + ' / ' + String(p.warningLimit || 5) + ' WARNINGS  •  ' + (Number(p.warnings || 0) >= 3 ? 'CAUTION' : 'SAFE');
+    text(ctx, safetyValue, safetyBox.x + 58, safetyBox.y + safetyBox.height / 2, {
+      size: 27, maxWidth: safetyBox.width - 90, weight: '700', color: Number(p.warnings || 0) >= 3 ? '#FFC27D' : '#D9F4FF'
+    });
+  }
 
   const footer = safe.footer_plate || r.footer_plate;
   if (footer) {
