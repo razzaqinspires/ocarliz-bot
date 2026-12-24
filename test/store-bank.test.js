@@ -39,8 +39,11 @@ function setup() {
         { type: 1, number: 1, id: '01_cyberpunk_nexus', file: 'a.png', animated: false },
         { type: 1, number: 2, id: '02_aurora_glass', file: 'b.png', animated: false },
         { type: 1, number: 3, id: '03_royal_fantasy', file: 'c.png', animated: false },
+        { type: 1, number: 13, id: '13_celestial_phoenix', file: 'f.png', animated: false },
+        { type: 2, number: 1, id: '01_crimson_dragon', file: 'g.png', animated: false },
         { type: 2, number: 11, id: '11_frostborne', file: 'd.png', animated: false },
-        { type: 2, number: 12, id: '12_sakura_blossom', file: 'e.png', animated: false }
+        { type: 2, number: 12, id: '12_sakura_blossom', file: 'e.png', animated: false },
+        { type: 3, number: 26, id: '26_singularity_crown', file: 'h.gif', animated: true }
       ];
     },
     async resolveProfileSkin(type, number) {
