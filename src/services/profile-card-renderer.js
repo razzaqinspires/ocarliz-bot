@@ -269,6 +269,16 @@ function drawType2(ctx, p, coords, avatarImage) {
     : { x: 72, y: 378, width: 540, height: 540 };
   avatar(ctx, avatarImage, avatarBox, p);
 
+  const header = r.header_center;
+  if (header) {
+    text(ctx, 'OCARLIZ BOT', header.x + header.width / 2, header.y + header.height * .61, {
+      size: 40, align: 'center', maxWidth: header.width - 100, weight: '700'
+    });
+    text(ctx, 'by Arifi Razzaq', header.x + header.width / 2, header.y + header.height * .79, {
+      size: 21, align: 'center', maxWidth: header.width - 100, color: '#C3D5ED', weight: '400'
+    });
+  }
+
   const identity = safe.identity_bar || r.identity_bar;
   if (identity) {
     const width = identity.width || identity.w;
@@ -330,7 +340,7 @@ function drawType2(ctx, p, coords, avatarImage) {
     const width = footer.width || footer.w;
     const height = footer.height || footer.h;
     text(ctx, 'OCARLIZ BOT  •  PLAYER IDENTITY',
-      footer.x + width / 2, footer.y + height / 2,
+      footer.x + width / 2, footer.y + height * .92,
       { size: 22, align: 'center', maxWidth: width - 48, weight: '600' });
   }
 }
