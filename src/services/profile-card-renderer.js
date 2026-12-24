@@ -539,14 +539,14 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
   text(ctx, filterType ? 'TYPE ' + filterType + ' COLLECTION' : 'YOUR OWNED SKINS', 980, 728, {
     size: 16, color: '#83dfff', weight: '700', maxWidth: 560
   });
-  visible.forEach((item, index) => {
+  for (const [index, item] of visible.entries()) {
     const x = 980 + index * 138;
     const image = item.sku === selected?.sku ? preview : await loadSkinPreview(item);
     drawCover(ctx, image, x, 756, 118, 88, 12);
     ctx.strokeStyle = item.sku === selected?.sku ? '#75e0ff' : 'rgba(150,190,220,.38)';
     ctx.lineWidth = item.sku === selected?.sku ? 3 : 1;
     ctx.beginPath(); ctx.roundRect(x, 756, 118, 88, 12); ctx.stroke();
-  });
+  }
 
   text(ctx, String(selected?.name || 'PROFILE COSMETICS').toUpperCase(), 86, 770, {
     size: 24, color: '#ffffff', weight: '700', maxWidth: 780
@@ -555,43 +555,6 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     size: 15, color: '#9fbad2', weight: '400', maxWidth: 560
   });
   return canvas.toBuffer('image/png');
-}
-
-export async function renderProfileCard(profile) {
-  const type = Number(profile.type || 1);
-  const config = configFor(type);
-  const skin = await resolveProfileSkin(type, profile.skinSelection || profile.skinId || 1);
-  const coordsFile = path.join(ROOT, config.coords);
-  const coords = existsSync(coordsFile) ? JSON.parse(await fs.readFile(coordsFile, 'utf8')) : { regions: {} };
-  const overlay = await createOverlay(profile, type, coords);
-  if (type === 1) {
-    const canvas = createCanvas(WIDTH, HEIGHT), ctx = canvas.getContext('2d');
-    ctx.drawImage(await loadImage(skin.path), 0, 0, WIDTH, HEIGHT);
-    ctx.drawImage(await loadImage(overlay), 0, 0);
-    return { kind: 'image', buffer: canvas.toBuffer('image/png'), skin };
-  }
-  try {
-    const buffer = await composeAnimated(skin.path, overlay, type, profile);
-    return { kind: 'video', buffer, mimeType: 'video/mp4', skin };
-  } catch (error) {
-    const poster = skin.path.replace(/\.gif$/i, '_poster.png');
-    if (type === 2 || existsSync(poster)) {
-      const canvas = createCanvas(WIDTH, HEIGHT), ctx = canvas.getContext('2d');
-      ctx.drawImage(await loadImage(type === 2 ? skin.path : poster), 0, 0, WIDTH, HEIGHT);
-      ctx.drawImage(await loadImage(overlay), 0, 0);
-      if (type === 2) {
-        const badgePath = path.join(ROOT, 'rank-badges', String(profile.rank || 'BRONZE').toLowerCase() + '.png');
-        if (existsSync(badgePath)) {
-          const badgeImage = await loadImage(badgePath);
-          const scale = Math.min(192 / badgeImage.width, 110 / badgeImage.height);
-          const badgeWidth = badgeImage.width * scale, badgeHeight = badgeImage.height * scale;
-          ctx.drawImage(badgeImage, 704 + (192 - badgeWidth) / 2, 487 + (110 - badgeHeight) / 2, badgeWidth, badgeHeight);
-        }
-      }
-      return { kind: 'image', buffer: canvas.toBuffer('image/png'), skin, warning: 'FFmpeg unavailable; static fallback used.' };
-    }
-    throw new Error('FFmpeg diperlukan untuk skin GIF Type ' + type + '. ' + error.message);
-  }
 }
 
 export async function renderProfileCard(profile) {
