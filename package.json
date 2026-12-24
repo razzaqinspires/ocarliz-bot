@@ -11,7 +11,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "check": "node scripts/check.mjs",
-    "test": "node --test",
+    "test": "node scripts/run-tests.mjs",
     "pair": "node src/index.js --pair",
     "menu:assets:check": "node scripts/check-menu-assets.mjs",
     "nexora:setup": "node scripts/setup-nexora-engine.mjs",
