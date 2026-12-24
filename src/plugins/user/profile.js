@@ -22,7 +22,7 @@ async function resolveAvatarUrl(ctx) {
     serialized.senderAlternate,
     ctx.senderId,
     serialized.senderLid
-  ].map(value => String(value || '').trim()).filter(Boolean);
+  ].map(value => String(value || '').trim().replace(/:\d+@/, '@')).filter(Boolean);
 
   // Baileys v7 caches known LID ↔ PN pairs from message traffic. Resolve only
   // through that verified cache; never manufacture a phone number from a LID.
