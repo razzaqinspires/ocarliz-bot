@@ -485,3 +485,8 @@ The owner command directory lists the NEXORA integration and its supported subco
 ```
 
 The integration is owner-only. Login is performed in the NEXORA host terminal; WhatsApp Autopilot remains dry-run only and does not publish to Instagram.
+
+
+## NEXORA terminal and background logging
+
+The NEXORA Instagram integration forwards child-process stdout and stderr to the Ocarliz terminal in real time. Each operation has a correlation ID and start/finish records with elapsed time, exit status, signal, and timeout information. The logger uses ANSI true-color severity labels and a spectrum-gradient OCARLIZ tag when the terminal supports color. Use `NO_COLOR=1` to disable ANSI output or `FORCE_COLOR=1` to force it. NEXORA command events from WhatsApp include the typed command, sender, and chat context; common credential-like values are redacted. Child output is sanitized before forwarding and remains available in the WhatsApp response. This does not alter Instagram publishing or permission policy.
