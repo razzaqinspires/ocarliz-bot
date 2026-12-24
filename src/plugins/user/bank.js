@@ -16,6 +16,7 @@ export default {
   description: 'Bank OCARLIZ: rekening tabungan pemain, wallet transfer, dan treasury Store.',
   capabilities: ['database-heavy'],
   complexity: 2,
+  freeEnergy: true,
   async execute(ctx) {
     const action = String(ctx.args[0] || 'balance').toLowerCase();
     const bank = ctx.app.bank;
