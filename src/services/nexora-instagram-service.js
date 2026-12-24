@@ -91,8 +91,8 @@ export class NexoraInstagramService {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        forward('stdout', stdoutPending, true);
-        forward('stderr', stderrPending, true);
+        forward('stdout', '', true);
+        forward('stderr', '', true);
         if (this.child === child) this.child = null;
         const output = { ...result, stdout: cleanOutput(stdout, maxOutput), stderr: cleanOutput(stderr, maxOutput) };
         this.logger.info({ runId, component: 'NEXORA', ok: output.ok, code: output.code, signal: output.signal || null, timedOut: Boolean(output.timedOut), durationMs: Date.now() - startedAt }, 'NEXORA child process finished');
@@ -106,8 +106,8 @@ export class NexoraInstagramService {
       timer.unref?.();
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
-      child.stdout.on('data', chunk => { stdout = (stdout + chunk).slice(-maxOutput); forward('stdout', chunk); });
-      child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-maxOutput); forward('stderr', chunk); });
+      child.stdout.on('data', chunk => { if (settled) return; stdout = (stdout + chunk).slice(-maxOutput); forward('stdout', chunk); });
+      child.stderr.on('data', chunk => { if (settled) return; stderr = (stderr + chunk).slice(-maxOutput); forward('stderr', chunk); });
       child.once('error', error => {
         this.logger.error({ runId, component: 'NEXORA', err: error }, 'NEXORA child process spawn failed');
         finish({ ok: false, code: 127, error: error.message, timedOut: false });
