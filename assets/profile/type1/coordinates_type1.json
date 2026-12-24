@@ -1,0 +1,271 @@
+{
+  "type": "OCARLIZ_PROFILE_TYPE_1_QHD_V5",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "unit": "px",
+    "origin": "top-left"
+  },
+  "layout_policy": "All 23 Type 1 skins share identical geometry. Dynamic text, avatar, rank emblem and XP fill are rendered by Canvas. Backgrounds contain no member-specific text or progress fill.",
+  "regions": {
+    "header": {
+      "x": 720,
+      "y": 105,
+      "width": 1120,
+      "height": 185,
+      "text_box": {
+        "x": 790,
+        "y": 145,
+        "width": 980,
+        "height": 115
+      }
+    },
+    "avatar": {
+      "x": 170,
+      "y": 240,
+      "width": 460,
+      "height": 460,
+      "shape": "circle",
+      "fit": "cover"
+    },
+    "identity": {
+      "x": 735,
+      "y": 335,
+      "width": 1100,
+      "height": 140,
+      "fields": {
+        "member_name": {
+          "x": 790,
+          "y": 355,
+          "width": 980,
+          "height": 58
+        },
+        "phone_jid": {
+          "x": 790,
+          "y": 415,
+          "width": 980,
+          "height": 40
+        }
+      }
+    },
+    "progression": {
+      "x": 735,
+      "y": 495,
+      "width": 1100,
+      "height": 130,
+      "fields": {
+        "rank_level": {
+          "x": 785,
+          "y": 510,
+          "width": 1000,
+          "height": 42
+        },
+        "xp_summary": {
+          "x": 785,
+          "y": 558,
+          "width": 1000,
+          "height": 42
+        }
+      }
+    },
+    "rank_emblem": {
+      "x": 2000,
+      "y": 355,
+      "width": 290,
+      "height": 240,
+      "fit": "contain",
+      "policy": "EMPTY_DYNAMIC_BADGE_SLOT",
+      "asset_manifest": "rank-badges/manifest.json"
+    },
+    "xp_progress": {
+      "x": 800,
+      "y": 690,
+      "width": 1510,
+      "height": 30,
+      "shape": "rounded-horizontal-track",
+      "policy": "EMPTY_TRACK_NO_STATIC_FILL",
+      "fill_direction": "left-to-right",
+      "fill_source": "currentXp / requiredXp"
+    },
+    "resources": {
+      "energy": {
+        "card": {
+          "x": 110,
+          "y": 800,
+          "width": 740,
+          "height": 135
+        },
+        "icon": {
+          "x": 170,
+          "y": 868,
+          "size": 40,
+          "type": "bolt"
+        },
+        "text": {
+          "x": 235,
+          "y": 820,
+          "width": 570,
+          "height": 95
+        }
+      },
+      "coins": {
+        "card": {
+          "x": 910,
+          "y": 800,
+          "width": 740,
+          "height": 135
+        },
+        "icon": {
+          "x": 970,
+          "y": 868,
+          "size": 40,
+          "type": "coins"
+        },
+        "text": {
+          "x": 1035,
+          "y": 820,
+          "width": 570,
+          "height": 95
+        }
+      },
+      "points": {
+        "card": {
+          "x": 1710,
+          "y": 800,
+          "width": 740,
+          "height": 135
+        },
+        "icon": {
+          "x": 1770,
+          "y": 868,
+          "size": 40,
+          "type": "star"
+        },
+        "text": {
+          "x": 1835,
+          "y": 820,
+          "width": 570,
+          "height": 95
+        }
+      }
+    },
+    "activity": {
+      "card": {
+        "x": 110,
+        "y": 970,
+        "width": 740,
+        "height": 145
+      },
+      "icon": {
+        "x": 170,
+        "y": 1042,
+        "size": 38,
+        "type": "terminal"
+      },
+      "text": {
+        "x": 235,
+        "y": 990,
+        "width": 570,
+        "height": 105
+      }
+    },
+    "ai_relationship": {
+      "card": {
+        "x": 910,
+        "y": 970,
+        "width": 740,
+        "height": 145
+      },
+      "icon": {
+        "x": 970,
+        "y": 1042,
+        "size": 38,
+        "type": "heart"
+      },
+      "text": {
+        "x": 1035,
+        "y": 990,
+        "width": 570,
+        "height": 105
+      }
+    },
+    "premium_membership": {
+      "card": {
+        "x": 1710,
+        "y": 970,
+        "width": 740,
+        "height": 145
+      },
+      "icon": {
+        "x": 1770,
+        "y": 1042,
+        "size": 38,
+        "type": "crown"
+      },
+      "text": {
+        "x": 1835,
+        "y": 990,
+        "width": 570,
+        "height": 105
+      }
+    },
+    "account_safety": {
+      "card": {
+        "x": 110,
+        "y": 1160,
+        "width": 2340,
+        "height": 125
+      },
+      "icon": {
+        "x": 170,
+        "y": 1220,
+        "size": 42,
+        "type": "shield"
+      },
+      "text": {
+        "x": 235,
+        "y": 1180,
+        "width": 2160,
+        "height": 85
+      }
+    },
+    "footer": {
+      "x": 720,
+      "y": 1300,
+      "width": 1120,
+      "height": 50
+    }
+  },
+  "dynamic_fields": [
+    "bot_title",
+    "creator_credit",
+    "member_name",
+    "phone_jid",
+    "avatar",
+    "rank",
+    "level",
+    "xp_current",
+    "xp_required",
+    "xp_progress_percent",
+    "energy_percent",
+    "coins",
+    "points",
+    "command_usage",
+    "messages",
+    "ai_closeness",
+    "relationship_level",
+    "ai_mood",
+    "premium_status",
+    "premium_remaining",
+    "premium_expiry",
+    "warnings",
+    "warning_limit",
+    "footer_brand"
+  ],
+  "rules": {
+    "rank_badge": "Mount rank badge PNG dynamically into regions.rank_emblem; background slot is intentionally empty.",
+    "xp": "Draw XP fill at runtime inside regions.xp_progress; background track is empty.",
+    "icons": "All semantic non-rank icons are included: bolt, coins, star, terminal, heart, crown, shield.",
+    "text": "No member text or labels are baked into template PNGs."
+  }
+}
