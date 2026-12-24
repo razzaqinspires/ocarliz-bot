@@ -10,7 +10,7 @@ function methodRows(orderId, methods) {
 
 export default {
   name: 'premium',
-  aliases: ['vip', 'membership'],
+  aliases: ['vip', 'membership', 'upgrade'],
   category: 'USER',
   usage: '[status|buy <hari>|custom <hari>|pay <invoice> <metode>|paid <invoice> <referensi>]',
   description: 'Pusat membership premium: paket fleksibel, diskon durasi, pembayaran, dan status langganan.',
