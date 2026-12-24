@@ -50,6 +50,12 @@ function setup() {
       const item = (await this.listProfileSkins()).find(entry => entry.type === Number(type) && entry.number === Number(number));
       if (!item) throw new Error('Not found');
       return item;
+    },
+    listProfileFonts() { return [{ id: 'inter', label: 'Inter' }, { id: 'lato', label: 'Lato' }, { id: 'dejavu', label: 'DejaVu Sans' }]; },
+    resolveProfileFont(value) {
+      const key = String(value || '').toLowerCase();
+      if (!['inter', 'lato', 'dejavu'].includes(key)) throw new RangeError('Font tidak dikenal.');
+      return key;
     }
   };
   const bank = new BankService(databases, { info() {}, warn() {}, error() {} });
@@ -140,4 +146,14 @@ test('charged Store purchase is recovered and granted without another wallet deb
   assert.equal((await bank.transaction(payment.transactionId)).status, 'completed');
   assert.equal(economy.get('user-1').coins, 4650);
   assert.equal((await bank.treasuryLedger()).treasuryCoins, 350);
+});
+
+
+test('profile font preference is validated and persisted per user', async () => {
+  const { store, users } = setup();
+  const selected = await store.setProfileFont('user-1', 'lato');
+  assert.equal(selected.font, 'lato');
+  assert.equal(selected.label, 'Lato');
+  assert.equal(users.get('user-1').profileFont, 'lato');
+  assert.throws(() => store.canvas.resolveProfileFont('comic-sans'), /Font tidak dikenal/);
 });
