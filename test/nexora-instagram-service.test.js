@@ -23,7 +23,7 @@ async function createNexoraFixture(t) {
   await fs.writeFile(path.join(root, 'assets', 'xarvionex-lockup.png'), 'fixture');
   await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-SemiBold.ttf'), 'fixture');
   await fs.writeFile(path.join(root, 'assets', 'fonts', 'SpaceGrotesk-OFL.txt'), 'fixture');
-  await fs.writeFile(path.join(root, 'src', 'cli.js'), String.raw`process.stdout.write('DISCOVERY STEP\n'); process.stderr.write('PROVIDER WARNING\n');`);
+  await fs.writeFile(path.join(root, 'src', 'cli.js'), `
 const args = process.argv.slice(2);
 process.stdout.write(JSON.stringify(args));
 if (args.includes('--once') && process.env.NEXORA_FIXTURE_GATE_DISABLED === '1') {
@@ -119,7 +119,7 @@ test('WhatsApp autopilot once routes to live one-shot while dry-run stays separa
 
 test('NEXORA service forwards child stdout and stderr as structured live log events', async t => {
   const root = await createNexoraFixture(t);
-  await fs.writeFile(path.join(root, 'src', 'cli.js'), "process.stdout.write('DISCOVERY STEP\\n'); process.stderr.write('PROVIDER WARNING\\n');\\n");
+  await fs.writeFile(path.join(root, 'src', 'cli.js'), "process.stdout.write('DISCOVERY STEP\\\\n'); process.stderr.write('PROVIDER WARNING\\\\n');");
   const events = [];
   const service = new NexoraInstagramService({
     config: { nexoraInstagram: { enabled: true, root } },
