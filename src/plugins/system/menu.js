@@ -200,7 +200,7 @@ export default {
             title: 'Informasi penting',
             rows: [
               { title: 'Store', description: 'Beli profile skin menggunakan koin', id: '.store' },
-              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.premium' },
+              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.upgrade' },
               { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: '.loadout' }
             ]
           }]
