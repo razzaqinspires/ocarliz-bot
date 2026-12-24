@@ -130,6 +130,8 @@ export class StoreService {
   }
 
   async purchase(userId, skuOrType, number = null, userName = 'Pengguna') {
+    await this.bank.recoverPending();
+    await this.recoverPending();
     return this.#locked(userId, async () => {
       await this.ensureUser(userId, userName);
       const item = await this.getItem(skuOrType, number);
