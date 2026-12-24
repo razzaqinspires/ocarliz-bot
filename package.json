@@ -14,7 +14,8 @@
     "test": "node --test",
     "pair": "node src/index.js --pair",
     "menu:assets:check": "node scripts/check-menu-assets.mjs",
-    "nexora:setup": "node scripts/setup-nexora-engine.mjs"
+    "nexora:setup": "node scripts/setup-nexora-engine.mjs",
+    "profile:assets:install": "node scripts/install-profile-assets.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",
