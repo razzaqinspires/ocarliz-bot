@@ -30,6 +30,7 @@ export function isNexoraIntegrationEnabled(config = {}) {
 
 function cleanOutput(value, max = 10000) {
   return String(value || '')
+    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
     .replace(/(password|passwd|token|cookie|authorization|api[_-]?key|secret|session(?:_id)?)\s*([:=]\s*)[^\s,;]+/gi, '$1$2[REDACTED]')
