@@ -490,3 +490,14 @@ The integration is owner-only. Login is performed in the NEXORA host terminal; W
 ## NEXORA terminal and background logging
 
 The NEXORA Instagram integration forwards child-process stdout and stderr to the Ocarliz terminal in real time. Each operation has a correlation ID and start/finish records with elapsed time, exit status, signal, and timeout information. The logger uses ANSI true-color severity labels and a spectrum-gradient OCARLIZ tag when the terminal supports color. Use `NO_COLOR=1` to disable ANSI output or `FORCE_COLOR=1` to force it. NEXORA command events from WhatsApp include the typed command, sender, and chat context; common credential-like values are redacted. Child output is sanitized before forwarding and remains available in the WhatsApp response. This does not alter Instagram publishing or permission policy.
+
+
+### Refresh managed NEXORA CLI source
+
+The engine installer pins the NEXORA source snapshot to a full commit SHA. Existing engine files are preserved by default. To explicitly refresh only the managed CLI entrypoint and terminal logger while retaining local config, sessions, queue, downloads, and media, run from the Ocarliz repository:
+
+```bash
+NEXORA_UPDATE_MANAGED_SOURCE=1 NEXORA_SKIP_RUNTIME_INSTALL=1 npm run nexora:setup
+```
+
+Before replacing either managed source file, the installer creates a separate `.backup-before-nexora-<timestamp>-<pid>` copy. It does not delete those backups. `NEXORA_SKIP_RUNTIME_INSTALL=1` avoids changing the existing Node/Python environments during a source-only refresh; dependency installation can be handled separately after checking the supported Python version.
