@@ -191,6 +191,22 @@ export default {
 
     // Classic WhatsApp message: one image banner with the complete text directory.
     // No carouselMessage, native-flow buttons, or extra interactive messages.
-    await ctx.reply(body, banner ? { image: banner, footer } : { footer });
+    const quickAccess = {
+      nativeButtons: [{
+        name: 'single_select',
+        buttonParamsJson: JSON.stringify({
+          title: 'Player Center',
+          sections: [{
+            title: 'Informasi penting',
+            rows: [
+              { title: 'Store', description: 'Beli profile skin menggunakan koin', id: '.store' },
+              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.premium' },
+              { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: '.loadout' }
+            ]
+          }]
+        })
+      }]
+    };
+    await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess });
   }
 };
