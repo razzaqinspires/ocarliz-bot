@@ -284,30 +284,6 @@ async function composeAnimated(background, overlay, type, profile) {
   }
 }
 
-export async function listProfileSkins(type = null) {
-  const selectedTypes = type == null ? [1, 2, 3, 4, 5] : [Number(type)];
-  const output = [];
-  for (const currentType of selectedTypes) {
-    const config = configFor(currentType);
-    const dir = path.join(ROOT, config.folder);
-    if (!existsSync(dir)) continue;
-    const names = (await fs.readdir(dir)).filter(name => name.startsWith(config.prefix) && name.endsWith(config.ext)).sort();
-    names.forEach((file, index) => output.push({
-      type: currentType, number: index + 1,
-      id: file.slice(config.prefix.length, -config.ext.length),
-      file, animated: config.ext === '.gif', path: path.join(dir, file)
-    }));
-  }
-  return output;
-}
-export async function resolveProfileSkin(type, selection = 1) {
-  const skins = await listProfileSkins(type);
-  if (!skins.length) throw new Error('Aset Profile Type ' + type + ' belum terpasang. Jalankan npm run profile:assets:install terlebih dahulu.');
-  const value = String(selection || '1').trim().toLowerCase();
-  const found = /^\d+$/.test(value) ? skins[Number(value) - 1] : skins.find(item => item.id.toLowerCase() === value);
-  if (!found) throw new Error('Skin tidak ditemukan. Gunakan .profile skin list ' + type + '.');
-  return found;
-}
 export async function renderProfileCard(profile) {
   const type = Number(profile.type || 1);
   const config = configFor(type);
