@@ -216,3 +216,19 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `npm ci`, `npm run check`, and `npm test` all passed.
 - CI does not run Instagram login, media download, queue production mutation, or publication.
 - The user's existing Termux checkout has not yet pulled this repair. Next action: fetch/fast-forward the branch, run `npm run nexora:setup` to add only missing source files, then run `npm test` again. Confirm the selected engine path contains the copied session without displaying its contents.
+
+
+## 2026-12-24 — NEXORA spectrum logging and background output
+
+### Implemented on `feature/nexora-spectrum-logging`
+- Terminal logger upgraded to ANSI true-color 24-bit with spectrum gradient on the OCARLIZ label and severity-specific colors.
+- NEXORA WhatsApp command entry logs typed command (with common credential-like values redacted), sender identity, chat context, and subcommand.
+- NEXORA child process now receives a run ID; start, stdout/stderr lines, timeout, spawn errors, exit status, and duration are forwarded to the Ocarliz Pino logger in real time.
+- Child output remains captured for the WhatsApp response while also being streamed to the terminal logger; ANSI/control characters are stripped and credential-like assignments are redacted.
+- No change to NEXORA command allowlist, permission gate, dry-run/live policy, upload worker, or session storage.
+
+### Verification status
+- Added a service test for stdout/stderr streaming and run ID correlation.
+- Automated CI has not yet completed for this branch. Do not claim this feature is verified until GitHub Actions succeeds.
+- No Instagram request, download, or upload was run as part of this logging change.
+- Existing local untracked fonts and all user backups/data remain untouched.
