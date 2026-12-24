@@ -235,7 +235,7 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
   });
   const rankSlot = r.progression?.fields?.rank_level;
   const xpSlot = r.progression?.fields?.xp_summary;
-  if (rankSlot) text(ctx, p.rank + '  •  LEVEL ' + p.level,
+  if (rankSlot) text(ctx, p.rank + '  •  ' + p.level,
     rankSlot.x + 42, rankSlot.y + rankSlot.height / 2, { size: 30, color: '#FFD58B', maxWidth: rankSlot.width - 50, weight: '700' });
   if (xpSlot) text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP',
     xpSlot.x + 42, xpSlot.y + xpSlot.height / 2, { size: 26, maxWidth: xpSlot.width - 50, weight: '600' });
@@ -311,10 +311,10 @@ function drawType2(ctx, p, coords, avatarImage) {
 
   const emblem = r.rank_emblem_slot;
   const rankTextX = emblem ? emblem.x + emblem.width + 104 : 1008;
-  text(ctx, 'RANK ' + p.rank, rankTextX, 544, { size: 31, color: '#FFD58B', maxWidth: 330, weight: '700' });
+  text(ctx, p.rank, rankTextX, 544, { size: 31, color: '#FFD58B', maxWidth: 330, weight: '700' });
   const levelSlot = r.rank_metric_slot || { x: 1360, y: 488, width: 368, height: 112 };
   const xpSlot = r.rank_tier_slot || { x: 1840, y: 488, width: 416, height: 112 };
-  text(ctx, 'LEVEL ' + p.level, levelSlot.x + 132, levelSlot.y + levelSlot.height / 2, {
+  text(ctx, String(p.level), levelSlot.x + 132, levelSlot.y + levelSlot.height / 2, {
     size: 30, align: 'left', maxWidth: levelSlot.width - 142, weight: '700'
   });
   text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP', xpSlot.x + 132, xpSlot.y + xpSlot.height / 2, {
@@ -410,11 +410,11 @@ function drawType4Or5(ctx, p, coords, avatarImage, rankImage) {
   if (r.identity) text(ctx, p.name + '  •  ' + p.jid, r.identity.x + 48, r.identity.y + 52, {
     size: 31, maxWidth: r.identity.width - 96
   });
-  if (r.identityRight) text(ctx, 'RANK ' + p.rank + '  •  LEVEL ' + p.level,
+  if (r.identityRight) text(ctx, p.rank + '  •  ' + p.level,
     r.identityRight.x + 48, r.identityRight.y + r.identityRight.h - 28, {
       size: 24, color: '#FFD58B', maxWidth: r.identityRight.w - 96, weight: '700'
     });
-  if (r.progression) text(ctx, 'LEVEL ' + p.level + '  •  XP ' + p.currentXp + '/' + p.requiredXp,
+  if (r.progression) text(ctx, p.level + '  •  ' + p.currentXp + '/' + p.requiredXp + ' XP',
     r.progression.x + r.progression.w / 2, r.progression.y + r.progression.h / 2 - 15, {
       size: 27, align: 'center', maxWidth: r.progression.w - 80
     });
