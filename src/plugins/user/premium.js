@@ -16,6 +16,7 @@ export default {
   description: 'Pusat membership premium: paket fleksibel, diskon durasi, pembayaran, dan status langganan.',
   capabilities: ['database-heavy'],
   complexity: 3,
+  freeEnergy: true,
   async execute(ctx) {
     const action = String(ctx.args[0] || 'home').toLowerCase();
     const service = ctx.app.premium;
