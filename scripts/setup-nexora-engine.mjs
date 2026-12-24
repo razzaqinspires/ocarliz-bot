@@ -244,7 +244,11 @@ export async function setupNexoraEngine({ projectRoot = path.resolve(path.dirnam
   if (existingRoot) console.log('[NEXORA] Reusing complete local engine at ' + engineRoot + '.');
   else if (candidateRoot) console.log('[NEXORA] Existing engine is incomplete; preserving its session and adding only missing source files.');
   await ensureEngineSource(projectRoot, engineRoot, commit, fetchImpl);
-  await installRuntimeDependencies(engineRoot);
+  if (process.env.NEXORA_SKIP_RUNTIME_INSTALL === '1') {
+    console.log('[NEXORA] Runtime dependency installation skipped by explicit owner setting.');
+  } else {
+    await installRuntimeDependencies(engineRoot);
+  }
   console.log('[NEXORA] Setup completed. No Instagram login, queue operation, download, or publication was started.');
   return engineRoot;
 }
