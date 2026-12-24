@@ -41,10 +41,18 @@ const prettyStream = new Writable({
         try { entry = JSON.parse(line); } catch { process.stdout.write(line + '\n'); continue; }
         const level = Number(entry.level) || 30;
         const timestamp = entry.time ? new Date(entry.time).toLocaleTimeString() : new Date().toLocaleTimeString();
-        const message = String(entry.msg || '');
+        const message = String(entry.msg || '')
+          .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
+          .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+          .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
         const context = { ...entry };
         delete context.level; delete context.time; delete context.msg; delete context.pid; delete context.hostname;
-        const details = Object.keys(context).length ? ' ' + JSON.stringify(context) : '';
+        const details = Object.keys(context).length
+          ? ' ' + JSON.stringify(context)
+            .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
+            .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+            .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '')
+          : '';
         const color = colors[level] || '';
         const label = spectrum('[OCARLIZ]');
         const timeColor = '\x1b[38;2;115;175;205m';
