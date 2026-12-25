@@ -5,10 +5,11 @@ import { resolveAvatarUrl } from './profile.js';
 async function buildLoadoutProfile(ctx, user, active) {
   const progression = getProgression(user?.xp || 0);
   const relationship = getRelationshipProfile(user || {});
-  const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
+  const economyDb = ctx.app.databases?.get?.('economy');
+  const wallet = economyDb?.get?.(ctx.senderId, { coins: 0 }) || { coins: Number(user?.coins || 0) };
   const commandHits = Object.values(user?.commandHits || {})
     .reduce((sum, value) => sum + Number(value || 0), 0);
-  const premium = ctx.app.premium.getStatus(ctx.senderId);
+  const premium = ctx.app.premium?.getStatus?.(ctx.senderId) || { active: false };
   const visibleJid = ctx.serialized?.isEbot
     ? String(ctx.sock.user?.id || ctx.senderId).replace(/:[0-9]+@/, '@')
     : (ctx.serialized?.senderPn || ctx.senderId);
@@ -19,7 +20,9 @@ async function buildLoadoutProfile(ctx, user, active) {
     skinName: active?.name || 'Default',
     name: user?.name || ctx.senderName || 'User',
     jid: visibleJid,
-    avatarUrl: await resolveAvatarUrl(ctx),
+    avatarUrl: ctx.sock?.profilePictureUrl
+      ? await resolveAvatarUrl(ctx).catch(() => null)
+      : null,
     fontFamily: user?.profileFont || 'inter',
     level: progression.level,
     rank: progression.rank,
