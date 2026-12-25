@@ -56,11 +56,39 @@ export class NexoraInstagramService {
     const args = normalizeNexoraCommandArgs(rawArgs); const root = this.getRoot();
     if (this.child) throw new Error('Another NEXORA operation is still running. Wait for it to finish.');
     const cliPath = path.join(root, 'src', 'cli.js');
+    const startedAt = Date.now();
+    this.logger?.info?.({
+      component: 'nexora',
+      operation: args[0],
+      argumentCount: Math.max(0, args.length - 1),
+      timeoutMs,
+      rootConfigured: Boolean(this.configuredRoot)
+    }, 'NEXORA operation started');
     return new Promise(resolve => {
       let stdout = '', stderr = '', settled = false;
       const child = spawn(process.execPath, [cliPath, ...args], { cwd: root, shell: false, windowsHide: true, detached: process.platform !== 'win32', env: { ...process.env, NO_COLOR: '1', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
       this.child = child;
-      const finish = result => { if (settled) return; settled = true; clearTimeout(timer); if (this.child === child) this.child = null; resolve({ ...result, stdout: cleanOutput(stdout, maxOutput), stderr: cleanOutput(stderr, maxOutput) }); };
+      const finish = result => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this.child === child) this.child = null;
+        const completed = {
+          ...result,
+          stdout: cleanOutput(stdout, maxOutput),
+          stderr: cleanOutput(stderr, maxOutput)
+        };
+        const fields = {
+          component: 'nexora',
+          operation: args[0],
+          exitCode: completed.code,
+          timedOut: Boolean(completed.timedOut),
+          durationMs: Date.now() - startedAt
+        };
+        if (!completed.ok) this.logger?.warn?.(fields, 'NEXORA operation failed');
+        else this.logger?.info?.(fields, 'NEXORA operation completed');
+        resolve(completed);
+      };
       const timer = setTimeout(() => { try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM'); else child.kill('SIGTERM'); } catch {} finish({ ok: false, code: null, timedOut: true }); }, timeoutMs);
       timer.unref?.();
       child.stdout.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-maxOutput); });
@@ -102,7 +130,7 @@ export class NexoraInstagramService {
     if (this.autopilotState.enabled) throw new Error('NEXORA Autopilot is already running.');
     if (!Number.isInteger(intervalMs) || intervalMs < 5 * 60 * 1000 || intervalMs > 24 * 60 * 60 * 1000) throw new Error('Autopilot interval must be between 5 minutes and 24 hours.');
     this.getRoot(); this.autopilotState = { ...this.autopilotState, enabled: true, mode: 'dry-run-loop', startedAt: Date.now(), lastError: null };
-    const tick = async () => { if (!this.autopilotState.enabled) return; try { await this.once({ dryRun: true }); } catch (error) { this.autopilotState.lastError = error.message; this.logger.warn({ err: error }, 'NEXORA dry-run autopilot cycle failed'); } if (this.autopilotState.enabled) { this.autopilotTimer = setTimeout(tick, intervalMs); this.autopilotTimer.unref?.(); } };
+    const tick = async () => { if (!this.autopilotState.enabled) return; try { await this.once({ dryRun: true }); } catch (error) { this.autopilotState.lastError = error.message; this.logger.warn({ component: 'nexora', err: error }, 'NEXORA dry-run autopilot cycle failed'); } if (this.autopilotState.enabled) { this.autopilotTimer = setTimeout(tick, intervalMs); this.autopilotTimer.unref?.(); } };
     void tick(); return this.autopilotState;
   }
   stopAutopilot() { if (this.autopilotTimer) clearTimeout(this.autopilotTimer); this.autopilotTimer = null; this.autopilotState = { ...this.autopilotState, enabled: false, mode: 'stopped' }; return this.autopilotState; }
