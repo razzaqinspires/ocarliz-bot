@@ -32,6 +32,11 @@ import { rankForLevel as resolveRankForLevel } from '../systems/progression/inde
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+function loggerFor(logger, component) {
+  return typeof logger?.child === 'function' ? logger.child({ component }) : logger;
+}
+
+
 export class OcarlizApplication {
   constructor({ config, logger }) {
     this.config = config;
@@ -39,8 +44,8 @@ export class OcarlizApplication {
     this.publicBaseUrl = config.publicBaseUrl;
     this.startedAt = Date.now();
     this.sockets = [];
-    this.databases = new DatabaseManager(config, logger);
-    this.workerPool = new WorkerPool({ size: config.workerCount, logger });
+    this.databases = new DatabaseManager(config, loggerFor(logger, 'database'));
+    this.workerPool = new WorkerPool({ size: config.workerCount, logger: loggerFor(logger, 'workers') });
     this.policyManager = null;
     this.registry = null;
     this.hotReloader = null;
@@ -64,13 +69,13 @@ export class OcarlizApplication {
     if (!ownerConfig.has('global')) await ownerConfig.set('global', { autoReaction: this.config.autoReactionDefault, antiTypo: true, updatedAt: Date.now() });
     if (!ownerConfig.has('access-mode')) await ownerConfig.set('access-mode', { mode: 'self', ebotEnabled: true, updatedAt: Date.now() });
     await this.workerPool.start();
-    this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
-    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: this.logger });
-    this.questEngine = new QuestEngine({ databases: this.databases, progressionRewards: this.progressionRewards, timezone: this.config.timezone, logger: this.logger });
+    this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: loggerFor(this.logger, 'policy') });
+    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: loggerFor(this.logger, 'progression') });
+    this.questEngine = new QuestEngine({ databases: this.databases, progressionRewards: this.progressionRewards, timezone: this.config.timezone, logger: loggerFor(this.logger, 'quests') });
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();
     this.users = new UserService(this.databases, this.policyManager, this.logger);
-    this.ai = new AIService(this.config, this.databases, this.logger);
+    this.ai = new AIService(this.config, this.databases, loggerFor(this.logger, 'ai'));
     this.weather = new WeatherService(this.config, this.logger);
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
@@ -84,12 +89,12 @@ export class OcarlizApplication {
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
-    this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: this.logger });
+    this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: loggerFor(this.logger, 'nexora') });
     this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
-    this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: this.logger });
+    this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'plugins') });
     await this.registry.loadAll();
-    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: this.logger }).start();
+    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: loggerFor(this.logger, 'plugins') }).start();
     this.web = new WebServer(this);
     await this.web.start();
 
