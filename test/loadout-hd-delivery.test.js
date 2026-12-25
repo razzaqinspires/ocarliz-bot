@@ -49,6 +49,6 @@ test('loadout HD delivery links a high-resolution copy to one standard image bub
   assert.equal(sent[1].content.association.parent, parent);
   assert.equal(relayed.length, 1);
   assert.equal(relayed[0].content.interactiveMessage.body.text, 'Pilih skin melalui daftar.');
-  assert.equal(relayed[0].content.interactiveMessage.header.hasMediaAttachment, undefined);
+  assert.equal(relayed[0].content.interactiveMessage.header.hasMediaAttachment, null);
   assert.equal(warnings.length, 0);
 });
