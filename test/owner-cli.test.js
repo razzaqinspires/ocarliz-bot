@@ -10,7 +10,7 @@ const root = home + '/ocarliz-bot';
 test('owner CLI accepts the requested multi-line update, test and restart flow on main', () => {
   const parsed = parseOwnerCli([
     'cd ~/ocarliz-bot',
-    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
+    'git pull --ff-only origin main',
     'npm run check',
     'npm test',
     'npm start'
@@ -93,7 +93,7 @@ test('owner CLI executes only allowlisted commands sequentially and requests one
 
   const result = await runOwnerCli(app, [
     'cd ~/ocarliz-bot',
-    'git pull --ff-only origin main',
+    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
     'npm run check',
     'npm test',
     'npm start'
