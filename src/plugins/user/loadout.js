@@ -16,16 +16,35 @@ function row(item, active) {
   };
 }
 
+function fontSelectButton(fonts, current) {
+  return [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: 'Pilih font profil',
+      sections: [{
+        title: 'Font kartu Type 1–5',
+        rows: fonts.slice(0, 10).map(font => ({
+          title: (font.id === current ? '✓ ' : '') + font.label,
+          description: font.id === current
+            ? font.id + ' · Sedang aktif'
+            : font.id + ' · Terapkan ke Type 1–5',
+          id: '.loadout font set ' + font.id
+        }))
+      }]
+    })
+  }];
+}
+
 function fontHelp(fonts, current) {
+  const active = fonts.find(font => font.id === current);
   return [
     '*PROFILE FONT SETTINGS*',
-    'Font aktif: ' + current,
+    'Font aktif: *' + (active?.label || current) + '* (' + current + ')',
     '',
-    ...fonts.map(font => (font.id === current ? '✓ ' : '• ') + font.id + ' — ' + font.label),
-    '',
-    'Ubah font: .loadout font set <inter|lato|dejavu>',
-    'Font berlaku untuk seluruh Type 1 sampai Type 5.'
-  ].join('\n');
+    'Pilih font melalui tombol daftar di bawah.',
+    'Font berlaku untuk seluruh kartu profil Type 1 sampai Type 5.',
+    'Pengaturan disimpan pada akun masing-masing pengguna.'
+  ].join('\\n');
 }
 
 export default {
@@ -45,6 +64,8 @@ export default {
       if (action === 'font') {
         const command = String(ctx.args[1] || 'list').toLowerCase();
         const currentUser = await service.ensureUser(ctx.senderId, ctx.senderName);
+        const fonts = service.profileFonts();
+
         if (command === 'set' && ctx.args[2]) {
           const result = await service.setProfileFont(ctx.senderId, ctx.args[2]);
           const loadout = await service.loadout(ctx.senderId, ctx.senderName);
@@ -52,32 +73,31 @@ export default {
             user: loadout.user, items: loadout.items, active: loadout.active
           });
           return ctx.reply(
-            'Font profil diperbarui: *' + result.label + '*.\nBerlaku untuk semua tipe kartu profil. Gunakan .profile untuk melihat hasilnya.',
+            'Font profil diperbarui: *' + result.label + '*.\\n'
+              + 'Font ini sekarang digunakan untuk seluruh kartu profil Type 1 sampai Type 5.\\n'
+              + 'Pilih opsi lain melalui tombol daftar di bawah.',
             {
               image,
-              quickReplies: [
-                { text: 'Preview Profile', id: '.profile' },
-                { text: 'Font Settings', id: '.loadout font list' }
-              ],
-              footer: 'OCARLIZ LOADOUT · FONT UPDATED'
+              nativeButtons: fontSelectButton(fonts, result.font),
+              footer: 'OCARLIZ · PROFILE TYPOGRAPHY UPDATED'
             }
           );
         }
-        if (command !== 'list') return ctx.reply('Gunakan .loadout font list atau .loadout font set inter|lato|dejavu.');
-        const fonts = service.profileFonts();
-        return ctx.reply(fontHelp(fonts, currentUser.profileFont || 'inter'), {
-          quickReplies: [
-            { text: 'Use Inter', id: '.loadout font set inter' },
-            { text: 'Use Lato', id: '.loadout font set lato' },
-            { text: 'Use DejaVu', id: '.loadout font set dejavu' }
-          ],
+
+        if (command !== 'list') {
+          return ctx.reply('Pilihan font tidak valid. Buka .loadout font untuk melihat daftar font.');
+        }
+
+        const current = currentUser.profileFont || 'inter';
+        return ctx.reply(fontHelp(fonts, current), {
+          nativeButtons: fontSelectButton(fonts, current),
           footer: 'OCARLIZ · PROFILE TYPOGRAPHY'
         });
       }
 
       if (action === 'equip' || action === 'set') {
         let result;
-        if (ctx.args[2] && /^\d+$/.test(ctx.args[2])) {
+        if (ctx.args[2] && /^\\d+$/.test(ctx.args[2])) {
           result = await service.equip(ctx.senderId, ctx.args[1], Number(ctx.args[2]), ctx.senderName);
         } else if (ctx.args[1]) {
           result = await service.equip(ctx.senderId, ctx.args[1], null, ctx.senderName);
@@ -97,7 +117,7 @@ export default {
           'Font: ' + (loadout.user.profileFont || 'inter'),
           '',
           'Pilih skin lain melalui tombol daftar atau lihat kartu profil.'
-        ].join('\n'), {
+        ].join('\\n'), {
           image,
           nativeButtons: selectButton(loadout.items.map(item => row(item, loadout.active?.sku === item.sku))),
           quickReplies: [
@@ -148,7 +168,7 @@ export default {
         'Pilih item dari tombol daftar untuk memasang skin.'
       ];
       const rows = items.map(item => row(item, active?.sku === item.sku));
-      return ctx.reply(lines.join('\n'), {
+      return ctx.reply(lines.join('\\n'), {
         image,
         nativeButtons: selectButton(rows),
         quickReplies: [
