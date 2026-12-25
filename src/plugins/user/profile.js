@@ -13,7 +13,7 @@ const usage = prefix => [
   'Type 4 Orbital Center · Type 5 Command Deck'
 ].join('\n');
 
-async function resolveAvatarUrl(ctx) {
+export async function resolveAvatarUrl(ctx) {
   const serialized = ctx.serialized || {};
   const candidates = [
     serialized.isEbot ? ctx.sock.user?.id : null,
