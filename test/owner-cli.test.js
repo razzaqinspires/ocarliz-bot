@@ -9,7 +9,7 @@ const root = home + '/ocarliz-bot';
 
 test('owner CLI accepts the requested multi-line update, test and restart flow on main', () => {
   const parsed = parseOwnerCli([
-    'cd ~/ocarliz-bot',
+    '$ cd ~/ocarliz-bot',
     '',
     'git pull --ff-only origin main',
     '',
