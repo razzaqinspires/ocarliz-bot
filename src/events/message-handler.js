@@ -325,6 +325,16 @@ export class MessageHandler {
     const autoReact = Boolean(ownerConfig.autoReaction);
     if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '⏳', key: message.key } }).catch(() => {});
 
+    const commandStartedAt = Date.now();
+    const commandLogContext = {
+      component: 'whatsapp',
+      command: plugin.name,
+      chatType: serialized.isGroup ? 'group' : 'private',
+      chatName: serialized.isGroup ? (group?.subject || group?.name || 'group') : 'private chat',
+      argumentCount: Array.isArray(args) ? args.length : 0
+    };
+    this.app.logger.info(commandLogContext, 'Command execution started');
+
     let energyDecision = null;
     try {
       const previousLevel = levelFromXp(user.xp || 0).level;
@@ -345,6 +355,11 @@ export class MessageHandler {
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
       const taskStartedAt = Date.now();
       await plugin.execute(context);
+      this.app.logger.info({
+        ...commandLogContext,
+        durationMs: Date.now() - commandStartedAt,
+        outcome: 'success'
+      }, 'Command execution completed');
 
       // Reward only after the plugin completes without throwing.
       // Owner-only maintenance commands do not grant player progression.
@@ -378,7 +393,12 @@ export class MessageHandler {
       }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
-      this.app.logger.error({ command: plugin.name, sender: serialized.senderId, err: error }, 'Command execution failed');
+      this.app.logger.error({
+        ...commandLogContext,
+        durationMs: Date.now() - commandStartedAt,
+        outcome: 'failed',
+        err: error
+      }, 'Command execution failed');
       await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${error.message.slice(0, 180)}`, plugin.name).catch(() => {});
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
     }
@@ -534,6 +554,12 @@ export class MessageHandler {
       return plugin.execute(context);
     }
 
+    this.app.logger.info({
+      component: 'owner-cli',
+      sourceLength: source.length,
+      chatType: 'private',
+      actor: 'owner'
+    }, 'Owner CLI request received from WhatsApp');
     const result = await runOwnerCli(this.app, source);
     const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
     for (let index = 0; index < chunks.length; index++) {
