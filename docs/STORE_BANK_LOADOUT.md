@@ -65,3 +65,13 @@ Store checkout debits wallet coins and credits the bot's Store treasury. Every m
 Loadout replies include a generated 16:9 landscape preview image and an interactive owned-skin selector. Profile cards use the coordinate JSON safe areas so labels and values stay clear of template icons. If WhatsApp does not expose a profile-picture URL or the image cannot be fetched, the renderer draws a consistent generated avatar placeholder rather than leaving the avatar frame empty. Font preference is stored on the user's record and applied to every profile template family.
 
 The treasury is a coin ledger, not a real-money payment account. Real-money Premium invoices continue to use the existing \`premium-orders\` and \`payment-config\` services.
+
+## Loadout card assets
+
+The loadout preview uses the separate visual bundle supplied as `ocarliz_loadout_lengkap_bundle-v5.zip`. Copy the ZIP into the repository root, then install it with:
+
+```bash
+npm run loadout:assets:install -- "./ocarliz_loadout_lengkap_bundle-v5.zip"
+```
+
+The installer validates the ZIP entries, path safety, and 2688×1512 coordinate canvas before atomically placing the media in `assets/profile/loadout-ui`. It does not replace profile skins, font files, or Type 1–5 catalogues. The renderer scales the supplied coordinates to a 1600×900 WhatsApp image, displays the equipped skin without cropping, renders six metadata cards, and shows up to five owned-skin thumbnails. The existing WhatsApp list selector continues to handle selection across the full inventory.
