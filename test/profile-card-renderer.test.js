@@ -5,6 +5,7 @@ import {
   normalizeProfileFont,
   listProfileSkins,
   renderLoadoutCard,
+  getLoadoutPageState,
   shouldShowLoadoutNextArrow
 } from '../src/services/profile-card-renderer.js';
 
@@ -34,8 +35,8 @@ test('loadout renderer creates a landscape PNG preview from an installed owned s
   });
   assert.ok(Buffer.isBuffer(buffer));
   assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a');
-  assert.equal(buffer.readUInt32BE(16), 1600);
-  assert.equal(buffer.readUInt32BE(20), 900);
+  assert.equal(buffer.readUInt32BE(16), 2688);
+  assert.equal(buffer.readUInt32BE(20), 1512);
 });
 
 test('loadout next arrow is hidden until the user owns more than five skins', () => {
@@ -44,6 +45,27 @@ test('loadout next arrow is hidden until the user owns more than five skins', ()
   assert.equal(shouldShowLoadoutNextArrow(5), false);
   assert.equal(shouldShowLoadoutNextArrow(6), true);
   assert.equal(shouldShowLoadoutNextArrow(12), true);
+  assert.equal(shouldShowLoadoutNextArrow(6, 1), false);
+});
+
+test('loadout page state exposes previous/next only when the page exists', () => {
+  assert.deepEqual(getLoadoutPageState(3, 0), {
+    page: 0, pageCount: 1, startIndex: 0, endIndex: 3,
+    hasPrevious: false, hasNext: false
+  });
+  assert.deepEqual(getLoadoutPageState(12, 0), {
+    page: 0, pageCount: 3, startIndex: 0, endIndex: 5,
+    hasPrevious: false, hasNext: true
+  });
+  assert.deepEqual(getLoadoutPageState(12, 1), {
+    page: 1, pageCount: 3, startIndex: 5, endIndex: 10,
+    hasPrevious: true, hasNext: true
+  });
+  assert.deepEqual(getLoadoutPageState(12, 2), {
+    page: 2, pageCount: 3, startIndex: 10, endIndex: 12,
+    hasPrevious: true, hasNext: false
+  });
+  assert.equal(getLoadoutPageState(12, 99).page, 2);
 });
 
 test('loadout renderer overlays live profile data on the selected skin template', async () => {
@@ -92,6 +114,6 @@ test('loadout renderer overlays live profile data on the selected skin template'
   });
   assert.ok(Buffer.isBuffer(buffer));
   assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a');
-  assert.equal(buffer.readUInt32BE(16), 1600);
-  assert.equal(buffer.readUInt32BE(20), 900);
+  assert.equal(buffer.readUInt32BE(16), 2688);
+  assert.equal(buffer.readUInt32BE(20), 1512);
 });
