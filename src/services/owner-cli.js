@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,6 +64,11 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
 
     if (command === 'pwd' && args.length === 0) {
       steps.push({ type: 'pwd', label: 'pwd' });
+      continue;
+    }
+
+    if (command === 'ls' && args.length === 0) {
+      steps.push({ type: 'ls', label: 'ls' });
       continue;
     }
 
@@ -178,7 +184,7 @@ export async function runOwnerCli(app, source, options = {}) {
   const parsed = parseOwnerCli(source, options);
   if (parsed.error) return { ok: false, restartRequested: false, text: 'OCARLIZ OWNER CLI\n' + parsed.error };
 
-  const output = ['OCARLIZ OWNER CLI · SANDBOXED'];
+  const output = ['OCARLIZ OWNER PROJECT CLI · EXEC'];
   let cwd = parsed.root;
 
   for (const step of parsed.steps) {
@@ -190,6 +196,21 @@ export async function runOwnerCli(app, source, options = {}) {
     }
     if (step.type === 'pwd') {
       output.push(cwd);
+      continue;
+    }
+    if (step.type === 'ls') {
+      try {
+        const entries = await readdir(cwd, { withFileTypes: true });
+        const names = entries
+          .filter(entry => !entry.name.startsWith('.'))
+          .map(entry => entry.name + (entry.isDirectory() ? '/' : ''))
+          .sort((a, b) => a.localeCompare(b));
+        output.push(names.length ? names.join('  ') : '[EMPTY] Direktori project kosong.');
+        output.push('[OK] ' + names.length + ' item.');
+      } catch (error) {
+        output.push('[ERROR] Gagal membaca direktori project: ' + error.message);
+        return { ok: false, restartRequested: false, text: output.join('\\n') };
+      }
       continue;
     }
     if (step.type === 'restart') {
