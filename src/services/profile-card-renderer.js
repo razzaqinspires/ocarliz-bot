@@ -5,8 +5,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { getProgression } from '../systems/progression/index.js';
-import { getRelationshipProfile } from '../systems/relationship/engine.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/profile');
 const WIDTH = 2560;
