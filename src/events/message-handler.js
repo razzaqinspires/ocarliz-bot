@@ -5,7 +5,7 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity, isOwnerActor } from '../services/access-mode.js';
 
 function normalizedMentionJid(value) {
   return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
@@ -133,6 +133,7 @@ export class MessageHandler {
     if (message.key?.fromMe && !isEbot && !isEbotGroupControl) return;
     if (isEbot || isEbotGroupControl) {
       serialized.isEbot = true;
+      if (isEbot) serialized.isEbotSelf = true;
       if (isEbotGroupControl) serialized.isEbotGroupControl = true;
       const botIdentity = resolveBotIdentity(sock);
       serialized.senderId = botIdentity.senderId || serialized.senderId;
@@ -141,7 +142,8 @@ export class MessageHandler {
       serialized.senderAlternate = botIdentity.senderAlternate || serialized.senderAlternate;
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
-    const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isConfiguredOwner = this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = isOwnerActor({ isConfiguredOwner, isEbotSelf: isEbot });
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     serialized.isBotMentioned = serialized.isBotMentioned
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
@@ -178,7 +180,7 @@ export class MessageHandler {
       groupId: serialized.isGroup ? serialized.chatId : null
     });
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) {
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isConfiguredOwner, isEbot })) {
       if (serialized.isCommand) this.app.logger?.warn?.({
         command: serialized.command,
         sender: serialized.senderPn || serialized.senderId,
@@ -322,7 +324,10 @@ export class MessageHandler {
     else plugin = this.app.registry.get(commandName);
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
-    const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = isOwnerActor({
+      isConfiguredOwner: this.app.isOwner(serialized.senderId, serialized.senderPn),
+      isEbotSelf: serialized.isEbotSelf === true
+    });
     const governance = this.app.databases.get('owner-config').get('global', {});
     // This method has its own scope; do not rely on handleMessage's local variable.
     const globalControls = governance;
@@ -539,7 +544,10 @@ export class MessageHandler {
   }
 
   async #ownerOperator(sock, message, serialized, user, group) {
-    const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = isOwnerActor({
+      isConfiguredOwner: this.app.isOwner(serialized.senderId, serialized.senderPn),
+      isEbotSelf: serialized.isEbotSelf === true
+    });
     if (!isOwner) return;
     const text = serialized.text.trim();
 

@@ -49,3 +49,12 @@ export function canAccessInMode({ mode = 'self', ebotEnabled = true, isOwner = f
   if (mode === 'self') return isEbot && ebotEnabled;
   return false;
 }
+
+/**
+ * Ebot is an owner actor only when the message was independently verified as
+ * a private self-chat from this connected WhatsApp account. Group-control
+ * messages deliberately do not set isEbotSelf.
+ */
+export function isOwnerActor({ isConfiguredOwner = false, isEbotSelf = false } = {}) {
+  return Boolean(isConfiguredOwner || isEbotSelf);
+}
