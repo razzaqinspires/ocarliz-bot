@@ -32,7 +32,7 @@ test('owner CLI accepts every WhatsApp command line prefixed with dollar and the
     '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
     '$ npm run check',
     '$ npm test'
-  ].join('\\n');
+  ].join('\n');
   const parsed = parseOwnerCli(source, { root, home });
 
   assert.equal(parsed.error, undefined);
@@ -51,7 +51,7 @@ test('owner CLI accepts an optional EXEC batch header before dollar-prefixed lin
     '$ cd ~/ocarliz-bot',
     '$ npm run check',
     '$ npm test'
-  ].join('\\n'), { root, home });
+  ].join('\n'), { root, home });
 
   assert.equal(parsed.error, undefined);
   assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run']);
@@ -68,7 +68,7 @@ test('owner CLI reports accepted and completed batch steps through progress call
     child.stderr = new PassThrough();
     child.kill = () => {};
     process.nextTick(() => {
-      child.stdout.end(command === 'git' ? 'Already up to date.\\n' : 'passed\\n');
+      child.stdout.end(command === 'git' ? 'Already up to date.\n' : 'passed\n');
       child.stderr.end();
       child.emit('close', 0, null);
     });
@@ -84,7 +84,7 @@ test('owner CLI reports accepted and completed batch steps through progress call
     '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
     '$ npm run check',
     '$ npm test'
-  ].join('\\n');
+  ].join('\n');
 
   const result = await runOwnerCli(app, source, {
     root, home, spawnImpl,
@@ -114,7 +114,7 @@ test('owner CLI refuses overlapping batches for the same bot application', async
     child.stderr = new PassThrough();
     child.kill = () => {};
     closeFirst = () => {
-      child.stdout.end('finished\\n');
+      child.stdout.end('finished\n');
       child.stderr.end();
       child.emit('close', 0, null);
     };
