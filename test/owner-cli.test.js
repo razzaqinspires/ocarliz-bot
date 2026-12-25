@@ -36,6 +36,26 @@ test('owner CLI allows project-root ls without enabling arbitrary shell commands
   }
 });
 
+test('owner CLI logs request and command lifecycle without exposing command source text', async () => {
+  const events = [];
+  const app = {
+    logger: {
+      info(fields, message) { events.push({ level: 'info', fields, message }); },
+      warn(fields, message) { events.push({ level: 'warn', fields, message }); },
+      error(fields, message) { events.push({ level: 'error', fields, message }); },
+      debug(fields, message) { events.push({ level: 'debug', fields, message }); }
+    }
+  };
+  const result = await runOwnerCli(app, '$ pwd', { root, home });
+
+  assert.equal(result.ok, true);
+  assert.ok(events.some(event => event.message === 'Owner CLI request accepted'));
+  assert.ok(events.some(event => event.message === 'Owner CLI step started' && event.fields.command === 'pwd'));
+  assert.ok(events.some(event => event.message === 'Owner CLI request completed'));
+  assert.ok(events.every(event => event.fields.component === 'owner-cli'));
+  assert.ok(events.every(event => !Object.hasOwn(event.fields, 'source')));
+});
+
 test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
   const targetBranch = 'fix/nexora-local-engine-bootstrap';
   const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
