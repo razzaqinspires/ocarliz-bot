@@ -188,20 +188,32 @@ function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
 
 export async function runOwnerCli(app, source, options = {}) {
   const parsed = parseOwnerCli(source, options);
-  if (parsed.error) return { ok: false, restartRequested: false, text: 'OCARLIZ OWNER CLI\n' + parsed.error };
+  const requestStartedAt = Date.now();
+  const log = (level, fields, message) => writeLog(app?.logger, level, fields, message);
+  if (parsed.error) {
+    log('warn', { sourceLength: String(source || '').length, reason: parsed.error }, 'Owner CLI request rejected');
+    return { ok: false, restartRequested: false, text: 'OCARLIZ OWNER CLI\n' + parsed.error };
+  }
 
   const output = ['OCARLIZ OWNER PROJECT CLI · EXEC'];
+  log('info', { stepCount: parsed.steps.length, sourceLength: String(source || '').length }, 'Owner CLI request accepted');
   let cwd = parsed.root;
 
-  for (const step of parsed.steps) {
+  for (const [stepIndex, step] of parsed.steps.entries()) {
+    const stepStartedAt = Date.now();
+    const stepFields = { step: stepIndex + 1, steps: parsed.steps.length, command: step.label };
+    log('info', stepFields, 'Owner CLI step started');
     output.push('\n$ ' + step.label);
+
     if (step.type === 'cd') {
       cwd = step.cwd;
-      output.push('[OK] Direktori kerja berada di root repository sandbox.');
+      output.push('[OK] Direktori kerja berada di root project.');
+      log('info', { ...stepFields, durationMs: Date.now() - stepStartedAt }, 'Owner CLI directory changed');
       continue;
     }
     if (step.type === 'pwd') {
       output.push(cwd);
+      log('debug', stepFields, 'Owner CLI working directory inspected');
       continue;
     }
     if (step.type === 'ls') {
@@ -213,18 +225,22 @@ export async function runOwnerCli(app, source, options = {}) {
           .sort((a, b) => a.localeCompare(b));
         output.push(names.length ? names.join('  ') : '[EMPTY] Direktori project kosong.');
         output.push('[OK] ' + names.length + ' item.');
+        log('info', { ...stepFields, itemCount: names.length, durationMs: Date.now() - stepStartedAt }, 'Owner CLI project listing completed');
       } catch (error) {
         output.push('[ERROR] Gagal membaca direktori project: ' + error.message);
-        return { ok: false, restartRequested: false, text: output.join('\\n') };
+        log('error', { ...stepFields, err: error }, 'Owner CLI project listing failed');
+        return { ok: false, restartRequested: false, text: output.join('\n') };
       }
       continue;
     }
     if (step.type === 'restart') {
       if (app.config?.deployment?.isVercel) {
         output.push('[BLOCKED] Restart proses melalui WhatsApp tidak tersedia pada deployment Vercel.');
+        log('warn', stepFields, 'Owner CLI restart blocked by managed deployment');
         return { ok: false, restartRequested: false, text: output.join('\n') };
       }
       output.push('[OK] Restart terkoordinasi dijadwalkan. Bot akan menutup instance ini lalu menjalankan satu instance baru.');
+      log('warn', { ...stepFields, durationMs: Date.now() - requestStartedAt }, 'Owner CLI requested coordinated restart');
       return { ok: true, restartRequested: true, text: output.join('\n') };
     }
 
@@ -233,31 +249,42 @@ export async function runOwnerCli(app, source, options = {}) {
       timeoutMs: step.timeoutMs,
       spawnImpl: options.spawnImpl
     });
+    const durationMs = Date.now() - stepStartedAt;
     if (result.stdout) output.push(result.stdout.trim());
     if (result.stderr) output.push('[stderr]\n' + result.stderr.trim());
     if (result.timedOut) {
       output.push('[TIMEOUT] Langkah dihentikan setelah batas waktu tercapai.');
+      log('warn', { ...stepFields, durationMs, timeoutMs: step.timeoutMs }, 'Owner CLI step timed out');
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     if (result.error) {
       output.push('[ERROR] ' + result.error);
+      log('error', { ...stepFields, durationMs, err: result.error }, 'Owner CLI step could not start');
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     if (result.code !== 0) {
       output.push('[FAILED] Exit code ' + result.code + '. Langkah berikutnya tidak dijalankan (aturan &&).');
+      log('error', { ...stepFields, exitCode: result.code, signal: result.signal || null, durationMs }, 'Owner CLI step failed');
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     output.push('[OK] Exit code 0.');
+    log('info', { ...stepFields, exitCode: result.code, durationMs }, 'Owner CLI step completed');
 
     if (step.command === 'git' && step.args[0] === 'pull') {
       try {
         const report = await app.hotReloader?.reloadAll();
-        if (report) output.push('[HOT RELOAD] Registry plugin disinkronkan: ' + report.loaded + ' dimuat, ' + report.removed + ' dihapus.');
+        if (report) {
+          output.push('[HOT RELOAD] Registry plugin disinkronkan: ' + report.loaded + ' dimuat, ' + report.removed + ' dihapus.');
+          log('info', { ...stepFields, loaded: report.loaded, removed: report.removed }, 'Owner CLI plugin hot reload completed');
+        }
       } catch (error) {
         output.push('[HOT RELOAD WARNING] Sinkronisasi plugin gagal: ' + error.message + '. Gunakan npm start untuk restart penuh.');
+        log('warn', { ...stepFields, err: error }, 'Owner CLI plugin hot reload failed');
       }
     }
   }
 
+  log('info', { stepCount: parsed.steps.length, durationMs: Date.now() - requestStartedAt }, 'Owner CLI request completed');
   return { ok: true, restartRequested: false, text: output.join('\n') };
 }
+
