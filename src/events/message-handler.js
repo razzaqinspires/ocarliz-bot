@@ -560,7 +560,31 @@ export class MessageHandler {
       chatType: 'private',
       actor: 'owner'
     }, 'Owner CLI request received from WhatsApp');
-    const result = await runOwnerCli(this.app, source);
+    const result = await runOwnerCli(this.app, source, {
+      onProgress: async event => {
+        let progressText = '';
+        if (event.phase === 'accepted') {
+          progressText = [
+            'OCARLIZ CLI EXEC · BATCH DITERIMA',
+            'Jumlah langkah: ' + event.stepCount,
+            'Perintah dijalankan berurutan. Output lengkap dikirim setelah batch selesai.'
+          ].join(String.fromCharCode(10));
+        } else if (event.phase === 'step-completed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] OK · '
+            + event.label + ' · ' + event.durationMs + ' ms';
+        } else if (event.phase === 'step-failed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] FAILED · '
+            + event.label + ' · '
+            + (event.timedOut ? 'TIMEOUT' : 'Exit code ' + (event.exitCode ?? 'unknown'))
+            + ' · langkah berikutnya dihentikan.';
+        } else if (event.phase === 'restart-requested') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] RESTART · '
+            + event.label + ' · restart terkoordinasi dijadwalkan.';
+        }
+        if (!progressText) return;
+        await sock.sendMessage(serialized.chatId, { text: progressText });
+      }
+    });
     const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
     for (let index = 0; index < chunks.length; index++) {
       await sendCommandMessage({
