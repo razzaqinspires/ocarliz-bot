@@ -170,8 +170,8 @@ export function formatPrettyLine(entry, { color = false, timezone = 'UTC' } = {}
   return output.join('\n');
 }
 
-const usePretty = Boolean(config.logging.pretty);
 const forceColor = ['1', '2', '3'].includes(process.env.FORCE_COLOR);
+const usePretty = Boolean(config.logging.pretty) && (Boolean(process.stdout.isTTY) || forceColor);
 const colorEnabled = !process.env.NO_COLOR && process.env.FORCE_COLOR !== '0' &&
   (Boolean(process.stdout.isTTY) || forceColor);
 const timezone = config.timezone || 'UTC';
