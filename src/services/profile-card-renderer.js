@@ -605,6 +605,10 @@ function drawLoadoutFrame(ctx, x, y, width, height, radius, color, lineWidth = 1
   ctx.restore();
 }
 
+export function shouldShowLoadoutNextArrow(itemCount) {
+  return Number(itemCount) > 5;
+}
+
 export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null, profile = null } = {}) {
   registerFonts();
   const selected = active || items[0] || null;
@@ -776,7 +780,7 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
 
   // Arrow controls are visual cues for the list selector shown in the WhatsApp message.
   const arrows = ownedSlots;
-  const arrowDirections = items.length > 5 ? ['left', 'right'] : ['left'];
+  const arrowDirections = shouldShowLoadoutNextArrow(items.length) ? ['left', 'right'] : ['left'];
   for (const direction of arrowDirections) {
     const arrow = arrows['arrow_' + direction];
     if (!arrow) continue;
