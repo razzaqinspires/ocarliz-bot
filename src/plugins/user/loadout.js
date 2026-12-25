@@ -202,7 +202,12 @@ export default {
       }
 
       const result = await service.loadout(ctx.senderId, ctx.senderName);
-      const typeFilter = action === 'inventory' && ctx.args[1] ? Number(ctx.args[1]) : null;
+      const typeArgument = action === 'inventory'
+        ? ctx.args[1]
+        : action === 'page'
+          ? ctx.args[2]
+          : null;
+      const typeFilter = typeArgument === undefined ? null : Number(typeArgument);
       if (typeFilter !== null && (!Number.isInteger(typeFilter) || typeFilter < 1 || typeFilter > 5)) {
         return ctx.reply('Type inventory harus 1 sampai 5.');
       }
@@ -210,13 +215,21 @@ export default {
       if (!items.length) return ctx.reply('Belum ada skin pada kategori ini. Buka .store untuk melihat produk.');
 
       let requestedPage = 0;
-      if (action === 'next') requestedPage = 1;
-      else if (action === 'prev') requestedPage = 0;
-      else if (action === 'page') {
-        if (!/^\\d+$/.test(String(ctx.args[1] ?? ''))) {
-          return ctx.reply('Nomor halaman tidak valid. Gunakan .loadout page 0, .loadout page 1, dan seterusnya.');
+      if (action === 'next' || action === 'prev' || action === 'page') {
+        const pageToken = String(ctx.args[action === 'page' ? 1 : 1] ?? '').trim();
+        if (action === 'page' || (ctx.args[1] !== undefined && ctx.args[1] !== '')) {
+          if (!pageToken || !Number.isSafeInteger(Number(pageToken)) || Number(pageToken) < 0) {
+            return ctx.reply('Nomor halaman tidak valid. Gunakan .loadout page 0, .loadout page 1, dan seterusnya.');
+          }
         }
-        requestedPage = Number(ctx.args[1]);
+        const currentPage = action === 'page'
+          ? Number(pageToken)
+          : Number(pageToken || (action === 'next' ? 0 : 1));
+        requestedPage = action === 'next'
+          ? currentPage + 1
+          : action === 'prev'
+            ? Math.max(0, currentPage - 1)
+            : currentPage;
       }
       const pageState = getLoadoutPageState(items.length, requestedPage);
       if (requestedPage !== pageState.page) {
@@ -244,10 +257,10 @@ export default {
       const quickReplies = pageState.pageCount > 1
         ? [
             ...(pageState.hasPrevious
-              ? [{ text: '← Skin sebelumnya', id: '.loadout page ' + (pageState.page - 1) }]
+              ? [{ text: '← Skin sebelumnya', id: '.loadout page ' + (pageState.page - 1) + (typeFilter ? ' ' + typeFilter : '') }]
               : []),
             ...(pageState.hasNext
-              ? [{ text: 'Skin berikutnya →', id: '.loadout page ' + (pageState.page + 1) }]
+              ? [{ text: 'Skin berikutnya →', id: '.loadout page ' + (pageState.page + 1) + (typeFilter ? ' ' + typeFilter : '') }]
               : [])
           ].slice(0, 2)
         : [
