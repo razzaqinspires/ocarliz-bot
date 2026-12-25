@@ -10,7 +10,7 @@ async function buildLoadoutProfile(ctx, user, active) {
     .reduce((sum, value) => sum + Number(value || 0), 0);
   const premium = ctx.app.premium.getStatus(ctx.senderId);
   const visibleJid = ctx.serialized?.isEbot
-    ? String(ctx.sock.user?.id || ctx.senderId).replace(/:\\d+@/, '@')
+    ? String(ctx.sock.user?.id || ctx.senderId).replace(/:[0-9]+@/, '@')
     : (ctx.serialized?.senderPn || ctx.senderId);
   return {
     type: Number(active?.type || user?.profileSkinType || 1),
