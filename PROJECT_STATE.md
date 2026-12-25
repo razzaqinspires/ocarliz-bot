@@ -3,7 +3,7 @@
 Last updated: 2026-12-25
 Repository: https://github.com/razzaqinspires/ocarliz-bot
 Target branch: main
-Base commit: 1525034ce13f2b0d25d307a4693f238797928abf
+Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 
 ## NEXORA Instagram CLI integration
 
@@ -221,7 +221,7 @@ Base commit: 1525034ce13f2b0d25d307a4693f238797928abf
 ## Main branch consolidation — 25 December 2026
 
 ### Integrated feature set
-- Search V2: native-flow button lists for YouTube, Google and public Instagram discovery; chat/sender/type-bound single-use tokens; carousel \`cta_url\` support and text fallback.
+- Search V2: native-flow button lists for YouTube, Google and public Instagram discovery; chat/sender/type-bound single-use tokens; carousel `cta_url` support and text fallback.
 - Progression: worker-backed XP, coins and points with idempotency and daily caps; centralized XP/rank resolution.
 - Quest & Achievement: deterministic daily/weekly missions, achievements, work chains, group contributions and concurrency hardening.
 - AI Relationship/Emotion: persisted relationship state and bounded adaptive response style.
@@ -233,14 +233,20 @@ Base commit: 1525034ce13f2b0d25d307a4693f238797928abf
 ### Integration verification
 - Search V2 PR #1 was merged to main on 25 December 2026.
 - NEXORA local engine PR #5 was merged into the Quest/Progression integration line before promotion to main.
-- Latest pre-consolidation NEXORA integration CI passed on commit \`f47ce05864778993cde1968b605a8a49049b2521\`: \`npm ci\`, \`npm run check\`, \`npm test\`, Python source compilation and OCARLIZ Engine Python tests.
-- The consolidated main-bound pull request must pass its own CI before it is merged.
-- WhatsApp Android rendering, Termux runtime, installed NEXORA session selection and \`.nexoraig status/doctor\` still require deployment-side smoke testing.
+- Consolidated PR #8 CI passed on head `7ed8391b77fd307da1fb69ecfd0292559b26b3a5` (run [#51780157056](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/51780157056)); post-merge main CI passed on merge commit `da8f87a961670647dfe27dacc53a6518cbb132ad` (run [#51780303473](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/51780303473)). Both passed `npm ci`, `npm run check`, NEXORA setup, shell syntax validation, `npm test`, Python source compilation, and OCARLIZ Engine Python tests.
+- Consolidation PR #8 was merged into `main` on 25 December 2026 with merge commit `da8f87a961670647dfe27dacc53a6518cbb132ad`.
+- WhatsApp Android rendering, Termux runtime, installed NEXORA session selection and `.nexoraig status/doctor` still require deployment-side smoke testing.
 - CI/setup never performs Instagram login, media download, production queue mutation or publication. Do not use LIVE Autopilot as a connectivity test.
 
 ### Branch disposition
 - Search V2, Progression/Quest, NEXORA local integration and Loadout are part of the main integration.
 - The old Remote API branch/PR and the older NEXORA-local implementation are superseded and are not part of the target architecture.
-- Spectrum logging changes are reconciled into the newer component logger and NEXORA child-process lifecycle logging; the stale divergent logging branch is not merged wholesale.
+- Spectrum logging changes are reconciled into the newer component logger and NEXORA child-process lifecycle logging. The stale divergent PR #6 was closed after porting its useful behavior, including the opt-in backup-first refresh of `src/cli.js` and `src/terminal-logger.js`.
 
-- The 25 December consolidation also includes the opt-in NEXORA managed-source refresh. The default engine pin is \`695e1898d9204712e8351bd6087b90300719f54d\`; only \`src/cli.js\` and \`src/terminal-logger.js\` are eligible for backup-first refresh. Session, config, queue and media are excluded.
+- The 25 December consolidation also includes the opt-in NEXORA managed-source refresh. The default engine pin is `695e1898d9204712e8351bd6087b90300719f54d`; only `src/cli.js` and `src/terminal-logger.js` are eligible for backup-first refresh. Session, config, queue and media are excluded.
+
+
+### Main merge completion
+- PR #8 is merged and closed. Superseded PRs #2, #3, #6 and conflicted draft PR #7 are closed with disposition notes. PR #4 (Remote API) remains closed without merge.
+- Historical backup branches are retained; they were not force-updated or deleted.
+- Remaining deployment verification: Termux checkout fast-forward, dependency/setup checks, WhatsApp Android rendering, and the private NEXORA session/status smoke tests. No live Instagram publication was performed.
