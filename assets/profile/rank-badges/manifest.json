@@ -1,0 +1,91 @@
+{
+  "version": 2,
+  "canvasAssetType": "transparent-rank-badge",
+  "tiers": [
+    {
+      "name": "BRONZE",
+      "minLevel": 1,
+      "asset": "rank-badges/bronze.png",
+      "vector": "rank-badges/bronze.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "SILVER",
+      "minLevel": 5,
+      "asset": "rank-badges/silver.png",
+      "vector": "rank-badges/silver.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "GOLD",
+      "minLevel": 15,
+      "asset": "rank-badges/gold.png",
+      "vector": "rank-badges/gold.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "PLATINUM",
+      "minLevel": 30,
+      "asset": "rank-badges/platinum.png",
+      "vector": "rank-badges/platinum.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "DIAMOND",
+      "minLevel": 50,
+      "asset": "rank-badges/diamond.png",
+      "vector": "rank-badges/diamond.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "MYTHIC",
+      "minLevel": 75,
+      "asset": "rank-badges/mythic.png",
+      "vector": "rank-badges/mythic.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    },
+    {
+      "name": "SINGULARITY",
+      "minLevel": 100,
+      "asset": "rank-badges/singularity.png",
+      "vector": "rank-badges/singularity.svg",
+      "format": "PNG+SVG",
+      "size": [
+        512,
+        512
+      ],
+      "transparentBackground": true
+    }
+  ],
+  "selectionRule": "Select the highest minLevel less than or equal to current level."
+}

@@ -1,8 +1,8 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-21
+Last updated: 2026-12-23
 Repository: https://github.com/razzaqinspires/ocarliz-bot
-Target branch: feature/progression-system-structure
+Target branch: fix/nexora-local-engine-bootstrap
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ## NEXORA Instagram CLI integration
@@ -147,3 +147,72 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Quest Journal now exposes locked achievement targets and their current progress, in addition to unlocked achievements.
 - Added concurrent group contribution and achievement-progress regression tests.
 - Verified GitHub Actions run #635: `npm ci`, `npm run check`, `npm test` (146 passed, 0 failed), Python source compilation, and Python unit tests (9 passed) all succeeded.
+
+## NEXORA local engine restoration — 23 December 2026
+
+### Branch reconciliation
+- Latest feature branch inspected: `feature/quest-emotional-engine`, HEAD `6ced099bdbf8a72317355bc127bdfe748c655881`, including the latest Quest/Achievement, Relationship/Emotion, and Progression work.
+- This repair branch is based on that latest feature branch. It ports only the NEXORA-local changes; quest/progression/relationship source files are retained unchanged.
+- Earlier NEXORA work on `fix/ocarliz-nexora-autopilot-once` was based on main and diverged from the latest feature branch. Do not use that older branch as the deployment base when the server is intended to run the current Quest feature line.
+
+### NEXORA implementation
+- Restore the local NEXORA service and owner WhatsApp command surface, including Permission Gate controls, dry-run, and explicit live one-shot Autopilot.
+- Resolve the engine from private root config, `NEXORA_INSTAGRAM_ROOT`, embedded `data/nexora/engine`, or adjacent `../nexora-instagram-cli`.
+- Empty example config `{ enabled:false, root:'' }` is a placeholder; a configured root is enabled unless `enabled:false` is explicit.
+- Prefer the complete local engine that already contains `auth_ig/instagrapi-settings.json`; setup reuses an existing complete engine rather than duplicating source/session.
+- Add `npm run nexora:setup` using built-in Fetch to download a pinned source archive without Git history, then install lockfile Node dependencies and Python dependencies.
+- No Remote Control API, second host, or tunnel is part of this topology.
+
+### Safety and verification
+- Setup and automated tests do not log in, search Instagram, download media, mutate production queue, or publish.
+- Archive validation rejects traversal, symlinks, private session material, and runtime-data paths.
+- Copied session remains private and outside Git. No `.env`, `config.local.js`, session, backup, or runtime data is included in this commit.
+- Target-server status and session path still require deployment-side smoke testing.
+
+### Next steps
+1. Check `git status -sb` on the internal server before switching branches; preserve any local changes and backups.
+2. Pull this branch with fast-forward only, then run `npm ci`, `npm run nexora:setup`, `npm run check`, and `npm test`.
+3. Verify the copied Python session exists at `auth_ig/instagrapi-settings.json` inside the selected engine without printing it.
+4. Restart Ocarliz and verify `.nexoraig status` and `.nexoraig doctor`. Do not use live Autopilot as a connectivity test.
+
+- CI workflow now includes the latest-base NEXORA repair branch and pull requests targeting `feature/quest-emotional-engine`, so the branch is validated by the same full Node/Python job.
+
+- Initial CI run #51276250080 found one new setup-test fixture omitted two required manifests (`package-lock.json` and `python/requirements.txt`); the implementation guard was correct. Test fixture is amended to model a complete NEXORA checkout.
+
+
+## Final NEXORA local integration verification — 23 December 2026
+
+- Latest NEXORA repair branch head before this state-only update: `87d5a2ca36d6254cc9e9204cfe31e20cb659b2b6`.
+- GitHub Actions run #51276549520 completed **success**. The workflow passed `npm ci`, `npm run check`, `npm test`, Python source compilation, and OCARLIZ Engine foundation unit tests.
+- The earlier #51276250080 failure was isolated to the newly added test fixture omitting `package-lock.json` and `python/requirements.txt`, both required for a complete engine. The fixture was corrected; no runtime code change was needed for that test failure.
+- PR #5 remains open, draft, targeting `feature/quest-emotional-engine`; current integration change is isolated to its own branch.
+- PR #4 (Remote Control API architecture) was closed without merging. No remote API or tunnel deployment is required.
+- No Instagram session was read or modified by CI; no real Instagram login, search, download, queue operation, or publication was performed.
+- The internal Ocarliz host still requires a fast-forward pull, manual local engine setup/reuse, restart, and WhatsApp status/doctor smoke test. Actual device-side status cannot be claimed until that is done.
+
+
+## NEXORA incomplete-engine repair — 23 December 2026
+
+### User-side test result
+- Termux run of `npm test` from the Ocarliz root: 316 tests, 310 passed, 6 failed.
+- Failures are isolated to the nested NEXORA engine source under `data/nexora/engine`: XARVIONEX lock-up PNG missing, Space Grotesk font/OFL missing, and `python/auth_fallback.py` missing (the latter causes five Python-provider tests to fail).
+- This is not an Instagram connectivity or Permission Gate failure. The nested engine folder was treated as complete because the previous resolver/installer checked only a small subset of source files.
+- The pinned NEXORA source commit `0fa7863ea593430b9c2949502cc413d35d08ac22` contains all of these files in its tracked tree.
+
+### Repair implemented
+- Expanded installer, config auto-detection, and runtime root validation to require the Python provider, watermark implementation, lock-up PNG, bundled font/license, and relevant tests.
+- Installer now detects an existing incomplete engine (preferring the directory with the copied Python session), downloads the pinned source archive, and copies only missing required source files into that directory.
+- Existing regular files are never overwritten. Symlinks and non-regular paths are rejected. Session files are never read, copied, moved, printed, or deleted.
+- Added regression tests proving incomplete engines are not reported ready and safe repair preserves existing package/session fixtures.
+- Service-test fixtures were updated to model the complete runtime source contract, and config tests now assert that missing watermark/Python-provider files keep the integration disabled.
+- The six local test failures were user-reported; they have not yet been rerun after this code change. Await CI before asking for another Termux run.
+
+
+### Repair CI result — 23 December 2026
+- Latest repair head: `d81a01233e2b37ee74535aefc6c2ff1bc1a12cdd`.
+- GitHub Actions run [#51350517218](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/51350517218) completed **success**.
+- Node suite: 169 passed, 0 failed.
+- OCARLIZ Engine Python suite: 9 tests run, 8 passed and 1 skipped because optional PyTorch training extra is not installed; Python source compilation passed.
+- `npm ci`, `npm run check`, and `npm test` all passed.
+- CI does not run Instagram login, media download, queue production mutation, or publication.
+- The user's existing Termux checkout has not yet pulled this repair. Next action: fetch/fast-forward the branch, run `npm run nexora:setup` to add only missing source files, then run `npm test` again. Confirm the selected engine path contains the copied session without displaying its contents.

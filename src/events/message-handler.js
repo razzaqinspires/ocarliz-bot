@@ -7,6 +7,10 @@ import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
 
+function normalizedMentionJid(value) {
+  return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
+}
+
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
@@ -102,9 +106,9 @@ export class MessageHandler {
       || message.message?.imageMessage?.contextInfo
       || message.message?.videoMessage?.contextInfo
       || {};
-    const quoted = [content.participant, content.remoteJid].filter(Boolean);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    return quoted.some(value => botIds.some(bot => value === bot || value.split('@')[0] === String(bot).split('@')[0]));
+    const quoted = [content.participant, content.remoteJid].filter(Boolean).map(normalizedMentionJid);
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    return quoted.some(value => botIds.includes(value));
   }
   #isAiChatEnabled() {
     const settings = this.app.databases.get('owner-config').get('global', {});
@@ -138,8 +142,9 @@ export class MessageHandler {
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    serialized.isBotMentioned = serialized.isBotMentioned
+      || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
     // Group membership snapshot and the global contact index are maintained
@@ -320,6 +325,16 @@ export class MessageHandler {
     const autoReact = Boolean(ownerConfig.autoReaction);
     if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '⏳', key: message.key } }).catch(() => {});
 
+    const commandStartedAt = Date.now();
+    const commandLogContext = {
+      component: 'whatsapp',
+      command: plugin.name,
+      chatType: serialized.isGroup ? 'group' : 'private',
+      chatName: serialized.isGroup ? (group?.subject || group?.name || 'group') : 'private chat',
+      argumentCount: Array.isArray(args) ? args.length : 0
+    };
+    this.app.logger.info(commandLogContext, 'Command execution started');
+
     let energyDecision = null;
     try {
       const previousLevel = levelFromXp(user.xp || 0).level;
@@ -340,10 +355,15 @@ export class MessageHandler {
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
       const taskStartedAt = Date.now();
       await plugin.execute(context);
+      this.app.logger.info({
+        ...commandLogContext,
+        durationMs: Date.now() - commandStartedAt,
+        outcome: 'success'
+      }, 'Command execution completed');
 
       // Reward only after the plugin completes without throwing.
       // Owner-only maintenance commands do not grant player progression.
-      const rewardExemptCommands = new Set(['claim', 'tictactoe', 'profile', 'status', 'energy', 'limit', 'ping', 'menu', 'help', 'leaderboard', 'quest', 'relationship', 'premiumai']);
+      const rewardExemptCommands = new Set(['claim', 'tictactoe', 'profile', 'status', 'energy', 'limit', 'ping', 'menu', 'help', 'leaderboard', 'quest', 'relationship', 'premiumai', 'store', 'loadout', 'bank', 'premium']);
       if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.progressionRewards) {
         try {
           const result = await this.app.progressionRewards.award({
@@ -373,7 +393,12 @@ export class MessageHandler {
       }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
-      this.app.logger.error({ command: plugin.name, sender: serialized.senderId, err: error }, 'Command execution failed');
+      this.app.logger.error({
+        ...commandLogContext,
+        durationMs: Date.now() - commandStartedAt,
+        outcome: 'failed',
+        err: error
+      }, 'Command execution failed');
       await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${error.message.slice(0, 180)}`, plugin.name).catch(() => {});
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
     }
@@ -529,7 +554,37 @@ export class MessageHandler {
       return plugin.execute(context);
     }
 
-    const result = await runOwnerCli(this.app, source);
+    this.app.logger.info({
+      component: 'owner-cli',
+      sourceLength: source.length,
+      chatType: 'private',
+      actor: 'owner'
+    }, 'Owner CLI request received from WhatsApp');
+    const result = await runOwnerCli(this.app, source, {
+      onProgress: async event => {
+        let progressText = '';
+        if (event.phase === 'accepted') {
+          progressText = [
+            'OCARLIZ CLI EXEC · BATCH DITERIMA',
+            'Jumlah langkah: ' + event.stepCount,
+            'Perintah dijalankan berurutan. Output lengkap dikirim setelah batch selesai.'
+          ].join(String.fromCharCode(10));
+        } else if (event.phase === 'step-completed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] OK · '
+            + event.label + ' · ' + event.durationMs + ' ms';
+        } else if (event.phase === 'step-failed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] FAILED · '
+            + event.label + ' · '
+            + (event.timedOut ? 'TIMEOUT' : 'Exit code ' + (event.exitCode ?? 'unknown'))
+            + ' · langkah berikutnya dihentikan.';
+        } else if (event.phase === 'restart-requested') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] RESTART · '
+            + event.label + ' · restart terkoordinasi dijadwalkan.';
+        }
+        if (!progressText) return;
+        await sock.sendMessage(serialized.chatId, { text: progressText });
+      }
+    });
     const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
     for (let index = 0; index < chunks.length; index++) {
       await sendCommandMessage({

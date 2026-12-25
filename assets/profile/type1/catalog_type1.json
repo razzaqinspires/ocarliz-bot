@@ -1,0 +1,288 @@
+{
+  "version": "5.0.0",
+  "type": "OCARLIZ_PROFILE_TYPE_1",
+  "canvas": {
+    "width": 2560,
+    "height": 1440
+  },
+  "count": 23,
+  "layout": "shared geometry",
+  "skins": [
+    {
+      "id": 1,
+      "slug": "cyberpunk_nexus",
+      "name": "Cyberpunk Nexus",
+      "file": "ocarliz_profile_aligned_blank_01_cyberpunk_nexus.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#120A2A",
+        "accent1": "#10B4FF",
+        "accent2": "#E036FF"
+      }
+    },
+    {
+      "id": 2,
+      "slug": "aurora_glass",
+      "name": "Aurora Glass",
+      "file": "ocarliz_profile_aligned_blank_02_aurora_glass.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#171A43",
+        "accent1": "#7AB1FF",
+        "accent2": "#CD96FF"
+      }
+    },
+    {
+      "id": 3,
+      "slug": "royal_fantasy",
+      "name": "Royal Fantasy",
+      "file": "ocarliz_profile_aligned_blank_03_royal_fantasy.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#042620",
+        "accent1": "#25CDA1",
+        "accent2": "#F5C668"
+      }
+    },
+    {
+      "id": 4,
+      "slug": "cosmic_hud",
+      "name": "Cosmic HUD",
+      "file": "ocarliz_profile_aligned_blank_04_cosmic_hud.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#070F30",
+        "accent1": "#38A4FF",
+        "accent2": "#A668FF"
+      }
+    },
+    {
+      "id": 5,
+      "slug": "spectrum_nebula",
+      "name": "Spectrum Nebula",
+      "file": "ocarliz_profile_aligned_blank_05_spectrum_nebula.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#1A0830",
+        "accent1": "#1EDCEB",
+        "accent2": "#FF46BE"
+      }
+    },
+    {
+      "id": 6,
+      "slug": "sakura_blossom",
+      "name": "Sakura Blossom",
+      "file": "ocarliz_profile_aligned_blank_06_sakura_blossom.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#260D2C",
+        "accent1": "#FF82C1",
+        "accent2": "#AA96FF"
+      }
+    },
+    {
+      "id": 7,
+      "slug": "celestial_gilded",
+      "name": "Celestial Gilded",
+      "file": "ocarliz_profile_aligned_blank_07_celestial_gilded.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#23190C",
+        "accent1": "#F0BE5D",
+        "accent2": "#FFE29C"
+      }
+    },
+    {
+      "id": 8,
+      "slug": "prism_cyberlab",
+      "name": "Prism Cyberlab",
+      "file": "ocarliz_profile_aligned_blank_08_prism_cyberlab.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#05192B",
+        "accent1": "#2ADCDC",
+        "accent2": "#AE54FF"
+      }
+    },
+    {
+      "id": 9,
+      "slug": "void_dragon",
+      "name": "Void Sovereign",
+      "file": "ocarliz_profile_aligned_blank_09_void_dragon.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#13051F",
+        "accent1": "#A34AFF",
+        "accent2": "#FF5BA0"
+      }
+    },
+    {
+      "id": 10,
+      "slug": "celestial_angel",
+      "name": "Celestial Angel",
+      "file": "ocarliz_profile_aligned_blank_10_celestial_angel.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#091836",
+        "accent1": "#5DA7FF",
+        "accent2": "#F3D591"
+      }
+    },
+    {
+      "id": 11,
+      "slug": "neon_dynasty",
+      "name": "Neon Dynasty",
+      "file": "ocarliz_profile_aligned_blank_11_neon_dynasty.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#0A0A26",
+        "accent1": "#1ED3FF",
+        "accent2": "#FF46BC"
+      }
+    },
+    {
+      "id": 12,
+      "slug": "emerald_spirit",
+      "name": "Emerald Spirit",
+      "file": "ocarliz_profile_aligned_blank_12_emerald_spirit.png",
+      "tier": "standard",
+      "palette": {
+        "base": "#031F1C",
+        "accent1": "#2FD597",
+        "accent2": "#D1C063"
+      }
+    },
+    {
+      "id": 13,
+      "slug": "celestial_phoenix",
+      "name": "Celestial Phoenix",
+      "file": "ocarliz_profile_aligned_blank_13_celestial_phoenix.png",
+      "tier": "premium",
+      "palette": {
+        "base": "#0F1634",
+        "accent1": "#FF9B3F",
+        "accent2": "#FFDA73"
+      }
+    },
+    {
+      "id": 14,
+      "slug": "inferno_dragon",
+      "name": "Inferno Dragon",
+      "file": "ocarliz_profile_aligned_blank_14_inferno_dragon.png",
+      "tier": "premium",
+      "palette": {
+        "base": "#220909",
+        "accent1": "#FF5C2F",
+        "accent2": "#FFC459"
+      }
+    },
+    {
+      "id": 15,
+      "slug": "neon_phantom",
+      "name": "Neon Phantom",
+      "file": "ocarliz_profile_aligned_blank_15_neon_phantom.png",
+      "tier": "premium",
+      "palette": {
+        "base": "#10082B",
+        "accent1": "#AD4BFF",
+        "accent2": "#37E0FF"
+      }
+    },
+    {
+      "id": 16,
+      "slug": "verdant_guardian",
+      "name": "Verdant Guardian",
+      "file": "ocarliz_profile_aligned_blank_16_verdant_guardian.png",
+      "tier": "premium",
+      "palette": {
+        "base": "#041F1D",
+        "accent1": "#42D2A3",
+        "accent2": "#CCE17D"
+      }
+    },
+    {
+      "id": 17,
+      "slug": "ocean_leviathan",
+      "name": "Ocean Leviathan",
+      "file": "ocarliz_profile_aligned_blank_17_ocean_leviathan.png",
+      "tier": "special",
+      "palette": {
+        "base": "#03182B",
+        "accent1": "#24BFDE",
+        "accent2": "#547DFF"
+      }
+    },
+    {
+      "id": 18,
+      "slug": "frostborne_citadel",
+      "name": "Frostborne Citadel",
+      "file": "ocarliz_profile_aligned_blank_18_frostborne_citadel.png",
+      "tier": "special",
+      "palette": {
+        "base": "#091830",
+        "accent1": "#89DAFF",
+        "accent2": "#DEF6FF"
+      }
+    },
+    {
+      "id": 19,
+      "slug": "arcane_mage",
+      "name": "Arcane Mage",
+      "file": "ocarliz_profile_aligned_blank_19_arcane_mage.png",
+      "tier": "special",
+      "palette": {
+        "base": "#1A0A30",
+        "accent1": "#B76FFF",
+        "accent2": "#5CDDDC"
+      }
+    },
+    {
+      "id": 20,
+      "slug": "steampunk_empire",
+      "name": "Steampunk Empire",
+      "file": "ocarliz_profile_aligned_blank_20_steampunk_empire.png",
+      "tier": "special",
+      "palette": {
+        "base": "#23150C",
+        "accent1": "#CF8F45",
+        "accent2": "#EFCF87"
+      }
+    },
+    {
+      "id": 21,
+      "slug": "lunar_eclipse",
+      "name": "Lunar Eclipse",
+      "file": "ocarliz_profile_aligned_blank_21_lunar_eclipse.png",
+      "tier": "special",
+      "palette": {
+        "base": "#0F0F25",
+        "accent1": "#7882DC",
+        "accent2": "#F56982"
+      }
+    },
+    {
+      "id": 22,
+      "slug": "desert_sovereign",
+      "name": "Desert Sovereign",
+      "file": "ocarliz_profile_aligned_blank_22_desert_sovereign.png",
+      "tier": "special",
+      "palette": {
+        "base": "#27180D",
+        "accent1": "#DF9F4F",
+        "accent2": "#F7D58F"
+      }
+    },
+    {
+      "id": 23,
+      "slug": "astral_guardian",
+      "name": "Astral Guardian",
+      "file": "ocarliz_profile_aligned_blank_23_astral_guardian.png",
+      "tier": "special",
+      "palette": {
+        "base": "#08152D",
+        "accent1": "#4FB1FF",
+        "accent2": "#C685FF"
+      }
+    }
+  ]
+}

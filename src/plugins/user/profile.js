@@ -1,62 +1,203 @@
 import { getProgression } from '../../systems/progression/index.js';
 import { getRelationshipProfile } from '../../systems/relationship/engine.js';
 
+const TYPES = [1, 2, 3, 4, 5];
+const usage = prefix => [
+  '*PROFILE SKIN CONTROL*',
+  prefix + 'profile',
+  prefix + 'profile skin list [type]',
+  prefix + 'profile skin set <type> <nomor|id>',
+  prefix + 'profile skin reset',
+  '',
+  'Type 1 Classic · Type 2 Landscape · Type 3 Split Citadel',
+  'Type 4 Orbital Center · Type 5 Command Deck'
+].join('\n');
+
+export async function resolveAvatarUrl(ctx) {
+  const serialized = ctx.serialized || {};
+  const candidates = [
+    serialized.isEbot ? ctx.sock.user?.id : null,
+    serialized.senderPn,
+    serialized.senderPnNumber ? String(serialized.senderPnNumber).replace(/\D/g, '') + '@s.whatsapp.net' : null,
+    serialized.senderAlternate,
+    ctx.senderId,
+    serialized.senderLid
+  ].map(value => String(value || '').trim().replace(/:\d+@/, '@')).filter(Boolean);
+
+  // Baileys v7 caches known LID ↔ PN pairs from message traffic. Resolve only
+  // through that verified cache; never manufacture a phone number from a LID.
+  const lid = serialized.senderLid || (String(ctx.senderId || '').endsWith('@lid') ? ctx.senderId : null);
+  if (lid && ctx.sock.signalRepository?.lidMapping?.getPNForLID) {
+    try {
+      const mapped = await ctx.sock.signalRepository.lidMapping.getPNForLID(lid);
+      if (mapped) candidates.unshift(mapped);
+    } catch { /* profile-picture lookup continues with the original LID */ }
+  }
+  const unique = [...new Set(candidates)];
+  for (const jid of unique) {
+    for (const imageType of ['image', 'preview']) {
+      try {
+        const url = await ctx.sock.profilePictureUrl(jid, imageType);
+        if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url;
+      } catch {
+        // Try the PN/LID alternate before switching to the generated avatar fallback.
+      }
+    }
+  }
+  return null;
+}
+
 export default {
-  name:'profile',aliases:['me','profil'],category:'USER',usage:'',
-  description:'Kartu profil visual landscape dengan progression, wallet, AI relationship, dan aktivitas.',
-  capabilities:['render','database-heavy'],complexity:2,
-  async execute(ctx){
-    const progression=getProgression(ctx.user.xp||0);
-    const relationship=getRelationshipProfile(ctx.user);
-    const wallet=ctx.app.databases.get('economy').get(ctx.senderId,{coins:0});
-    const commandHits=Object.values(ctx.user.commandHits||{}).reduce((a,b)=>a+b,0);
+  name: 'profile',
+  aliases: ['me', 'profil'],
+  category: 'USER',
+  usage: '[skin list|skin set <type> <nomor>|skin reset]',
+  description: 'Profil visual dengan lima keluarga template, progression, wallet, dan AI relationship.',
+  capabilities: ['render', 'database-heavy'],
+  complexity: 3,
+  async execute(ctx) {
+    const user = ctx.user;
+    const args = Array.isArray(ctx.args) ? ctx.args.map(String) : [];
+    const prefix = ctx.prefix || '.';
+
+    if ((args[0] || '').toLowerCase() === 'skin') {
+      const action = (args[1] || 'list').toLowerCase();
+      if (action === 'reset') {
+        const result = await ctx.app.store.equip(ctx.senderId, 'T1-01', null, ctx.senderName);
+        return ctx.reply('Preferensi skin dikembalikan ke starter skin ' + result.item.name + '.');
+      }
+      if (action === 'list') {
+        const type = args[2] ? Number(args[2]) : null;
+        if (type !== null && !TYPES.includes(type)) return ctx.reply(usage(prefix));
+        await ctx.app.store.ensureUser(ctx.senderId, ctx.senderName);
+        const owned = new Set(await ctx.app.store.ownedSkus(ctx.senderId));
+        const skins = await ctx.app.store.catalog();
+        const filtered = type === null ? skins : skins.filter(item => item.type === type);
+        if (!filtered.length) return ctx.reply('Aset profil belum terpasang. Jalankan profile:assets:install.');
+        const groups = type === null ? TYPES.map(t => ({ type: t, skins: filtered.filter(x => x.type === t) })).filter(x => x.skins.length) : [{ type, skins: filtered }];
+        const lines = ['*PROFILE SKIN CATALOG*'];
+        for (const group of groups) {
+          lines.push('', '*TYPE ' + group.type + '*');
+          group.skins.forEach(item => lines.push(
+            (owned.has(item.sku) ? '✓ ' : '• ') + item.sku + ' ' + item.name
+            + ' · ' + (owned.has(item.sku) ? 'DIMILIKI' : item.priceLabel)
+          ));
+        }
+        lines.push('', 'Aktif: Type ' + (user.profileSkinType || 1) + ' · ' + (user.profileSkinId || 'default'));
+        lines.push('Gunakan .loadout untuk memasang skin yang sudah dimiliki.');
+        return ctx.reply(lines.join('\n'));
+      }
+      if (action === 'set') {
+        const type = Number(args[2]);
+        const selection = args[3] || '1';
+        if (!TYPES.includes(type)) return ctx.reply(usage(prefix));
+        const result = await ctx.app.store.equip(ctx.senderId, type, Number(selection), ctx.senderName);
+        return ctx.reply('Skin dipasang: *' + result.item.sku + ' · ' + result.item.name + '*.' + (result.item.animated ? ' GIF aktif.' : ' PNG aktif.') + ' Gunakan .profile untuk melihatnya.');
+      }
+      return ctx.reply(usage(prefix));
+    }
+
+    await ctx.app.store.ensureUser(ctx.senderId, ctx.senderName);
+    // Refresh after ensureUser so the card renders the latest persisted state.
+    const profileUser = ctx.app.databases.get('users').get(ctx.senderId, user) || user;
+    const progression = getProgression(profileUser.xp || 0);
+    const relationship = getRelationshipProfile(profileUser);
+    const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
+    const commandHits = Object.values(profileUser.commandHits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     const premium = ctx.app.premium.getStatus(ctx.senderId);
-    const image=await ctx.app.canvas.profile({
-      name:ctx.user.name||ctx.senderName,level:progression.level,progress:progression.progress,
-      closeness:relationship.closeness,mood:relationship.mood,energy:ctx.user.energy,
-      coins:wallet.coins||0,points:ctx.user.points||0,xp:ctx.user.xp||0,
-      rank:progression.rank,role:progression.role,warnings:ctx.user.warnings||0,
-      commandHits,messages:ctx.user.totalMessages||0,relationship:ctx.user.aiRelationshipLevel||1
-    });
+    const avatarUrl = await resolveAvatarUrl(ctx);
+    const currentXp = Number(progression.currentXp || 0);
+    const requiredXp = Number(progression.nextLevelXp || 1);
+    const equippedType = Number(profileUser.profileSkinType || 1);
+    const equippedId = String(profileUser.profileSkinId || '');
+    const equippedSkin = (await ctx.app.store.catalog()).find(item =>
+      item.type === equippedType && (item.id === equippedId || String(item.number) === equippedId)
+    );
+    const visibleJid = ctx.serialized?.isEbot
+      ? String(ctx.sock.user?.id || ctx.senderId).replace(/:\d+@/, '@')
+      : (ctx.serialized?.senderPn || ctx.senderId);
+    const profile = {
+      type: equippedType,
+      skinSelection: profileUser.profileSkinId || 1,
+      skinTier: equippedSkin?.tier || 'STARTER',
+      skinName: equippedSkin?.name || 'Default',
+      name: profileUser.name || ctx.senderName || 'User',
+      jid: visibleJid,
+      avatarUrl,
+      fontFamily: profileUser.profileFont || 'inter',
+      level: progression.level,
+      rank: progression.rank,
+      role: progression.role,
+      totalXp: Number(profileUser.xp || 0),
+      currentXp,
+      requiredXp,
+      progress: progression.progress,
+      energy: Number(profileUser.energy || 0),
+      coins: Number(wallet.coins || 0),
+      points: Number(profileUser.points || 0),
+      commandHits,
+      messages: Number(profileUser.totalMessages || 0),
+      closeness: relationship.closeness,
+      relationship: relationship.level,
+      mood: relationship.mood,
+      premiumStatus: premium.active ? 'PREMIUM' : 'FREE',
+      premiumRemaining: premium.active ? premium.remainingLabel : '—',
+      premiumExpiry: premium.active && premium.expiresAt
+        ? new Date(premium.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—',
+      warnings: Number(profileUser.warnings || 0),
+      warningLimit: 5
+    };
+
     const body = [
-      '*' + (ctx.user.name || ctx.senderName) + ' — PROFILE*',
-      '',
+      '*' + profile.name + ' — PROFILE*', '',
       '*PROGRESSION*',
       'Rank: ' + progression.rank,
       'Progression title: ' + progression.role,
       'Level: ' + progression.level,
-      'XP: ' + Number(ctx.user.xp || 0).toLocaleString('id-ID'),
-      'Progress: ' + progression.progress + '% menuju level berikutnya',
-      'Daily tasks: ' + Number(ctx.user.progressionDaily?.taskCount || 0),
-      'Active streak: ' + Number(ctx.user.progressionDaily?.streakDays || 0) + ' hari',
-      'Daily XP: ' + Number(ctx.user.progressionDaily?.xp || 0) + ' / 300',
-      'Latest task: ' + (ctx.user.lastProgressionReward?.task || 'Belum ada'),
-      'Latest reward: +' + Number(ctx.user.lastProgressionReward?.xp || 0) + ' XP · +' + Number(ctx.user.lastProgressionReward?.coins || 0) + ' coins',
-      '',
+      'XP: ' + profile.totalXp.toLocaleString('id-ID'),
+      'Progress: ' + progression.progress + '% menuju level berikutnya', '',
       '*RESOURCES*',
-      'Energy: ' + ctx.user.energy + '%',
-      'Coins: ' + Number(wallet.coins || 0).toLocaleString('id-ID'),
-      'Points: ' + Number(ctx.user.points || 0).toLocaleString('id-ID'),
-      '',
+      'Energy: ' + profile.energy.toFixed(2) + '%',
+      'Coins: ' + profile.coins.toLocaleString('id-ID'),
+      'Points: ' + profile.points.toLocaleString('id-ID'), '',
       '*ACTIVITY*',
       'Command usage: ' + commandHits,
-      'Messages: ' + Number(ctx.user.totalMessages || 0).toLocaleString('id-ID'),
-      '',
+      'Messages: ' + profile.messages.toLocaleString('id-ID'), '',
       '*AI RELATIONSHIP*',
-      'AI role: ' + relationship.role + ' · Level ' + relationship.level + '/7',
-      'Closeness: ' + relationship.closeness + '/1000 · Trust: ' + Math.round(relationship.trust) + '/100',
-      'Warmth: ' + Math.round(relationship.warmth) + ' · Extroversion: ' + Math.round(relationship.extroversion),
-      'Excitement: ' + Math.round(relationship.excitement) + ' · Irritation: ' + Math.round(relationship.irritation),
-      'Mood: ' + relationship.mood,
-      '',
+      'Closeness: ' + relationship.closeness,
+      'Relationship level: ' + relationship.level,
+      'Mood: ' + relationship.mood, '',
       '*PREMIUM MEMBERSHIP*',
-      'Status: ' + (premium.active ? 'PREMIUM' : 'FREE'),
-      'Sisa waktu: ' + (premium.active ? premium.remainingLabel : '—'),
-      'Berakhir: ' + (premium.active ? new Date(premium.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—'),
-      '',
+      'Status: ' + profile.premiumStatus,
+      'Sisa waktu: ' + profile.premiumRemaining,
+      'Berakhir: ' + profile.premiumExpiry, '',
       '*ACCOUNT SAFETY*',
-      'Warnings: ' + (ctx.user.warnings || 0) + ' / 5'
+      'Warnings: ' + profile.warnings + ' / ' + profile.warningLimit,
+      '',
+      'Skin: Type ' + profile.type + ' · ' + (profileUser.profileSkinId || 'default'),
+      'OCARLIZ BOT  •  PLAYER IDENTITY'
     ].join('\n');
-    await ctx.reply(body,{image,footer:'OCARLIZ BOT  •  PLAYER IDENTITY',quickReplies:[{text:'Premium plans',id:'.premium'},{text:'Refresh profile',id:'.profile'}]});
+
+    try {
+      const rendered = await ctx.app.canvas.profileCard(profile);
+      if (rendered.kind === 'video') {
+        await ctx.sock.sendMessage(ctx.chatId, {
+          video: rendered.buffer, gifPlayback: true, mimetype: 'video/mp4',
+          caption: body
+        }, { quoted: ctx.message });
+      } else {
+        await ctx.reply(body, {
+          image: rendered.buffer,
+          footer: 'OCARLIZ BOT  •  PLAYER IDENTITY',
+          quickReplies: [
+            { text: 'Skin catalog', id: '.profile skin list' },
+            { text: 'Refresh profile', id: '.profile' }
+          ]
+        });
+      }
+    } catch (error) {
+      ctx.app.logger.error({ err: error, user: ctx.senderId, profileType: profile.type }, 'Profile renderer failed');
+      await ctx.reply('Profile renderer gagal: ' + String(error.message || error) + '\nPastikan assets/profile sudah dipasang dan FFmpeg tersedia untuk skin GIF.');
+    }
   }
 };

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatBytes } from '../utils/text.js';
+import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileSkin, listProfileFonts as getProfileFonts, normalizeProfileFont as normalizeFont } from './profile-card-renderer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
@@ -242,6 +243,13 @@ export class CanvasService {
       footer:'OCARLIZ BOT  •  PROFILE CARD  •  DATA IS PERSONAL TO THIS ACCOUNT'
     });
   }
+
+  async profileCard(profile) { return renderProfileCard(profile); }
+  async listProfileSkins(type = null) { return listProfileSkins(type); }
+  async resolveProfileSkin(type, selection = 1) { return resolveProfileSkin(type, selection); }
+  async loadoutCard(payload) { return renderLoadoutCard(payload); }
+  listProfileFonts() { return getProfileFonts(); }
+  resolveProfileFont(value) { return normalizeFont(value); }
 
   async status({ name, level, rank = 'BRONZE', progress, xp, energy, coins, points, warnings, banned, banText, drop, mood, closeness, relationship }) {
     return this.#landscape({

@@ -44,9 +44,36 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     }))
   ].slice(0, 3);
 
+  // High-quality loadout cards are sent as a standard image followed by a
+  // linked HD copy. WhatsApp renders the pair as one image bubble.
+  let highQualityImageSent = false;
+  if (options.hdImage && options.image) {
+    const imageBuffer = Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image);
+    try {
+      const standardMessage = await sock.sendMessage(chatId, {
+        image: imageBuffer,
+        caption,
+        ...(options.mentions?.length ? { mentions: options.mentions } : {})
+      }, { quoted: message, ...(options.messageOptions || {}) });
+      highQualityImageSent = Boolean(standardMessage);
+      if (standardMessage) {
+        try {
+          await sock.sendMessage(chatId, {
+            image: imageBuffer,
+            association: { type: 'HD', parent: standardMessage }
+          }, options.messageOptions || {});
+        } catch (error) {
+          app.logger.warn({ err: error }, 'HD image copy failed; keeping standard loadout image');
+        }
+      }
+    } catch (error) {
+      app.logger.warn({ err: error }, 'High-quality loadout image upload failed; using regular image delivery');
+    }
+  }
+
   if (buttons.length) {
     let media = null;
-    if (options.image) {
+    if (options.image && !highQualityImageSent) {
       try {
         media = await prepareWAMessageMedia(
           { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
@@ -64,7 +91,11 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
       });
       const interactiveMessage = proto.Message.InteractiveMessage.create({
         header,
-        body: proto.Message.InteractiveMessage.Body.create({ text: caption }),
+        body: proto.Message.InteractiveMessage.Body.create({
+          text: highQualityImageSent
+            ? safeText(options.interactiveBody || 'Pilih opsi melalui tombol pada pesan ini.', 900)
+            : caption
+        }),
         footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || app.config.botName || 'OCARLIZ BOT' }),
         ...(options.mentions?.length ? { contextInfo: { mentionedJid: options.mentions } } : {}),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
@@ -86,7 +117,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     }
   }
 
-  const fallbackLines = [caption];
+  const fallbackLines = [highQualityImageSent
+    ? safeText(options.interactiveBody || 'Gunakan daftar pilihan pada pesan sebelumnya.', 900)
+    : caption];
   for (const button of nativeButtons) {
     if (button.name === 'single_select') {
       try {
@@ -100,7 +133,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
   for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
   const fallbackText = fallbackLines.join('\n\n');
-  const content = options.image
+  const content = options.image && !highQualityImageSent
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
     : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
   return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
