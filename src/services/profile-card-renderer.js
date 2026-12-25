@@ -679,25 +679,34 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     const imageY = px(previewY + 10);
     const imageWidth = px(availableWidth - 20);
     const imageHeight = px(availableHeight - 20);
-    drawContainedLoadoutImage(ctx, preview, imageX, imageY, imageWidth, imageHeight, px(12));
+    let completedPreview = preview;
 
-    // Fill the selected Type 1–5 skin template with the same live profile data
-    // used by .profile. Both layers share the same 16:9 canvas and scale.
+    // Compose the template and profile overlay at their native 16:9 resolution
+    // before fitting the finished image into the preview frame. This prevents
+    // the overlay from stretching into the frame's wider letterboxed area.
     if (profile && selected?.type) {
       const profileConfig = configFor(selected.type);
-      const profileCoordinates = JSON.parse(await fs.readFile(path.join(ROOT, profileConfig.coords), 'utf8'));
-      const liveProfile = {
-        ...profile,
-        type: selected.type,
-        skinSelection: selected.id || selected.number || 1,
-        skinTier: selected.tier || profile.skinTier || 'STARTER',
-        skinName: selected.name || profile.skinName || 'Default',
-        fontFamily: fontKey
-      };
-      const overlayBuffer = await createOverlay(liveProfile, selected.type, profileCoordinates);
-      const overlayImage = await loadImage(overlayBuffer);
-      ctx.drawImage(overlayImage, imageX, imageY, imageWidth, imageHeight);
+      const coordinatesPath = path.join(ROOT, profileConfig.coords);
+      if (existsSync(coordinatesPath)) {
+        const profileCoordinates = JSON.parse(await fs.readFile(coordinatesPath, 'utf8'));
+        const liveProfile = {
+          ...profile,
+          type: selected.type,
+          skinSelection: selected.id || selected.number || 1,
+          skinTier: selected.tier || profile.skinTier || 'STARTER',
+          skinName: selected.name || profile.skinName || 'Default',
+          fontFamily: fontKey
+        };
+        const overlayBuffer = await createOverlay(liveProfile, selected.type, profileCoordinates);
+        const compositeCanvas = createCanvas(WIDTH, HEIGHT);
+        const compositeContext = compositeCanvas.getContext('2d');
+        compositeContext.drawImage(preview, 0, 0, WIDTH, HEIGHT);
+        compositeContext.drawImage(await loadImage(overlayBuffer), 0, 0, WIDTH, HEIGHT);
+        completedPreview = await loadImage(compositeCanvas.toBuffer('image/png'));
+      }
     }
+
+    drawContainedLoadoutImage(ctx, completedPreview, imageX, imageY, imageWidth, imageHeight, px(12));
   } else {
     drawText('NO SKIN SELECTED', previewX + availableWidth / 2, previewY + availableHeight / 2, 29, '#b8d4e8', '700', availableWidth - 50, 'center');
   }
