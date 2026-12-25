@@ -134,6 +134,8 @@ export default {
             'Pilih opsi lain melalui tombol daftar di bawah.'
           ].join(String.fromCharCode(10)), {
             image,
+            hdImage: true,
+            interactiveBody: 'Gunakan daftar font untuk mengubah tipografi kartu profil.',
             nativeButtons: fontSelectButton(fonts, result.font),
             footer: 'OCARLIZ · PROFILE TYPOGRAPHY UPDATED'
           });
@@ -172,6 +174,8 @@ export default {
           'Pilih skin lain melalui tombol daftar atau lihat kartu profil.'
         ].join(String.fromCharCode(10)), {
           image,
+          hdImage: true,
+          interactiveBody: 'Gunakan daftar untuk memilih skin yang ingin dipasang.',
           nativeButtons: selectButton(loadout.items.map(item => row(item, loadout.active?.sku === item.sku))),
           quickReplies: [
             { text: 'Preview Profile', id: '.profile' },
@@ -187,6 +191,8 @@ export default {
         const image = await renderLoadoutImage(ctx, loadout);
         return ctx.reply('Loadout dikembalikan ke starter skin *' + result.item.name + '*.', {
           image,
+          hdImage: true,
+          interactiveBody: 'Loadout telah direset. Pilih tindakan lanjutan melalui tombol.',
           quickReplies: [
             { text: 'Preview Profile', id: '.profile' },
             { text: 'Font Settings', id: '.loadout font list' }
@@ -250,6 +256,8 @@ export default {
           ];
       return ctx.reply(lines.join(String.fromCharCode(10)), {
         image,
+        hdImage: true,
+        interactiveBody: 'Pilih skin dari daftar dan gunakan tombol halaman untuk menelusuri koleksi.',
         nativeButtons: selectButton(rows),
         quickReplies,
         footer: 'OCARLIZ LOADOUT · PLAYER INVENTORY'
