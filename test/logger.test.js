@@ -33,8 +33,9 @@ test('pretty logger supports component labels and distinct full-color ANSI outpu
   assert.match(line, /\u001b\[38;2;/);
   assert.match(line, /OWNER CLI/);
   assert.match(line, /WARN/);
-  assert.match(line, /durationMs=1250/);
-  assert.match(line, /exitCode=0/);
+  const plain = line.replace(/\\u001b\\[[0-?]*[ -/]*[@-~]/g, '');
+  assert.match(plain, /durationMs=1250/);
+  assert.match(plain, /exitCode=0/);
 });
 
 test('pretty logger strips embedded terminal controls from untrusted log values', () => {
