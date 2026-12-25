@@ -17,6 +17,12 @@ function cleanOutput(value) {
     .slice(0, MAX_OUTPUT);
 }
 
+function writeLog(logger, level, fields, message) {
+  if (typeof logger?.[level] === 'function') {
+    logger[level]({ component: 'owner-cli', ...fields }, message);
+  }
+}
+
 export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {
   const raw = String(source || '').trim();
   if (!raw) return { error: 'Format CLI kosong. Gunakan $ help.' };
