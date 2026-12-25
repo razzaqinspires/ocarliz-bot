@@ -1,0 +1,289 @@
+{
+  "version": "FLAGSHIP_V7",
+  "baseArchive": "ocarliz_profile_collection_TYPE1_23SKINS_FLAGSHIP_v6.zip",
+  "collections": {
+    "type1Png": 23,
+    "type2Png": 23,
+    "type3MythicGif": 26,
+    "type3PosterPng": 26,
+    "rankBadgePng": 7,
+    "fontFiles": 6
+  },
+  "type3Spec": {
+    "width": 2560,
+    "height": 1440,
+    "resolutionClass": "QHD",
+    "frameCount": 10,
+    "frameDelayMs": 120,
+    "loop": 0,
+    "gifPaletteLimit": 256,
+    "whatsappOutput": "H.264 MP4 with Baileys gifPlayback=true"
+  },
+  "modules": {
+    "gifDecodeEncode": "gifwrap",
+    "frameRendering": "@napi-rs/canvas",
+    "whatsappTranscode": "FFmpeg",
+    "whatsappTransport": "Baileys"
+  },
+  "checks": {
+    "type3GifCount": 26,
+    "posterCount": 26,
+    "allGifQhd": true,
+    "allGifsAnimated": true,
+    "allGifsLoopForever": true,
+    "allGifs10Frames": true,
+    "nodeSyntax": "PASS",
+    "mp4Demo": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 2560,
+          "height": 1440,
+          "r_frame_rate": "25/1"
+        }
+      ],
+      "format": {
+        "duration": "1.200000",
+        "size": "508020"
+      }
+    }
+  },
+  "gifs": [
+    {
+      "file": "ocarliz_profile_type3_mythic_01_arcanum_sovereign.gif",
+      "sizeBytes": 3177582,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_02_celestial_seraph.gif",
+      "sizeBytes": 3250476,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_03_eternal_phoenix.gif",
+      "sizeBytes": 2413985,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_04_abyssal_leviathan.gif",
+      "sizeBytes": 3876387,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_05_verdant_dryad.gif",
+      "sizeBytes": 3656523,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_06_lunar_kitsune.gif",
+      "sizeBytes": 8530159,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_07_sakura_empress.gif",
+      "sizeBytes": 3376094,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_08_void_monarch.gif",
+      "sizeBytes": 4311062,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_09_solaris_deity.gif",
+      "sizeBytes": 3616868,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_10_frost_valkyrie.gif",
+      "sizeBytes": 2146449,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_11_crimson_oni.gif",
+      "sizeBytes": 3375817,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_12_thunder_titan.gif",
+      "sizeBytes": 4380743,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_13_nebula_oracle.gif",
+      "sizeBytes": 3379637,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_14_crystal_empress.gif",
+      "sizeBytes": 3384952,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_15_ocean_nymph.gif",
+      "sizeBytes": 2963177,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_16_inferno_warden.gif",
+      "sizeBytes": 3946119,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_17_starborn_knight.gif",
+      "sizeBytes": 2278212,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_18_spirit_guardian.gif",
+      "sizeBytes": 6714209,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_19_chrono_alchemist.gif",
+      "sizeBytes": 2472720,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_20_shadow_reaper.gif",
+      "sizeBytes": 7318255,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_21_divine_lotus.gif",
+      "sizeBytes": 3554235,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_22_tempest_drake.gif",
+      "sizeBytes": 2432092,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_23_mystic_butterfly.gif",
+      "sizeBytes": 3360789,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_24_cosmic_wolf.gif",
+      "sizeBytes": 1504456,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_25_radiant_eclipse.gif",
+      "sizeBytes": 3571049,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    },
+    {
+      "file": "ocarliz_profile_type3_mythic_26_singularity_crown.gif",
+      "sizeBytes": 4962997,
+      "width": 2560,
+      "height": 1440,
+      "frames": 10,
+      "frameDelayMs": 120,
+      "loop": 0
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { JsonDatabase } from './json-database.js';
 
 export const DATABASE_NAMES = [
   'users', 'command-stats', 'cooldown-policies', 'group-metadata', 'contacts', 'contact-index',
-  'moderation', 'economy', 'games', 'owner-config', 'checkpoints', 'ai-history', 'ai-memory', 'ai-provider-state', 'jid-mappings', 'dashboard-links', 'user-preferences', 'premium-orders', 'payment-config', 'payment-setup-sessions'
+  'moderation', 'economy', 'games', 'owner-config', 'checkpoints', 'ai-history', 'ai-memory', 'ai-provider-state', 'quest-state', 'jid-mappings', 'dashboard-links', 'user-preferences', 'premium-orders', 'payment-config', 'payment-setup-sessions', 'bank'
 ];
 
 export class DatabaseManager {

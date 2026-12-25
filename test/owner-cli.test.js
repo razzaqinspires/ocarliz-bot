@@ -7,12 +7,15 @@ import { parseOwnerCli, runOwnerCli } from '../src/services/owner-cli.js';
 const home = '/fake/home';
 const root = home + '/ocarliz-bot';
 
-test('owner CLI accepts the requested multi-line update, test and restart flow', () => {
+test('owner CLI accepts the requested multi-line update, test and restart flow on main', () => {
   const parsed = parseOwnerCli([
-    'cd ~/ocarliz-bot',
+    '$ cd ~/ocarliz-bot',
+    '',
     'git pull --ff-only origin main',
+    '',
     'npm run check',
     'npm test',
+    '',
     'npm start'
   ].join('\n'), { root, home });
 
@@ -20,6 +23,167 @@ test('owner CLI accepts the requested multi-line update, test and restart flow',
   assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run', 'run', 'restart']);
   assert.equal(parsed.steps[1].command, 'git');
   assert.deepEqual(parsed.steps[1].args, ['pull', '--ff-only', 'origin', 'main']);
+});
+
+
+test('owner CLI accepts every WhatsApp command line prefixed with dollar and the active feature branch', () => {
+  const source = [
+    '$ cd ~/ocarliz-bot',
+    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
+    '$ npm run check',
+    '$ npm test'
+  ].join('\n');
+  const parsed = parseOwnerCli(source, { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps.map(step => step.label), [
+    'cd ~/ocarliz-bot',
+    'git pull --ff-only origin fix/nexora-local-engine-bootstrap',
+    'npm run check',
+    'npm test'
+  ]);
+  assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run', 'run']);
+});
+
+test('owner CLI accepts an optional EXEC batch header before dollar-prefixed lines', () => {
+  const parsed = parseOwnerCli([
+    '$ EXEC',
+    '$ cd ~/ocarliz-bot',
+    '$ npm run check',
+    '$ npm test'
+  ].join('\n'), { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run']);
+});
+
+test('owner CLI reports accepted and completed batch steps through progress callback', async () => {
+  const events = [];
+  const calls = [];
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, cwd: options.cwd });
+    const child = new EventEmitter();
+    child.pid = 9010;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    process.nextTick(() => {
+      child.stdout.end(command === 'git' ? 'Already up to date.\n' : 'passed\n');
+      child.stderr.end();
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+  const app = {
+    hotReloader: {
+      async reloadAll() { return { loaded: 43, removed: 0 }; }
+    }
+  };
+  const source = [
+    '$ cd ~/ocarliz-bot',
+    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
+    '$ npm run check',
+    '$ npm test'
+  ].join('\n');
+
+  const result = await runOwnerCli(app, source, {
+    root, home, spawnImpl,
+    async onProgress(event) { events.push(event); }
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.restartRequested, false);
+  assert.deepEqual(calls.map(call => [call.command, call.args]), [
+    ['git', ['pull', '--ff-only', 'origin', 'fix/nexora-local-engine-bootstrap']],
+    ['npm', ['run', 'check']],
+    ['npm', ['test']]
+  ]);
+  assert.ok(calls.every(call => call.cwd === root));
+  assert.equal(events[0].phase, 'accepted');
+  assert.deepEqual(events.filter(event => event.phase === 'step-completed').map(event => event.step), [1, 2, 3, 4]);
+  assert.equal(events.at(-1).phase, 'completed');
+});
+
+test('owner CLI refuses overlapping batches for the same bot application', async () => {
+  const app = {};
+  let closeFirst;
+  const spawnImpl = () => {
+    const child = new EventEmitter();
+    child.pid = 9011;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    closeFirst = () => {
+      child.stdout.end('finished\n');
+      child.stderr.end();
+      child.emit('close', 0, null);
+    };
+    return child;
+  };
+
+  const running = runOwnerCli(app, 'npm test', { root, home, spawnImpl });
+  await new Promise(resolve => setImmediate(resolve));
+  const overlapping = await runOwnerCli(app, 'npm run check', { root, home, spawnImpl });
+
+  assert.equal(overlapping.ok, false);
+  assert.match(overlapping.text, /Masih ada batch CLI yang berjalan/);
+  closeFirst();
+  const completed = await running;
+  assert.equal(completed.ok, true);
+});
+
+test('owner CLI allows project-root ls without enabling arbitrary shell commands', () => {
+  const parsed = parseOwnerCli('$ ls', { root, home });
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps, [{ type: 'ls', label: 'ls' }]);
+
+  for (const source of ['$ ls /', '$ ls ~/']) {
+    assert.ok(parseOwnerCli(source, { root, home }).error);
+  }
+});
+
+test('owner CLI logs request and command lifecycle without exposing command source text', async () => {
+  const events = [];
+  const app = {
+    logger: {
+      info(fields, message) { events.push({ level: 'info', fields, message }); },
+      warn(fields, message) { events.push({ level: 'warn', fields, message }); },
+      error(fields, message) { events.push({ level: 'error', fields, message }); },
+      debug(fields, message) { events.push({ level: 'debug', fields, message }); }
+    }
+  };
+  const result = await runOwnerCli(app, '$ pwd', { root, home });
+
+  assert.equal(result.ok, true);
+  assert.ok(events.some(event => event.message === 'Owner CLI request accepted'));
+  assert.ok(events.some(event => event.message === 'Owner CLI step started' && event.fields.command === 'pwd'));
+  assert.ok(events.some(event => event.message === 'Owner CLI request completed'));
+  assert.ok(events.every(event => event.fields.component === 'owner-cli'));
+  assert.ok(events.every(event => !Object.hasOwn(event.fields, 'source')));
+});
+
+test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
+  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps[0].args, ['pull', '--ff-only', 'origin', targetBranch]);
+  assert.equal(parsed.steps[0].timeoutMs, 120000);
+});
+
+test('owner CLI rejects unsafe branch syntax and keeps Git pulls restricted to origin and fast-forward mode', () => {
+  for (const source of [
+    'git pull --ff-only origin ../main',
+    'git pull --ff-only origin feature/../main',
+    'git pull --ff-only origin feature//main',
+    'git pull --ff-only origin -upload-pack=evil',
+    'git pull --rebase origin main',
+    'git pull --ff-only other main',
+    'git pull origin main'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.ok(parsed.error, 'expected rejection for: ' + source);
+  }
 });
 
 test('owner CLI rejects shell injection, arbitrary commands and paths outside the project', () => {
@@ -68,7 +232,7 @@ test('owner CLI executes only allowlisted commands sequentially and requests one
 
   const result = await runOwnerCli(app, [
     'cd ~/ocarliz-bot',
-    'git pull --ff-only origin main',
+    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
     'npm run check',
     'npm test',
     'npm start'
@@ -78,7 +242,7 @@ test('owner CLI executes only allowlisted commands sequentially and requests one
   assert.equal(result.restartRequested, true);
   assert.equal(reloadCount, 1);
   assert.deepEqual(calls.map(item => [item.command, item.args]), [
-    ['git', ['pull', '--ff-only', 'origin', 'main']],
+    ['git', ['pull', '--ff-only', 'origin', 'fix/nexora-local-engine-bootstrap']],
     ['npm', ['run', 'check']],
     ['npm', ['test']]
   ]);

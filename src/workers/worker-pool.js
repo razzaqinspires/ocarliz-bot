@@ -31,7 +31,7 @@ export class WorkerPool extends EventEmitter {
       this.#drain();
     });
     worker.on('error', error => {
-      this.logger?.error({ index, err: error }, 'Worker thread crashed');
+      this.logger?.error({ component: 'workers', index, err: error }, 'Worker thread crashed');
       if (slot.currentId) {
         const task = this.pending.get(slot.currentId);
         task?.reject(error);
@@ -42,7 +42,7 @@ export class WorkerPool extends EventEmitter {
       if (!this.closed) this.#replace(index);
     });
     worker.on('exit', code => {
-      if (code && !this.closed) this.logger?.warn({ index, code }, 'Worker exited unexpectedly');
+      if (code && !this.closed) this.logger?.warn({ component: 'workers', index, code }, 'Worker exited unexpectedly');
       if (!this.closed && this.workers[index] === slot) this.#replace(index);
     });
     this.emit('worker:online', { index });

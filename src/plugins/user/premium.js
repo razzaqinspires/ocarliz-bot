@@ -10,12 +10,13 @@ function methodRows(orderId, methods) {
 
 export default {
   name: 'premium',
-  aliases: ['vip', 'membership'],
+  aliases: ['vip', 'membership', 'upgrade'],
   category: 'USER',
   usage: '[status|buy <hari>|custom <hari>|pay <invoice> <metode>|paid <invoice> <referensi>]',
   description: 'Pusat membership premium: paket fleksibel, diskon durasi, pembayaran, dan status langganan.',
   capabilities: ['database-heavy'],
   complexity: 3,
+  freeEnergy: true,
   async execute(ctx) {
     const action = String(ctx.args[0] || 'home').toLowerCase();
     const service = ctx.app.premium;

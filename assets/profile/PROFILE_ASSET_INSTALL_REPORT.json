@@ -1,0 +1,16 @@
+{
+  "archive": "OCARLIZ_PROFILE_FLAGSHIP_V8_RECOVERY_COMPLETE.zip",
+  "archiveEntries": 181,
+  "installedAt": "2026-12-24T09:13:33.710Z",
+  "assets": {
+    "type1": 23,
+    "type2": 23,
+    "type3": 26,
+    "type4": 1,
+    "type5": 1,
+    "staticRankBadges": 7,
+    "animatedType2RankBadges": 7,
+    "fonts": 6
+  },
+  "note": "Type 4 and Type 5 are prototypes in this recovery archive; one GIF each."
+}

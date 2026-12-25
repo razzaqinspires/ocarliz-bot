@@ -50,6 +50,17 @@ export default {
     await ctx.reply('OCARLIZ PREMIUM AI sedang menjalankan analisis bertahap. Proses ini menggunakan beberapa panggilan model dan dapat memerlukan waktu lebih lama.');
     try {
       const answer = await ctx.app.ai.chatPremium(ctx.senderId, ctx.senderName, prompt);
+      const taskId = String(ctx.message?.key?.id || Date.now());
+      try {
+        await ctx.app.progressionRewards?.award({
+          userId: ctx.senderId, eventId: 'premiumai:' + ctx.chatId + ':' + taskId, kind: 'ai',
+          plugin: { name: 'premiumai', category: 'USER', capabilities: ['network', 'database-heavy', 'ai'], complexity: 5 },
+          quality: 5
+        });
+      } catch (rewardError) { ctx.app.logger.warn({ err: rewardError, userId: ctx.senderId }, 'Premium AI progression reward failed'); }
+      try {
+        await ctx.app.questEngine?.recordEvent({ userId: ctx.senderId, eventId: 'premiumai-quest:' + ctx.chatId + ':' + taskId, kind: 'ai' });
+      } catch (questError) { ctx.app.logger.warn({ err: questError, userId: ctx.senderId }, 'Premium AI quest tracking failed'); }
       return ctx.reply('*OCARLIZ PREMIUM AI · HASIL ANALISIS*\n\n' + answer, {
         footer: 'PREMIUM REASONING · PLAN / REVIEW / SYNTHESIS'
       });

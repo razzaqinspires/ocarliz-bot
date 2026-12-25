@@ -1,0 +1,310 @@
+{
+  "collection": "OCARLIZ PROFILE TYPE 3 \u2014 MYTHIC MOTION",
+  "version": "1.0.0",
+  "rarity": "MYTHIC",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "format": "GIF",
+    "aspectRatio": "16:9",
+    "resolutionClass": "QHD"
+  },
+  "animation": {
+    "frameCount": 10,
+    "frameDelayMs": 120,
+    "approxFps": 8.33,
+    "loop": 0,
+    "loopMode": "infinite"
+  },
+  "profileLayout": "TYPE1_QHD_SHARED_COORDINATES",
+  "rankBadge": "dynamic-overlay",
+  "xpProgress": "dynamic-canvas-fill",
+  "skins": [
+    {
+      "skinId": "type3_mythic_01_01_arcanum_sovereign",
+      "name": "Arcanum Sovereign",
+      "rarity": "MYTHIC",
+      "effectFamily": "arcane",
+      "accent": "#A76BFF",
+      "secondaryAccent": "#45D8EF",
+      "description": "Arcane sigils and orbiting runes",
+      "gif": "skins/ocarliz_profile_type3_mythic_01_arcanum_sovereign.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_01_arcanum_sovereign_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_02_02_celestial_seraph",
+      "name": "Celestial Seraph",
+      "rarity": "MYTHIC",
+      "effectFamily": "stars",
+      "accent": "#F6D98B",
+      "secondaryAccent": "#9CCBFF",
+      "description": "Radiant halo and star glints",
+      "gif": "skins/ocarliz_profile_type3_mythic_02_celestial_seraph.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_02_celestial_seraph_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_03_03_eternal_phoenix",
+      "name": "Eternal Phoenix",
+      "rarity": "MYTHIC",
+      "effectFamily": "embers",
+      "accent": "#FF9A45",
+      "secondaryAccent": "#FF4E77",
+      "description": "Rising embers and feather sparks",
+      "gif": "skins/ocarliz_profile_type3_mythic_03_eternal_phoenix.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_03_eternal_phoenix_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_04_04_abyssal_leviathan",
+      "name": "Abyssal Leviathan",
+      "rarity": "MYTHIC",
+      "effectFamily": "bubbles",
+      "accent": "#35D8E8",
+      "secondaryAccent": "#526BFF",
+      "description": "Deep-sea bubbles and tidal glow",
+      "gif": "skins/ocarliz_profile_type3_mythic_04_abyssal_leviathan.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_04_abyssal_leviathan_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_05_05_verdant_dryad",
+      "name": "Verdant Dryad",
+      "rarity": "MYTHIC",
+      "effectFamily": "leaves",
+      "accent": "#6DDB9A",
+      "secondaryAccent": "#D6D86B",
+      "description": "Floating leaves and green fireflies",
+      "gif": "skins/ocarliz_profile_type3_mythic_05_verdant_dryad.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_05_verdant_dryad_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_06_06_lunar_kitsune",
+      "name": "Lunar Kitsune",
+      "rarity": "MYTHIC",
+      "effectFamily": "moon",
+      "accent": "#BDA7FF",
+      "secondaryAccent": "#F2D7FF",
+      "description": "Moonlit wisps and foxfire motes",
+      "gif": "skins/ocarliz_profile_type3_mythic_06_lunar_kitsune.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_06_lunar_kitsune_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_07_07_sakura_empress",
+      "name": "Sakura Empress",
+      "rarity": "MYTHIC",
+      "effectFamily": "petals",
+      "accent": "#FF91C8",
+      "secondaryAccent": "#BBA5FF",
+      "description": "Sakura petals and soft glimmers",
+      "gif": "skins/ocarliz_profile_type3_mythic_07_sakura_empress.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_07_sakura_empress_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_08_08_void_monarch",
+      "name": "Void Monarch",
+      "rarity": "MYTHIC",
+      "effectFamily": "void",
+      "accent": "#9D73FF",
+      "secondaryAccent": "#43C8FF",
+      "description": "Dark-matter orbit and void sparks",
+      "gif": "skins/ocarliz_profile_type3_mythic_08_void_monarch.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_08_void_monarch_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_09_09_solaris_deity",
+      "name": "Solaris Deity",
+      "rarity": "MYTHIC",
+      "effectFamily": "solar",
+      "accent": "#FFD06E",
+      "secondaryAccent": "#FF8C4B",
+      "description": "Solar corona and traveling flares",
+      "gif": "skins/ocarliz_profile_type3_mythic_09_solaris_deity.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_09_solaris_deity_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_10_10_frost_valkyrie",
+      "name": "Frost Valkyrie",
+      "rarity": "MYTHIC",
+      "effectFamily": "snow",
+      "accent": "#A7E7FF",
+      "secondaryAccent": "#A6B6FF",
+      "description": "Snow crystals and frost shimmer",
+      "gif": "skins/ocarliz_profile_type3_mythic_10_frost_valkyrie.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_10_frost_valkyrie_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_11_11_crimson_oni",
+      "name": "Crimson Oni",
+      "rarity": "MYTHIC",
+      "effectFamily": "embers",
+      "accent": "#FF536C",
+      "secondaryAccent": "#FFB05B",
+      "description": "Crimson ember drift and seal pulse",
+      "gif": "skins/ocarliz_profile_type3_mythic_11_crimson_oni.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_11_crimson_oni_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_12_12_thunder_titan",
+      "name": "Thunder Titan",
+      "rarity": "MYTHIC",
+      "effectFamily": "lightning",
+      "accent": "#7ADFFF",
+      "secondaryAccent": "#B58CFF",
+      "description": "Controlled lightning filaments",
+      "gif": "skins/ocarliz_profile_type3_mythic_12_thunder_titan.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_12_thunder_titan_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_13_13_nebula_oracle",
+      "name": "Nebula Oracle",
+      "rarity": "MYTHIC",
+      "effectFamily": "nebula",
+      "accent": "#BE8BFF",
+      "secondaryAccent": "#61C5FF",
+      "description": "Nebula dust and constellation paths",
+      "gif": "skins/ocarliz_profile_type3_mythic_13_nebula_oracle.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_13_nebula_oracle_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_14_14_crystal_empress",
+      "name": "Crystal Empress",
+      "rarity": "MYTHIC",
+      "effectFamily": "crystal",
+      "accent": "#8BE7FF",
+      "secondaryAccent": "#D3A7FF",
+      "description": "Prism refraction and crystal glints",
+      "gif": "skins/ocarliz_profile_type3_mythic_14_crystal_empress.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_14_crystal_empress_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_15_15_ocean_nymph",
+      "name": "Ocean Nymph",
+      "rarity": "MYTHIC",
+      "effectFamily": "bubbles",
+      "accent": "#55E0D0",
+      "secondaryAccent": "#7DABFF",
+      "description": "Pearlescent bubbles and water motes",
+      "gif": "skins/ocarliz_profile_type3_mythic_15_ocean_nymph.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_15_ocean_nymph_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_16_16_inferno_warden",
+      "name": "Inferno Warden",
+      "rarity": "MYTHIC",
+      "effectFamily": "flame",
+      "accent": "#FF884A",
+      "secondaryAccent": "#FFD16A",
+      "description": "Flame wisps and molten sparks",
+      "gif": "skins/ocarliz_profile_type3_mythic_16_inferno_warden.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_16_inferno_warden_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_17_17_starborn_knight",
+      "name": "Starborn Knight",
+      "rarity": "MYTHIC",
+      "effectFamily": "stars",
+      "accent": "#82C7FF",
+      "secondaryAccent": "#D8C5FF",
+      "description": "Starlight trails and arc flashes",
+      "gif": "skins/ocarliz_profile_type3_mythic_17_starborn_knight.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_17_starborn_knight_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_18_18_spirit_guardian",
+      "name": "Spirit Guardian",
+      "rarity": "MYTHIC",
+      "effectFamily": "fireflies",
+      "accent": "#72E3B0",
+      "secondaryAccent": "#D3EA8C",
+      "description": "Spirit fireflies and forest shimmer",
+      "gif": "skins/ocarliz_profile_type3_mythic_18_spirit_guardian.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_18_spirit_guardian_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_19_19_chrono_alchemist",
+      "name": "Chrono Alchemist",
+      "rarity": "MYTHIC",
+      "effectFamily": "chrono",
+      "accent": "#D5B36D",
+      "secondaryAccent": "#70D9DB",
+      "description": "Clockwork orbit and time particles",
+      "gif": "skins/ocarliz_profile_type3_mythic_19_chrono_alchemist.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_19_chrono_alchemist_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_20_20_shadow_reaper",
+      "name": "Shadow Reaper",
+      "rarity": "MYTHIC",
+      "effectFamily": "shadow",
+      "accent": "#9C82E8",
+      "secondaryAccent": "#66A3BE",
+      "description": "Shadow wisps and spectral sparks",
+      "gif": "skins/ocarliz_profile_type3_mythic_20_shadow_reaper.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_20_shadow_reaper_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_21_21_divine_lotus",
+      "name": "Divine Lotus",
+      "rarity": "MYTHIC",
+      "effectFamily": "petals",
+      "accent": "#F2A8DB",
+      "secondaryAccent": "#D7C0FF",
+      "description": "Lotus petals and sacred light",
+      "gif": "skins/ocarliz_profile_type3_mythic_21_divine_lotus.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_21_divine_lotus_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_22_22_tempest_drake",
+      "name": "Tempest Drake",
+      "rarity": "MYTHIC",
+      "effectFamily": "lightning",
+      "accent": "#54D5E9",
+      "secondaryAccent": "#B0A0FF",
+      "description": "Storm filaments and charged dust",
+      "gif": "skins/ocarliz_profile_type3_mythic_22_tempest_drake.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_22_tempest_drake_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_23_23_mystic_butterfly",
+      "name": "Mystic Butterfly",
+      "rarity": "MYTHIC",
+      "effectFamily": "butterfly",
+      "accent": "#DB9BFF",
+      "secondaryAccent": "#73E5DA",
+      "description": "Iridescent wingbeats and glints",
+      "gif": "skins/ocarliz_profile_type3_mythic_23_mystic_butterfly.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_23_mystic_butterfly_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_24_24_cosmic_wolf",
+      "name": "Cosmic Wolf",
+      "rarity": "MYTHIC",
+      "effectFamily": "nebula",
+      "accent": "#7DA8FF",
+      "secondaryAccent": "#C48AFF",
+      "description": "Cosmic dust and orbiting stars",
+      "gif": "skins/ocarliz_profile_type3_mythic_24_cosmic_wolf.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_24_cosmic_wolf_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_25_25_radiant_eclipse",
+      "name": "Radiant Eclipse",
+      "rarity": "MYTHIC",
+      "effectFamily": "eclipse",
+      "accent": "#FFC66D",
+      "secondaryAccent": "#8D84FF",
+      "description": "Eclipse corona and light sweep",
+      "gif": "skins/ocarliz_profile_type3_mythic_25_radiant_eclipse.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_25_radiant_eclipse_poster.png"
+    },
+    {
+      "skinId": "type3_mythic_26_26_singularity_crown",
+      "name": "Singularity Crown",
+      "rarity": "MYTHIC",
+      "effectFamily": "singularity",
+      "accent": "#C09AFF",
+      "secondaryAccent": "#5CE0E0",
+      "description": "Singularity rings and prismatic sparks",
+      "gif": "skins/ocarliz_profile_type3_mythic_26_singularity_crown.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_26_singularity_crown_poster.png"
+    }
+  ]
+}

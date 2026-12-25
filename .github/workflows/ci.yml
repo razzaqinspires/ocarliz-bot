@@ -20,9 +20,11 @@ jobs:
           python-version: "3.11"
       - run: npm ci
       - run: npm run check
-      - run: npm test
-      - name: Validate NEXORA engine setup script
+      - name: Install pinned NEXORA Instagram engine for its isolated test suite
+        run: npm run nexora:setup
+      - name: Validate NEXORA setup shell script
         run: bash -n scripts/setup-nexora-engine.sh
+      - run: npm test
       - name: Validate OCARLIZ Engine Python source
         run: python -m compileall -q ocarliz-engine/src ocarliz-engine/tests
       - name: Test OCARLIZ Engine foundation
