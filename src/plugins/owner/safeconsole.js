@@ -26,13 +26,15 @@ export default {
         '',
         'SANDBOXED PROJECT CLI',
         '$ cd ~/ocarliz-bot && git pull --ff-only origin main',
+        '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
         '$ npm run check',
         '$ npm test',
         '$ npm start  (restart terkoordinasi)',
         '$ git status --short',
         '',
         'Gunakan baris baru atau && untuk menjalankan rangkaian secara berurutan.',
-        'Hanya perintah allowlist di root repository yang diizinkan.'
+        'Git pull hanya diizinkan dari remote origin dengan flag --ff-only dan nama branch valid.',
+        'Perintah lain tetap harus terdaftar pada allowlist sandbox.'
       ].join('\n'),
       health: 'health: ok | node ' + process.version + ' | cpu ' + snapshot.cpu.usagePercent + '%',
       memory: 'rss ' + Math.round(mem.rss / 1024 / 1024) + ' MB | heap ' + Math.round(mem.heapUsed / 1024 / 1024) + ' MB',
