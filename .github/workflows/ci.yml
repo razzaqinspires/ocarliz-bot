@@ -21,6 +21,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Validate NEXORA engine setup script
+        run: bash -n scripts/setup-nexora-engine.sh
       - name: Validate OCARLIZ Engine Python source
         run: python -m compileall -q ocarliz-engine/src ocarliz-engine/tests
       - name: Test OCARLIZ Engine foundation

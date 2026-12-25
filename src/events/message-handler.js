@@ -142,6 +142,18 @@ export class MessageHandler {
     serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
     if (!serialized.chatId || !serialized.senderId) return;
 
+    if (serialized.isCommand) {
+      this.app.logger?.info?.({
+        command: serialized.command,
+        argsCount: serialized.args?.length || 0,
+        senderName: serialized.pushName || 'Pengguna',
+        sender: serialized.senderPn || serialized.senderId,
+        chatType: serialized.isGroup ? 'group' : 'private',
+        chatId: serialized.chatId,
+        messageId: message.key?.id || null
+      }, 'Command received');
+    }
+
     // Group membership snapshot and the global contact index are maintained
     // even when a sender is not allowed to run commands in the active access mode.
     let group = null;
@@ -157,7 +169,13 @@ export class MessageHandler {
       groupId: serialized.isGroup ? serialized.chatId : null
     });
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) {
+      if (serialized.isCommand) this.app.logger?.warn?.({
+        command: serialized.command, sender: serialized.senderPn || serialized.senderId,
+        chatId: serialized.chatId, accessMode: access.mode, ebotEnabled: access.ebotEnabled !== false
+      }, 'Command blocked by access mode');
+      return;
+    }
     if (!serialized.text) return;
 
     const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
@@ -207,11 +225,17 @@ export class MessageHandler {
     const notify = text => { const base = this.app.publicBaseUrl || this.app.config.publicBaseUrl; return sock.sendMessage(serialized.chatId, { text: `${text}\n\n🛡️ Pusat Anti-Spam: ${base}/antispam` }, { quoted: message }); };
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
-    if (ban && !isStatusCommand) return;
+    if (ban && !isStatusCommand) {
+      if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by private anti-spam ban');
+      return;
+    }
     const globalControls = this.app.databases.get('owner-config').get('global', {});
     if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
-      if (spam.blocked) return;
+      if (spam.blocked) {
+        this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: private anti-spam');
+        return;
+      }
     }
     const muteControlCommand = serialized.isCommand
       && ['mute', 'botmute'].includes(serialized.command)
@@ -220,11 +244,17 @@ export class MessageHandler {
     const authorizedMuteControl = muteControlCommand && (isOwner || isEbotGroupControl);
     if (serialized.isGroup && group && !authorizedMuteControl) {
       const moderated = await this.app.moderation.moderateGroupMessage({ sock, message, serialized, group, notify });
-      if (moderated) return;
+      if (moderated) {
+        if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by group moderation');
+        return;
+      }
     }
 
     // Mute is a hard group-level gate: block owner operators and all other commands too.
-    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) return;
+    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) {
+      if (serialized.isCommand) this.app.logger?.info?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command skipped: group bot is muted');
+      return;
+    }
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
     if (serialized.text.startsWith(String.fromCharCode(36))) return this.#ownerOperator(sock, message, serialized, user, group);
@@ -260,6 +290,17 @@ export class MessageHandler {
   }
 
   async #dispatchCommand(sock, message, serialized, user, group) {
+    const commandStartedAt = Date.now();
+    const commandTrace = {
+      requestedCommand: serialized.command || '(interactive)',
+      senderName: serialized.pushName || 'Pengguna',
+      sender: serialized.senderPn || serialized.senderId,
+      chatType: serialized.isGroup ? 'group' : 'private',
+      chatId: serialized.chatId,
+      messageId: message.key?.id || null
+    };
+    this.app.logger?.info?.(commandTrace, 'Command dispatch entered');
+
     let commandName = serialized.command;
     let args = serialized.args;
     let typed = serialized.text;
@@ -276,7 +317,10 @@ export class MessageHandler {
     const helpMatch = helpBody.match(/^([a-z0-9_-]+)\s+--\s+help$/i);
     if (helpMatch) { plugin = this.app.registry.get('help'); args = [helpMatch[1]]; commandName = 'help'; }
     else plugin = this.app.registry.get(commandName);
-    if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
+    if (!plugin) {
+      this.app.logger.warn({ ...commandTrace, command: commandName }, 'Command rejected: plugin not found');
+      return this.#suggestCommand(sock, message, serialized, commandName);
+    }
 
     const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
     const governance = this.app.databases.get('owner-config').get('global', {});
@@ -284,6 +328,7 @@ export class MessageHandler {
     const globalControls = governance;
     const disabledCommands = Array.isArray(governance.disabledCommands) ? governance.disabledCommands : [];
     if (!isOwner && disabledCommands.includes(plugin.name)) {
+      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: disabled by owner');
       return this.#reply(sock, serialized.chatId, message, 'Perintah ini sedang dinonaktifkan oleh owner.', plugin.name);
     }
     const isEbotMuteControl = Boolean(serialized.isEbotGroupControl
@@ -295,22 +340,47 @@ export class MessageHandler {
       && ['on', 'off'].includes(String(args[0]).toLowerCase());
     const canControlMute = isOwner || isEbotMuteControl;
     const isAdmin = Boolean(group && (isOwner || isEbotMuteControl || this.app.groups.isAdmin(group, serialized.senderId, serialized.senderPn, serialized.senderLid)));
-    if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) return;
-    if (plugin.groupOnly && !serialized.isGroup) return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
-    if (plugin.adminOnly && !isAdmin) return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
+    if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) {
+      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: owner only');
+      return;
+    }
+    if (plugin.groupOnly && !serialized.isGroup) {
+      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: group only');
+      return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
+    }
+    if (plugin.adminOnly && !isAdmin) {
+      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: admin required');
+      return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
+    }
     // While muted, only an exact .mute on/off from the owner or validated Ebot may pass.
-    if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) return;
+    if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) {
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command skipped: group bot is muted');
+      return;
+    }
     if (serialized.isGroup && group?.antiSpam && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkGroupCommandSpam(serialized.chatId, serialized.senderId, text => this.#reply(sock, serialized.chatId, message, text, plugin.name), serialized.prefixUsed || this.app.config.prefix);
-      if (spam.blocked) return;
+      if (spam.blocked) {
+        this.app.logger?.warn?.({ ...commandTrace, command: plugin.name }, 'Command blocked: group anti-spam');
+        return;
+      }
     }
 
-    await this.app.leaderboard.hit(plugin.name, serialized.senderId);
-    const policy = await this.app.policyManager.ensureCommandPolicy(plugin);
-    const canRun = isOwner || governance.cooldown === false
-      ? true
-      : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
-    if (!canRun) return;
+    let canRun;
+    try {
+      await this.app.leaderboard.hit(plugin.name, serialized.senderId);
+      const policy = await this.app.policyManager.ensureCommandPolicy(plugin);
+      canRun = isOwner || governance.cooldown === false
+        ? true
+        : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
+    } catch (error) {
+      this.app.logger.error({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt, err: error }, 'Command preflight failed');
+      await this.#reply(sock, serialized.chatId, message, 'Perintah belum dapat dijalankan karena pemeriksaan awal gagal. Coba kembali setelah beberapa saat.', plugin.name).catch(() => {});
+      return;
+    }
+    if (!canRun) {
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt }, 'Command blocked: cooldown');
+      return;
+    }
 
     const ownerConfig = this.app.databases.get('owner-config').get('global', { autoReaction: this.app.config.autoReactionDefault, antiTypo: true });
     const autoReact = Boolean(ownerConfig.autoReaction);
@@ -324,6 +394,7 @@ export class MessageHandler {
         : await this.app.energy.apply(serialized.senderId, 'command', serialized.text, plugin);
       energyDecision = energy.decision;
       if (!energy.allowed) {
+        this.app.logger.warn({ ...commandTrace, command: plugin.name, energy: energy.available, required: energy.decision.energyCost }, 'Command blocked: insufficient energy');
         await this.#reply(sock, serialized.chatId, message, `Energi tidak cukup (${energy.available.toFixed(1)}%). Perintah ini membutuhkan sekitar ${energy.decision.energyCost}%.`, plugin.name);
         if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
         return;
@@ -334,11 +405,23 @@ export class MessageHandler {
         await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user, previousLevel, currentLevel }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
       }
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
-      await plugin.execute(context);
+      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command execution started');
+      const executionResult = await plugin.execute(context);
+      this.app.logger?.info?.({
+        ...commandTrace,
+        command: plugin.name,
+        durationMs: Date.now() - commandStartedAt,
+        returnedTransportResult: executionResult !== undefined && executionResult !== null
+      }, 'Command execution completed');
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
-      this.app.logger.error({ command: plugin.name, sender: serialized.senderId, err: error }, 'Command execution failed');
-      await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${error.message.slice(0, 180)}`, plugin.name).catch(() => {});
+      this.app.logger.error({
+        ...commandTrace,
+        command: plugin.name,
+        durationMs: Date.now() - commandStartedAt,
+        err: error
+      }, 'Command execution failed');
+      await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${String(error.message || error).slice(0, 180)}`, plugin.name).catch(() => {});
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
     }
   }
