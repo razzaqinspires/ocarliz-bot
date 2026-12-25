@@ -1,4 +1,5 @@
 import { getProgression } from '../../systems/progression/index.js';
+import { getLoadoutPageState } from '../../services/profile-card-renderer.js';
 import { getRelationshipProfile } from '../../systems/relationship/engine.js';
 import { resolveAvatarUrl } from './profile.js';
 
@@ -48,10 +49,10 @@ async function buildLoadoutProfile(ctx, user, active) {
   };
 }
 
-async function renderLoadoutImage(ctx, loadout, items = loadout.items, filterType = null) {
+async function renderLoadoutImage(ctx, loadout, items = loadout.items, filterType = null, page = 0) {
   const profile = await buildLoadoutProfile(ctx, loadout.user, loadout.active);
   return ctx.app.canvas.loadoutCard({
-    user: loadout.user, items, active: loadout.active, filterType, profile
+    user: loadout.user, items, active: loadout.active, filterType, profile, page
   });
 }
 
@@ -108,7 +109,7 @@ export default {
   name: 'loadout',
   aliases: ['inventoryskin', 'cosmetics'],
   category: 'USER',
-  usage: '[inventory [type]|equip <SKU>|reset|font [list|set <font>]]',
+  usage: '[inventory [type]|page <n>|next|prev|equip <SKU>|reset|font [list|set <font>]]',
   description: 'Kelola skin, preview loadout, dan font kartu profil pribadi.',
   capabilities: ['database-heavy', 'render'],
   complexity: 2,
@@ -201,28 +202,56 @@ export default {
       }
       const items = typeFilter === null ? result.items : result.items.filter(item => item.type === typeFilter);
       if (!items.length) return ctx.reply('Belum ada skin pada kategori ini. Buka .store untuk melihat produk.');
+
+      let requestedPage = 0;
+      if (action === 'next') requestedPage = 1;
+      else if (action === 'prev') requestedPage = 0;
+      else if (action === 'page') {
+        if (!/^\\d+$/.test(String(ctx.args[1] ?? ''))) {
+          return ctx.reply('Nomor halaman tidak valid. Gunakan .loadout page 0, .loadout page 1, dan seterusnya.');
+        }
+        requestedPage = Number(ctx.args[1]);
+      }
+      const pageState = getLoadoutPageState(items.length, requestedPage);
+      if (requestedPage !== pageState.page) {
+        return ctx.reply('Halaman tidak tersedia. Pilih halaman 0 sampai ' + (pageState.pageCount - 1) + '.');
+      }
+
       const active = result.active;
-      const image = await renderLoadoutImage(ctx, result, items, typeFilter);
+      const pageItems = items.slice(pageState.startIndex, pageState.endIndex);
+      const image = await renderLoadoutImage(ctx, result, items, typeFilter, pageState.page);
       const lines = [
         '*OCARLIZ LOADOUT*',
         'Skin aktif: ' + (active?.name || 'Default') + ' · ' + (active?.sku || 'T1-01'),
         'Koleksi: ' + result.items.length + ' skin',
+        ...(pageState.pageCount > 1 ? ['Halaman: ' + (pageState.page + 1) + '/' + pageState.pageCount] : []),
         'Font: ' + (result.user.profileFont || 'inter'),
         '',
-        ...items.slice(0, 12).map(item => (active?.sku === item.sku ? '✓ ' : '• ')
+        ...pageItems.map(item => (active?.sku === item.sku ? '✓ ' : '• ')
           + item.sku + ' · ' + item.name + ' · ' + item.tier + (item.animated ? ' · GIF' : ' · PNG')),
-        ...(items.length > 12 ? ['… dan ' + (items.length - 12) + ' skin lainnya'] : []),
         '',
-        'Pilih item dari tombol daftar untuk memasang skin.'
+        pageState.pageCount > 1
+          ? 'Gunakan tombol halaman berikut/sebelumnya untuk menelusuri koleksi.'
+          : 'Pilih item dari tombol daftar untuk memasang skin.'
       ];
-      const rows = items.map(item => row(item, active?.sku === item.sku));
+      const rows = pageItems.map(item => row(item, active?.sku === item.sku));
+      const quickReplies = pageState.pageCount > 1
+        ? [
+            ...(pageState.hasPrevious
+              ? [{ text: '← Skin sebelumnya', id: '.loadout page ' + (pageState.page - 1) }]
+              : []),
+            ...(pageState.hasNext
+              ? [{ text: 'Skin berikutnya →', id: '.loadout page ' + (pageState.page + 1) }]
+              : [])
+          ].slice(0, 2)
+        : [
+            { text: 'Font Settings', id: '.loadout font list' },
+            { text: 'Preview Profile', id: '.profile' }
+          ];
       return ctx.reply(lines.join(String.fromCharCode(10)), {
         image,
         nativeButtons: selectButton(rows),
-        quickReplies: [
-          { text: 'Font Settings', id: '.loadout font list' },
-          { text: 'Preview Profile', id: '.profile' }
-        ],
+        quickReplies,
         footer: 'OCARLIZ LOADOUT · PLAYER INVENTORY'
       });
     } catch (error) {
