@@ -540,63 +540,246 @@ function drawCover(ctx, image, x, y, width, height, radius = 24) {
   ctx.restore();
 }
 
+let loadoutUiCoordinatesPromise = null;
+const loadoutUiImageCache = new Map();
+
+async function loadLoadoutUiImage(relativePath) {
+  const filePath = path.join(ROOT, 'loadout-ui', relativePath);
+  if (!existsSync(filePath)) return null;
+  if (!loadoutUiImageCache.has(filePath)) {
+    loadoutUiImageCache.set(filePath, loadImage(filePath).catch(() => null));
+  }
+  return loadoutUiImageCache.get(filePath);
+}
+
+async function loadLoadoutUiCoordinates() {
+  if (!loadoutUiCoordinatesPromise) {
+    const filePath = path.join(ROOT, 'loadout-ui', 'coordinates.json');
+    loadoutUiCoordinatesPromise = fs.readFile(filePath, 'utf8')
+      .then(JSON.parse)
+      .catch(() => ({
+        canvas: { width: 2688, height: 1512 },
+        header: {
+          title_center: { x: 1344, y: 152, maxWidth: 720 },
+          status_pill: { x: 2080, y: 110, width: 460, height: 86, textCenter: { x: 2310, y: 153 } }
+        },
+        preview_box: { x: 148, y: 330, width: 1310, height: 670, icon_dock_vertical: { x: 1372, y: 356, width: 100, height: 580 } },
+        stat_cards: {
+          card_size: { width: 450, height: 195 },
+          slots: {
+            type: { x: 1592, y: 330, label: [1626, 392], value: [1626, 468], icon: [1960, 368] },
+            tier: { x: 2086, y: 330, label: [2120, 392], value: [2120, 468], icon: [2454, 368] },
+            format: { x: 1592, y: 566, label: [1626, 628], value: [1626, 704], icon: [1960, 604] },
+            status: { x: 2086, y: 566, label: [2120, 628], value: [2120, 704], icon: [2454, 604] },
+            collection: { x: 1592, y: 802, label: [1626, 864], value: [1626, 940], icon: [1960, 840] },
+            custom_6th: { x: 2086, y: 802, label: [2120, 864], value: [2120, 940], icon: [2454, 840] }
+          }
+        },
+        owned_skins_slots: { positions_x: [244, 688, 1132, 1576, 2020], y: 1174, slot_size: { width: 416, height: 190 }, arrow_left: { x: 144, y: 1222, size: 76 }, arrow_right: { x: 2472, y: 1222, size: 76 } }
+      }));
+  }
+  return loadoutUiCoordinatesPromise;
+}
+
+function drawContainedLoadoutImage(ctx, image, x, y, width, height, radius = 12) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+  ctx.clip();
+  if (image) {
+    const scale = Math.min(width / image.width, height / image.height);
+    const drawWidth = image.width * scale;
+    const drawHeight = image.height * scale;
+    ctx.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
+  }
+  ctx.restore();
+}
+
+function drawLoadoutFrame(ctx, x, y, width, height, radius, color, lineWidth = 1.5) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null } = {}) {
   registerFonts();
   const selected = active || items[0] || null;
-  const visible = items.slice(0, 4);
-  const width = 1600, height = 900;
-  const canvas = createCanvas(width, height), ctx = canvas.getContext('2d');
+  const visible = items.slice(0, 5);
+  const width = 1600;
+  const height = 900;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
   const fontKey = normalizeProfileFont(user.profileFont || 'inter');
   CONTEXT_FONT.set(ctx, fontKey);
-  const background = ctx.createLinearGradient(0, 0, width, height);
-  background.addColorStop(0, '#061427'); background.addColorStop(.55, '#0b2340'); background.addColorStop(1, '#151331');
-  ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = 'rgba(105,190,255,.075)'; ctx.lineWidth = 1;
-  for (let x = 0; x <= width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
-  for (let y = 0; y <= height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
 
-  const preview = await loadSkinPreview(selected);
-  drawCover(ctx, preview, 54, 92, 860, 748, 28);
-  ctx.strokeStyle = 'rgba(102,214,255,.72)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(54, 92, 860, 748, 28); ctx.stroke();
+  const coordinates = await loadLoadoutUiCoordinates();
+  const scale = width / Number(coordinates.canvas?.width || 2688);
+  const px = value => Number(value || 0) * scale;
+  const background = await loadLoadoutUiImage('background/loadout_kosongan_modern.png');
 
-  text(ctx, 'OCARLIZ BOT  /  PLAYER LOADOUT', 980, 112, { size: 20, color: '#72dcff', weight: '700', maxWidth: 560 });
-  text(ctx, selected?.name || 'No skin selected', 980, 200, { size: 48, color: '#ffffff', weight: '700', maxWidth: 560 });
-  text(ctx, selected?.sku || '—', 980, 258, { size: 25, color: '#c4d9ed', weight: '600', maxWidth: 560 });
-  const details = [
-    ['TYPE', selected ? 'TYPE ' + selected.type : '—'],
-    ['TIER', selected?.tier || '—'],
-    ['FORMAT', selected?.animated ? 'ANIMATED GIF' : 'PNG IMAGE'],
-    ['STATUS', selected ? 'EQUIPPED / OWNED' : 'EMPTY INVENTORY'],
-    ['COLLECTION', String(items.length) + ' SKINS']
-  ];
-  details.forEach((entry, index) => {
-    const y = 350 + index * 66;
-    text(ctx, entry[0], 982, y, { size: 15, color: '#75b6d9', weight: '700', maxWidth: 150 });
-    text(ctx, entry[1], 1160, y, { size: 22, color: '#f1f7ff', weight: '600', maxWidth: 360 });
-  });
-
-  text(ctx, filterType ? 'TYPE ' + filterType + ' COLLECTION' : 'YOUR OWNED SKINS', 980, 728, {
-    size: 16, color: '#83dfff', weight: '700', maxWidth: 560
-  });
-  for (const [index, item] of visible.entries()) {
-    const x = 980 + index * 138;
-    const image = item.sku === selected?.sku ? preview : await loadSkinPreview(item);
-    drawCover(ctx, image, x, 756, 118, 88, 12);
-    ctx.strokeStyle = item.sku === selected?.sku ? '#75e0ff' : 'rgba(150,190,220,.38)';
-    ctx.lineWidth = item.sku === selected?.sku ? 3 : 1;
-    ctx.beginPath(); ctx.roundRect(x, 756, 118, 88, 12); ctx.stroke();
+  if (background) {
+    ctx.drawImage(background, 0, 0, width, height);
+  } else {
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, '#071827');
+    gradient.addColorStop(.56, '#122b42');
+    gradient.addColorStop(1, '#11172b');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = 'rgba(105,190,255,.10)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= width; x += 28) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+    }
+    for (let y = 0; y <= height; y += 28) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(132,205,255,.35)';
+    ctx.strokeRect(22, 22, width - 44, height - 44);
   }
 
-  text(ctx, String(selected?.name || 'PROFILE COSMETICS').toUpperCase(), 86, 770, {
-    size: 24, color: '#ffffff', weight: '700', maxWidth: 780
-  });
-  text(ctx, 'Pilih skin melalui tombol daftar di bawah pesan.', 980, 872, {
-    size: 15, color: '#9fbad2', weight: '400', maxWidth: 560
-  });
+  const drawText = (value, x, y, size, color, weight = '600', maxWidth = 600, align = 'left') => {
+    text(ctx, value, px(x), px(y), {
+      size: Math.max(9, px(size)),
+      color,
+      weight,
+      maxWidth: px(maxWidth),
+      align,
+      fontKey
+    });
+  };
+
+  // Header: the template carries the fixed Ocarliz identity; these values are live.
+  const header = coordinates.header || {};
+  drawText('PLAYER LOADOUT', header.title_center?.x || 1344, header.title_center?.y || 152, 34, '#eaf7ff', '700', 720, 'center');
+
+  const statusBox = header.status_pill || { x: 2080, y: 110, width: 460, height: 86, textCenter: { x: 2310, y: 153 } };
+  const statusBackground = await loadLoadoutUiImage('icon_backgrounds/status_pill_bg.png');
+  if (statusBackground) {
+    ctx.drawImage(statusBackground, px(statusBox.x), px(statusBox.y), px(statusBox.width), px(statusBox.height));
+  }
+  drawText(selected ? 'EQUIPPED · READY' : 'INVENTORY EMPTY',
+    statusBox.textCenter?.x || statusBox.x + statusBox.width / 2,
+    statusBox.textCenter?.y || statusBox.y + statusBox.height / 2,
+    20, selected ? '#8cf5c3' : '#f5c2a9', '700', 390, 'center');
+
+  // Main equipped-skin preview. The image is contained, never cropped, so all skin families remain legible.
+  const previewBox = coordinates.preview_box || { x: 148, y: 330, width: 1310, height: 670 };
+  const preview = await loadSkinPreview(selected);
+  const previewX = previewBox.x + 28;
+  const previewY = previewBox.y + 56;
+  const dock = previewBox.icon_dock_vertical || { x: 1372, y: 356, width: 100, height: 580 };
+  const availableWidth = Math.max(320, dock.x - previewX - 42);
+  const availableHeight = previewBox.height - 112;
+  ctx.save();
+  ctx.fillStyle = 'rgba(2,10,24,.34)';
+  ctx.beginPath();
+  ctx.roundRect(px(previewX), px(previewY), px(availableWidth), px(availableHeight), px(18));
+  ctx.fill();
+  ctx.restore();
+  if (preview) {
+    drawContainedLoadoutImage(ctx, preview, px(previewX + 10), px(previewY + 10), px(availableWidth - 20), px(availableHeight - 20), px(12));
+  } else {
+    drawText('NO SKIN SELECTED', previewX + availableWidth / 2, previewY + availableHeight / 2, 29, '#b8d4e8', '700', availableWidth - 50, 'center');
+  }
+  drawLoadoutFrame(ctx, px(previewX), px(previewY), px(availableWidth), px(availableHeight), px(18), 'rgba(111,219,255,.38)', px(2));
+
+  // A six-position glass dock uses only the supplied icon/background components.
+  const dockBackground = await loadLoadoutUiImage('icon_backgrounds/icon_dock_vertical.png');
+  if (dockBackground) {
+    ctx.drawImage(dockBackground, px(dock.x), px(dock.y), px(dock.width), px(dock.height));
+  }
+  const dockIcons = ['status_shield', 'layers', 'settings_gear', 'network_nodes', 'heart', 'star'];
+  const tileTop = dock.y + 16;
+  const tileGap = 92;
+  for (let index = 0; index < dockIcons.length; index += 1) {
+    const activeTile = index === 0;
+    const tile = await loadLoadoutUiImage(activeTile
+      ? 'icon_backgrounds/icon_tile_active.png'
+      : 'icon_backgrounds/icon_tile_normal.png');
+    const icon = await loadLoadoutUiImage('icons/png_' + (activeTile ? 'cyan' : 'white') + '/' + dockIcons[index] + '.png');
+    const tileSize = 76;
+    const tileX = dock.x + (dock.width - tileSize) / 2;
+    const tileY = tileTop + index * tileGap;
+    if (tile) ctx.drawImage(tile, px(tileX), px(tileY), px(tileSize), px(tileSize));
+    if (icon) ctx.drawImage(icon, px(tileX + 17), px(tileY + 17), px(42), px(42));
+  }
+
+  // Six compact stat cards: the sixth slot is now useful rather than an empty decorative box.
+  const slots = coordinates.stat_cards?.slots || {};
+  const details = [
+    { key: 'type', label: 'TYPE', value: selected ? 'TYPE ' + selected.type : '—', icon: 'network_nodes' },
+    { key: 'tier', label: 'TIER', value: selected?.tier || '—', icon: 'star' },
+    { key: 'format', label: 'FORMAT', value: selected?.animated ? 'ANIMATED GIF' : selected ? 'PNG IMAGE' : '—', icon: 'layers' },
+    { key: 'status', label: 'STATUS', value: selected ? 'EQUIPPED' : 'EMPTY', icon: 'status_shield' },
+    { key: 'collection', label: 'COLLECTION', value: String(items.length) + ' SKINS', icon: 'layers' },
+    { key: 'custom_6th', label: 'FONT', value: fontKey.toUpperCase(), icon: 'settings_gear' }
+  ];
+  for (const detail of details) {
+    const slot = slots[detail.key];
+    if (!slot) continue;
+    const backgroundFile = detail.key === 'status'
+      ? 'icon_backgrounds/stat_card_box_cyan_active.png'
+      : detail.key === 'custom_6th'
+        ? 'icon_backgrounds/stat_card_box_lined.png'
+        : 'icon_backgrounds/stat_card_box_blank.png';
+    const cardBackground = await loadLoadoutUiImage(backgroundFile);
+    if (cardBackground) {
+      ctx.drawImage(cardBackground,
+        px(slot.x - 24), px(slot.y - 24),
+        px(cardBackground.width), px(cardBackground.height));
+    }
+    drawText(detail.label, slot.label[0], slot.label[1], 19, '#8dc5dd', '700', 250);
+    drawText(detail.value, slot.value[0], slot.value[1], 31,
+      detail.key === 'status' ? '#91f0c2' : '#f1f7ff', '700', 350);
+    const icon = await loadLoadoutUiImage('icons/png_cyan/' + detail.icon + '.png');
+    if (icon) ctx.drawImage(icon, px(slot.icon[0]), px(slot.icon[1]), px(56), px(56));
+  }
+
+  // Five owned-skin cards: an equipped marker is drawn over the matching owned item.
+  const ownedSlots = coordinates.owned_skins_slots || {};
+  const positions = ownedSlots.positions_x || [244, 688, 1132, 1576, 2020];
+  const slotY = Number(ownedSlots.y || 1174);
+  for (let index = 0; index < Math.min(5, positions.length); index += 1) {
+    const item = visible[index];
+    if (!item) continue;
+    const slotX = Number(positions[index]);
+    const image = item.sku === selected?.sku ? preview : await loadSkinPreview(item);
+    const thumbX = slotX + 30;
+    const thumbY = slotY + 30;
+    drawContainedLoadoutImage(ctx, image, px(thumbX), px(thumbY), px(124), px(124), px(10));
+    drawLoadoutFrame(ctx, px(thumbX), px(thumbY), px(124), px(124), px(10),
+      item.sku === selected?.sku ? '#67e8f9' : 'rgba(195,216,235,.52)',
+      item.sku === selected?.sku ? px(3) : px(1.5));
+    drawText(item.name || item.sku, slotX + 170, slotY + 72, 20, '#f5faff', '700', 220);
+    drawText(item.sku + ' · ' + (item.tier || 'OWNED'), slotX + 170, slotY + 122, 14, '#9fc0d7', '600', 220);
+    if (item.sku === selected?.sku) {
+      drawText('EQUIPPED', slotX + 170, slotY + 158, 12, '#7df0c2', '700', 210);
+    }
+  }
+
+  // Arrow controls are visual cues for the list selector shown in the WhatsApp message.
+  const arrows = ownedSlots;
+  for (const direction of ['left', 'right']) {
+    const arrow = arrows['arrow_' + direction];
+    if (!arrow) continue;
+    const buttonBackground = await loadLoadoutUiImage('icon_backgrounds/arrow_btn_bg.png');
+    const arrowIcon = await loadLoadoutUiImage('icons/png_cyan/arrow_' + direction + '.png');
+    if (buttonBackground) ctx.drawImage(buttonBackground, px(arrow.x), px(arrow.y), px(arrow.size), px(arrow.size));
+    if (arrowIcon) ctx.drawImage(arrowIcon, px(arrow.x + 16), px(arrow.y + 16), px(arrow.size - 32), px(arrow.size - 32));
+  }
+
+  drawText(
+    filterType ? 'TYPE ' + filterType + ' COLLECTION' : 'SELECT AN OWNED SKIN FROM THE LIST BELOW',
+    1344, 1442, 19, '#d5eafa', '600', 900, 'center'
+  );
+
   return canvas.toBuffer('image/png');
 }
-
 export async function renderProfileCard(profile) {
   const type = Number(profile.type || 1);
   const config = configFor(type);
