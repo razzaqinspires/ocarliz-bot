@@ -44,7 +44,7 @@ function fontHelp(fonts, current) {
     'Pilih font melalui tombol daftar di bawah.',
     'Font berlaku untuk seluruh kartu profil Type 1 sampai Type 5.',
     'Pengaturan disimpan pada akun masing-masing pengguna.'
-  ].join('\\n');
+  ].join(String.fromCharCode(10));
 }
 
 export default {
@@ -72,16 +72,15 @@ export default {
           const image = await ctx.app.canvas.loadoutCard({
             user: loadout.user, items: loadout.items, active: loadout.active
           });
-          return ctx.reply(
-            'Font profil diperbarui: *' + result.label + '*.\\n'
-              + 'Font ini sekarang digunakan untuk seluruh kartu profil Type 1 sampai Type 5.\\n'
-              + 'Pilih opsi lain melalui tombol daftar di bawah.',
-            {
-              image,
-              nativeButtons: fontSelectButton(fonts, result.font),
-              footer: 'OCARLIZ · PROFILE TYPOGRAPHY UPDATED'
-            }
-          );
+          return ctx.reply([
+            'Font profil diperbarui: *' + result.label + '*.',
+            'Font ini sekarang digunakan untuk seluruh kartu profil Type 1 sampai Type 5.',
+            'Pilih opsi lain melalui tombol daftar di bawah.'
+          ].join(String.fromCharCode(10)), {
+            image,
+            nativeButtons: fontSelectButton(fonts, result.font),
+            footer: 'OCARLIZ · PROFILE TYPOGRAPHY UPDATED'
+          });
         }
 
         if (command !== 'list') {
@@ -97,7 +96,7 @@ export default {
 
       if (action === 'equip' || action === 'set') {
         let result;
-        if (ctx.args[2] && /^\\d+$/.test(ctx.args[2])) {
+        if (ctx.args[2] && /^[0-9]+$/.test(ctx.args[2])) {
           result = await service.equip(ctx.senderId, ctx.args[1], Number(ctx.args[2]), ctx.senderName);
         } else if (ctx.args[1]) {
           result = await service.equip(ctx.senderId, ctx.args[1], null, ctx.senderName);
@@ -117,7 +116,7 @@ export default {
           'Font: ' + (loadout.user.profileFont || 'inter'),
           '',
           'Pilih skin lain melalui tombol daftar atau lihat kartu profil.'
-        ].join('\\n'), {
+        ].join(String.fromCharCode(10)), {
           image,
           nativeButtons: selectButton(loadout.items.map(item => row(item, loadout.active?.sku === item.sku))),
           quickReplies: [
@@ -168,7 +167,7 @@ export default {
         'Pilih item dari tombol daftar untuk memasang skin.'
       ];
       const rows = items.map(item => row(item, active?.sku === item.sku));
-      return ctx.reply(lines.join('\\n'), {
+      return ctx.reply(lines.join(String.fromCharCode(10)), {
         image,
         nativeButtons: selectButton(rows),
         quickReplies: [
