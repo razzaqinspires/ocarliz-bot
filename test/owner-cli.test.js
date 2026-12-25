@@ -26,6 +26,16 @@ test('owner CLI accepts the requested multi-line update, test and restart flow o
 });
 
 
+test('owner CLI allows project-root ls without enabling arbitrary shell commands', () => {
+  const parsed = parseOwnerCli('$ ls', { root, home });
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps, [{ type: 'ls', label: 'ls' }]);
+
+  for (const source of ['$ ls /', '$ ls ~/']) {
+    assert.ok(parseOwnerCli(source, { root, home }).error);
+  }
+});
+
 test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
   const targetBranch = 'fix/nexora-local-engine-bootstrap';
   const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
