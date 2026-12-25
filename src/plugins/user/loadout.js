@@ -207,7 +207,7 @@ export default {
         : action === 'page'
           ? ctx.args[2]
           : null;
-      const typeFilter = typeArgument === undefined ? null : Number(typeArgument);
+      const typeFilter = typeArgument == null ? null : Number(typeArgument);
       if (typeFilter !== null && (!Number.isInteger(typeFilter) || typeFilter < 1 || typeFilter > 5)) {
         return ctx.reply('Type inventory harus 1 sampai 5.');
       }
