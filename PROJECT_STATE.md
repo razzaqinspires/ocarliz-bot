@@ -242,3 +242,5 @@ Base commit: 1525034ce13f2b0d25d307a4693f238797928abf
 - Search V2, Progression/Quest, NEXORA local integration and Loadout are part of the main integration.
 - The old Remote API branch/PR and the older NEXORA-local implementation are superseded and are not part of the target architecture.
 - Spectrum logging changes are reconciled into the newer component logger and NEXORA child-process lifecycle logging; the stale divergent logging branch is not merged wholesale.
+
+- The 25 December consolidation also includes the opt-in NEXORA managed-source refresh. The default engine pin is \`695e1898d9204712e8351bd6087b90300719f54d\`; only \`src/cli.js\` and \`src/terminal-logger.js\` are eligible for backup-first refresh. Session, config, queue and media are excluded.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { DEFAULT_NEXORA_ENGINE_REF, REQUIRED_NEXORA_ENGINE_FILES, buildNexoraArchiveUrl, validateNexoraEngineRef, validateArchiveEntries, isNexoraEngineComplete, findExistingNexoraEngineRoot, findNexoraEngineCandidateRoot, installMissingEngineFiles } from '../scripts/setup-nexora-engine.mjs';
+import { DEFAULT_NEXORA_ENGINE_REF, REQUIRED_NEXORA_ENGINE_FILES, buildNexoraArchiveUrl, validateNexoraEngineRef, validateArchiveEntries, isNexoraEngineComplete, findExistingNexoraEngineRoot, findNexoraEngineCandidateRoot, installMissingEngineFiles, MANAGED_NEXORA_ENGINE_FILES, updateManagedEngineFiles } from '../scripts/setup-nexora-engine.mjs';
 
 test('pins a full commit SHA and builds a source-only GitHub archive URL', () => {
   assert.match(DEFAULT_NEXORA_ENGINE_REF, /^[a-f0-9]{40}$/);
@@ -70,4 +70,33 @@ test('repairs only missing required files and preserves existing source and sess
   assert.equal(await fs.readFile(path.join(target,'package.json'),'utf8'),'existing-package');
   assert.equal(await fs.readFile(path.join(target,'auth_ig','instagrapi-settings.json'),'utf8'),'private-session-fixture');
   assert.equal(isNexoraEngineComplete(target),true);
+});
+
+
+test('refreshes only managed NEXORA source files with immutable backups and preserves user data', async t => {
+  const os = await import('node:os');
+  const fs = await import('node:fs/promises');
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'nexora-managed-refresh-'));
+  t.after(() => fs.rm(temp, { recursive: true, force: true }));
+  const target = path.join(temp, 'engine');
+  const source = path.join(temp, 'trusted-source');
+  await fs.mkdir(path.join(target, 'src'), { recursive: true });
+  await fs.mkdir(path.join(target, 'auth_ig'), { recursive: true });
+  await fs.mkdir(path.join(source, 'src'), { recursive: true });
+  for (const relative of MANAGED_NEXORA_ENGINE_FILES) {
+    await fs.writeFile(path.join(target, relative), 'old-managed-' + relative);
+    await fs.writeFile(path.join(source, relative), 'new-managed-' + relative);
+  }
+  await fs.writeFile(path.join(target, 'auth_ig', 'instagrapi-settings.json'), 'private-session-fixture');
+  await fs.writeFile(path.join(target, 'config.json'), 'user-config-fixture');
+  const result = await updateManagedEngineFiles(target, source);
+  assert.deepEqual(result.updated, [...MANAGED_NEXORA_ENGINE_FILES]);
+  assert.equal(result.backups.length, MANAGED_NEXORA_ENGINE_FILES.length);
+  for (let index = 0; index < MANAGED_NEXORA_ENGINE_FILES.length; index++) {
+    const relative = MANAGED_NEXORA_ENGINE_FILES[index];
+    assert.equal(await fs.readFile(path.join(target, relative), 'utf8'), 'new-managed-' + relative);
+    assert.equal(await fs.readFile(result.backups[index], 'utf8'), 'old-managed-' + relative);
+  }
+  assert.equal(await fs.readFile(path.join(target, 'auth_ig', 'instagrapi-settings.json'), 'utf8'), 'private-session-fixture');
+  assert.equal(await fs.readFile(path.join(target, 'config.json'), 'utf8'), 'user-config-fixture');
 });

@@ -6,10 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const NEXORA_REPOSITORY = 'razzaqinspires/nexora-instagram-cli';
-export const DEFAULT_NEXORA_ENGINE_REF = '0fa7863ea593430b9c2949502cc413d35d08ac22';
+export const DEFAULT_NEXORA_ENGINE_REF = '695e1898d9204712e8351bd6087b90300719f54d';
 export const NEXORA_ENGINE_ROOT = './data/nexora/engine';
 export const MAX_ARCHIVE_BYTES = 40 * 1024 * 1024;
-export const REQUIRED_NEXORA_ENGINE_FILES = Object.freeze(['package.json', 'package-lock.json', 'src/cli.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/requirements.txt', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt', 'tests/instagram-watermark.test.js', 'tests/python-instagram-provider.test.js']);
+export const REQUIRED_NEXORA_ENGINE_FILES = Object.freeze(['package.json', 'package-lock.json', 'src/cli.js', 'src/terminal-logger.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/requirements.txt', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt', 'tests/instagram-watermark.test.js', 'tests/python-instagram-provider.test.js']);
 
 export function validateNexoraEngineRef(value) {
   if (typeof value !== 'string' || !/^[a-f0-9]{40}$/i.test(value)) throw new TypeError('NEXORA_ENGINE_REF must be a full 40-character commit SHA.');
@@ -144,11 +144,54 @@ export async function installMissingEngineFiles(targetRoot, sourceRoot) {
   return copied;
 }
 
+
+export const MANAGED_NEXORA_ENGINE_FILES = Object.freeze(['src/cli.js', 'src/terminal-logger.js']);
+
+export async function updateManagedEngineFiles(targetRoot, sourceRoot) {
+  const rootStat = await assertNoSymlink(targetRoot, 'NEXORA engine directory');
+  if (!rootStat?.isDirectory()) throw new Error('NEXORA engine directory must exist before updating managed source files.');
+  const updated = [];
+  const backups = [];
+  for (const relative of MANAGED_NEXORA_ENGINE_FILES) {
+    const source = path.join(sourceRoot, relative);
+    const sourceStat = await fsp.lstat(source).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+    if (!sourceStat?.isFile() || sourceStat.isSymbolicLink()) throw new Error('Trusted NEXORA archive is missing a managed regular source file: ' + relative);
+    const destination = path.join(targetRoot, relative);
+    await ensureSafeDirectoryChain(targetRoot, path.relative(targetRoot, path.dirname(destination)));
+    const destinationStat = await fsp.lstat(destination).catch(error => error.code === 'ENOENT' ? null : Promise.reject(error));
+    if (destinationStat && (!destinationStat.isFile() || destinationStat.isSymbolicLink())) {
+      throw new Error('Refusing to update a non-regular NEXORA managed path: ' + relative);
+    }
+    if (!destinationStat) {
+      await fsp.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+      updated.push(relative);
+      continue;
+    }
+    const [oldBytes, newBytes] = await Promise.all([fsp.readFile(destination), fsp.readFile(source)]);
+    if (oldBytes.equals(newBytes)) continue;
+    const backup = destination + '.backup-before-nexora-' + Date.now() + '-' + process.pid;
+    await fsp.copyFile(destination, backup, fs.constants.COPYFILE_EXCL);
+    backups.push(backup);
+    const temporary = destination + '.tmp-' + process.pid + '-' + Date.now();
+    try {
+      await fsp.copyFile(source, temporary, fs.constants.COPYFILE_EXCL);
+      await fsp.rename(temporary, destination);
+    } catch (error) {
+      await fsp.rm(temporary, { force: true }).catch(() => {});
+      throw error;
+    }
+    updated.push(relative);
+  }
+  return { updated, backups };
+}
+
 async function ensureEngineSource(projectRoot, target, ref, fetchImpl) {
   const targetStat = await assertNoSymlink(target, 'NEXORA engine directory');
   if (targetStat && !targetStat.isDirectory()) throw new Error('NEXORA engine path exists but is not a directory; it was not changed.');
-  if (targetStat && isNexoraEngineComplete(target)) {
+  const updateManagedSource = process.env.NEXORA_UPDATE_MANAGED_SOURCE === '1';
+  if (targetStat && isNexoraEngineComplete(target) && !updateManagedSource) {
     console.log('[NEXORA] Existing complete engine detected; source files and user data were left untouched.');
+    console.log('[NEXORA] Set NEXORA_UPDATE_MANAGED_SOURCE=1 to refresh managed CLI source files; existing files will be backed up first.');
     return;
   }
   const parent = path.dirname(target);
@@ -166,8 +209,12 @@ async function ensureEngineSource(projectRoot, target, ref, fetchImpl) {
     if (!isNexoraEngineComplete(extraction)) throw new Error('Downloaded NEXORA source is missing required engine files.');
     if (targetStat) {
       const copied = await installMissingEngineFiles(target, extraction);
+      if (updateManagedSource) {
+        const refreshed = await updateManagedEngineFiles(target, extraction);
+        console.log('[NEXORA] Managed CLI source refreshed: ' + (refreshed.updated.join(', ') || 'already current') + '. Backups: ' + (refreshed.backups.length ? refreshed.backups.join(', ') : 'none needed') + '.');
+      }
       if (!isNexoraEngineComplete(target)) throw new Error('NEXORA engine repair did not produce a complete source tree.');
-      console.log('[NEXORA] Existing incomplete engine repaired by adding ' + copied + ' missing source files only. Existing files and the Instagram session were not overwritten.');
+      console.log('[NEXORA] Existing engine repaired/updated. Missing files added: ' + copied + '. User configuration, session, queue, media, and runtime data were not changed.');
     } else {
       await fsp.rename(extraction, target);
       console.log('[NEXORA] Source installed at ' + path.relative(projectRoot, target) + '.');
@@ -197,7 +244,11 @@ export async function setupNexoraEngine({ projectRoot = path.resolve(path.dirnam
   if (existingRoot) console.log('[NEXORA] Reusing complete local engine at ' + engineRoot + '.');
   else if (candidateRoot) console.log('[NEXORA] Existing engine is incomplete; preserving its session and adding only missing source files.');
   await ensureEngineSource(projectRoot, engineRoot, commit, fetchImpl);
-  await installRuntimeDependencies(engineRoot);
+  if (process.env.NEXORA_SKIP_RUNTIME_INSTALL === '1') {
+    console.log('[NEXORA] Runtime dependency installation skipped by explicit owner setting.');
+  } else {
+    await installRuntimeDependencies(engineRoot);
+  }
   console.log('[NEXORA] Setup completed. No Instagram login, queue operation, download, or publication was started.');
   return engineRoot;
 }
