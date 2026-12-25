@@ -3,9 +3,13 @@ import { createRequire } from 'node:module';
 import { inspect } from 'node:util';
 import { createCommandContext, sendCommandMessage } from '../core/command-context.js';
 import { formatDuration } from '../utils/text.js';
-import { levelFromXp } from '../services/user-service.js';
+import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
+
+function normalizedMentionJid(value) {
+  return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
+}
 
 function editDistance(a, b) {
   const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -102,9 +106,9 @@ export class MessageHandler {
       || message.message?.imageMessage?.contextInfo
       || message.message?.videoMessage?.contextInfo
       || {};
-    const quoted = [content.participant, content.remoteJid].filter(Boolean);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    return quoted.some(value => botIds.some(bot => value === bot || value.split('@')[0] === String(bot).split('@')[0]));
+    const quoted = [content.participant, content.remoteJid].filter(Boolean).map(normalizedMentionJid);
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    return quoted.some(value => botIds.includes(value));
   }
   #isAiChatEnabled() {
     const settings = this.app.databases.get('owner-config').get('global', {});
@@ -138,14 +142,19 @@ export class MessageHandler {
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
-    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean);
-    serialized.isBotMentioned = serialized.isBotMentioned || serialized.mentions.some(jid => botIds.includes(jid));
+    const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
+    serialized.isBotMentioned = serialized.isBotMentioned
+      || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
     if (serialized.isCommand) {
+      const typedCommand = String(serialized.text || '')
+        .replace(/(--?(?:password|passwd|token|cookie|secret|session)\s+)\S+/gi, '$1[REDACTED]')
+        .replace(/(password|passwd|token|cookie|secret|session)\s*([:=]\s*)[^\s]+/gi, '$1$2[REDACTED]')
+        .slice(0, 320);
       this.app.logger?.info?.({
         command: serialized.command,
-        argsCount: serialized.args?.length || 0,
+        typedCommand,
         senderName: serialized.pushName || 'Pengguna',
         sender: serialized.senderPn || serialized.senderId,
         chatType: serialized.isGroup ? 'group' : 'private',
@@ -171,8 +180,11 @@ export class MessageHandler {
 
     if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) {
       if (serialized.isCommand) this.app.logger?.warn?.({
-        command: serialized.command, sender: serialized.senderPn || serialized.senderId,
-        chatId: serialized.chatId, accessMode: access.mode, ebotEnabled: access.ebotEnabled !== false
+        command: serialized.command,
+        sender: serialized.senderPn || serialized.senderId,
+        chatId: serialized.chatId,
+        accessMode: access.mode,
+        ebotEnabled: access.ebotEnabled !== false
       }, 'Command blocked by access mode');
       return;
     }
@@ -225,17 +237,11 @@ export class MessageHandler {
     const notify = text => { const base = this.app.publicBaseUrl || this.app.config.publicBaseUrl; return sock.sendMessage(serialized.chatId, { text: `${text}\n\n🛡️ Pusat Anti-Spam: ${base}/antispam` }, { quoted: message }); };
     const ban = this.app.moderation.getPrivateBan(serialized.senderId);
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
-    if (ban && !isStatusCommand) {
-      if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by private anti-spam ban');
-      return;
-    }
+    if (ban && !isStatusCommand) return;
     const globalControls = this.app.databases.get('owner-config').get('global', {});
     if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
-      if (spam.blocked) {
-        this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: private anti-spam');
-        return;
-      }
+      if (spam.blocked) return;
     }
     const muteControlCommand = serialized.isCommand
       && ['mute', 'botmute'].includes(serialized.command)
@@ -244,16 +250,14 @@ export class MessageHandler {
     const authorizedMuteControl = muteControlCommand && (isOwner || isEbotGroupControl);
     if (serialized.isGroup && group && !authorizedMuteControl) {
       const moderated = await this.app.moderation.moderateGroupMessage({ sock, message, serialized, group, notify });
-      if (moderated) {
-        if (serialized.isCommand) this.app.logger?.warn?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command blocked by group moderation');
-        return;
-      }
+      if (moderated) return;
     }
 
     // Mute is a hard group-level gate: block owner operators and all other commands too.
-    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) {
-      if (serialized.isCommand) this.app.logger?.info?.({ command: serialized.command, sender: serialized.senderId, chatId: serialized.chatId }, 'Command skipped: group bot is muted');
-      return;
+    if (serialized.isGroup && group?.botMuted && !authorizedMuteControl) return;
+    if (serialized.isGroup && !serialized.isCommand && !serialized.isEbot && serialized.text.trim().length >= 12 && this.app.questEngine) {
+      try { await this.app.questEngine.recordContribution({userId:serialized.senderId,groupId:serialized.chatId,eventId:'group:'+serialized.chatId+':'+serialized.senderId+':'+String(message.key?.id||Date.now()),textLength:serialized.text.trim().length}); }
+      catch(error){this.app.logger.warn({err:error,groupId:serialized.chatId,userId:serialized.senderId},'Quest group contribution tracking failed');}
     }
 
     if (serialized.text.startsWith('=>')) return this.#ownerOperator(sock, message, serialized, user, group);
@@ -290,7 +294,6 @@ export class MessageHandler {
   }
 
   async #dispatchCommand(sock, message, serialized, user, group) {
-    const commandStartedAt = Date.now();
     const commandTrace = {
       requestedCommand: serialized.command || '(interactive)',
       senderName: serialized.pushName || 'Pengguna',
@@ -317,10 +320,7 @@ export class MessageHandler {
     const helpMatch = helpBody.match(/^([a-z0-9_-]+)\s+--\s+help$/i);
     if (helpMatch) { plugin = this.app.registry.get('help'); args = [helpMatch[1]]; commandName = 'help'; }
     else plugin = this.app.registry.get(commandName);
-    if (!plugin) {
-      this.app.logger.warn({ ...commandTrace, command: commandName }, 'Command rejected: plugin not found');
-      return this.#suggestCommand(sock, message, serialized, commandName);
-    }
+    if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
     const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
     const governance = this.app.databases.get('owner-config').get('global', {});
@@ -328,7 +328,6 @@ export class MessageHandler {
     const globalControls = governance;
     const disabledCommands = Array.isArray(governance.disabledCommands) ? governance.disabledCommands : [];
     if (!isOwner && disabledCommands.includes(plugin.name)) {
-      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: disabled by owner');
       return this.#reply(sock, serialized.chatId, message, 'Perintah ini sedang dinonaktifkan oleh owner.', plugin.name);
     }
     const isEbotMuteControl = Boolean(serialized.isEbotGroupControl
@@ -340,29 +339,14 @@ export class MessageHandler {
       && ['on', 'off'].includes(String(args[0]).toLowerCase());
     const canControlMute = isOwner || isEbotMuteControl;
     const isAdmin = Boolean(group && (isOwner || isEbotMuteControl || this.app.groups.isAdmin(group, serialized.senderId, serialized.senderPn, serialized.senderLid)));
-    if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) {
-      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: owner only');
-      return;
-    }
-    if (plugin.groupOnly && !serialized.isGroup) {
-      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: group only');
-      return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
-    }
-    if (plugin.adminOnly && !isAdmin) {
-      this.app.logger.warn({ ...commandTrace, command: plugin.name }, 'Command blocked: admin required');
-      return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
-    }
+    if (plugin.ownerOnly && !isOwner && !isEbotMuteControl) return;
+    if (plugin.groupOnly && !serialized.isGroup) return this.#reply(sock, serialized.chatId, message, `Perintah ${serialized.prefixUsed || this.app.config.prefix}${plugin.name} hanya dapat digunakan di grup.`, plugin.name);
+    if (plugin.adminOnly && !isAdmin) return this.#reply(sock, serialized.chatId, message, 'Perintah ini memerlukan admin grup atau owner bot.', plugin.name);
     // While muted, only an exact .mute on/off from the owner or validated Ebot may pass.
-    if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) {
-      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command skipped: group bot is muted');
-      return;
-    }
+    if (serialized.isGroup && group?.botMuted && !(isMuteControlCommand && canControlMute)) return;
     if (serialized.isGroup && group?.antiSpam && globalControls.antiSpam !== false && !isOwner) {
       const spam = await this.app.moderation.checkGroupCommandSpam(serialized.chatId, serialized.senderId, text => this.#reply(sock, serialized.chatId, message, text, plugin.name), serialized.prefixUsed || this.app.config.prefix);
-      if (spam.blocked) {
-        this.app.logger?.warn?.({ ...commandTrace, command: plugin.name }, 'Command blocked: group anti-spam');
-        return;
-      }
+      if (spam.blocked) return;
     }
 
     let canRun;
@@ -373,18 +357,25 @@ export class MessageHandler {
         ? true
         : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
     } catch (error) {
-      this.app.logger.error({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt, err: error }, 'Command preflight failed');
+      this.app.logger?.error?.({ component: 'whatsapp', command: plugin.name, chatId: serialized.chatId, err: error }, 'Command preflight failed');
       await this.#reply(sock, serialized.chatId, message, 'Perintah belum dapat dijalankan karena pemeriksaan awal gagal. Coba kembali setelah beberapa saat.', plugin.name).catch(() => {});
       return;
     }
-    if (!canRun) {
-      this.app.logger?.info?.({ ...commandTrace, command: plugin.name, durationMs: Date.now() - commandStartedAt }, 'Command blocked: cooldown');
-      return;
-    }
+    if (!canRun) return;
 
     const ownerConfig = this.app.databases.get('owner-config').get('global', { autoReaction: this.app.config.autoReactionDefault, antiTypo: true });
     const autoReact = Boolean(ownerConfig.autoReaction);
     if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '⏳', key: message.key } }).catch(() => {});
+
+    const commandStartedAt = Date.now();
+    const commandLogContext = {
+      component: 'whatsapp',
+      command: plugin.name,
+      chatType: serialized.isGroup ? 'group' : 'private',
+      chatName: serialized.isGroup ? (group?.subject || group?.name || 'group') : 'private chat',
+      argumentCount: Array.isArray(args) ? args.length : 0
+    };
+    this.app.logger?.info?.(commandLogContext, 'Command execution started');
 
     let energyDecision = null;
     try {
@@ -394,7 +385,6 @@ export class MessageHandler {
         : await this.app.energy.apply(serialized.senderId, 'command', serialized.text, plugin);
       energyDecision = energy.decision;
       if (!energy.allowed) {
-        this.app.logger.warn({ ...commandTrace, command: plugin.name, energy: energy.available, required: energy.decision.energyCost }, 'Command blocked: insufficient energy');
         await this.#reply(sock, serialized.chatId, message, `Energi tidak cukup (${energy.available.toFixed(1)}%). Perintah ini membutuhkan sekitar ${energy.decision.energyCost}%.`, plugin.name);
         if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
         return;
@@ -405,23 +395,53 @@ export class MessageHandler {
         await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user, previousLevel, currentLevel }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
       }
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
-      this.app.logger?.info?.({ ...commandTrace, command: plugin.name }, 'Command execution started');
-      const executionResult = await plugin.execute(context);
+      const taskStartedAt = Date.now();
+      await plugin.execute(context);
       this.app.logger?.info?.({
-        ...commandTrace,
-        command: plugin.name,
+        ...commandLogContext,
         durationMs: Date.now() - commandStartedAt,
-        returnedTransportResult: executionResult !== undefined && executionResult !== null
+        outcome: 'success'
       }, 'Command execution completed');
+
+      // Reward only after the plugin completes without throwing.
+      // Owner-only maintenance commands do not grant player progression.
+      const rewardExemptCommands = new Set(['claim', 'tictactoe', 'profile', 'status', 'energy', 'limit', 'ping', 'menu', 'help', 'leaderboard', 'quest', 'relationship', 'premiumai', 'store', 'loadout', 'bank', 'premium']);
+      if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.progressionRewards) {
+        try {
+          const result = await this.app.progressionRewards.award({
+            userId: serialized.senderId,
+            eventId: message.key?.id,
+            kind: 'command',
+            plugin,
+            quality: 3,
+            durationMs: Date.now() - taskStartedAt
+          });
+          if (result.reward?.levelUp) {
+            await this.app.levelNotifications.notify({
+              sock,
+              userId: serialized.senderId,
+              user: result.user,
+              previousLevel: result.reward.previousLevel,
+              currentLevel: result.reward.currentLevel
+            }).catch(error => this.app.logger.warn({ err: error, userId: serialized.senderId }, 'Level notification failed'));
+          }
+        } catch (rewardError) {
+          this.app.logger.warn({ err: rewardError, command: plugin.name, sender: serialized.senderId }, 'Progression reward worker failed');
+        }
+      }
+      if (!plugin.ownerOnly && !rewardExemptCommands.has(plugin.name) && this.app.questEngine) {
+        try { await this.app.questEngine.recordEvent({userId:serialized.senderId,eventId:'command:'+serialized.chatId+':'+String(message.key?.id||Date.now()),kind:'command',command:plugin.name}); }
+        catch(questError){this.app.logger.warn({err:questError,command:plugin.name,sender:serialized.senderId},'Quest command tracking failed');}
+      }
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '✅', key: message.key } }).catch(() => {});
     } catch (error) {
       this.app.logger.error({
-        ...commandTrace,
-        command: plugin.name,
+        ...commandLogContext,
         durationMs: Date.now() - commandStartedAt,
+        outcome: 'failed',
         err: error
       }, 'Command execution failed');
-      await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${String(error.message || error).slice(0, 180)}`, plugin.name).catch(() => {});
+      await this.#reply(sock, serialized.chatId, message, `Perintah gagal diproses: ${error.message.slice(0, 180)}`, plugin.name).catch(() => {});
       if (autoReact) await sock.sendMessage(serialized.chatId, { react: { text: '❌', key: message.key } }).catch(() => {});
     }
   }
@@ -442,14 +462,36 @@ export class MessageHandler {
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
       const aiTurn = await this.app.policyManager.evaluateAiTurn(prompt);
-      const updated = await this.app.users.addXp(serialized.senderId, aiTurn.xpBonus, 'ai-quality');
-      const currentLevel = levelFromXp(updated.xp || 0).level;
-      if (currentLevel > previousLevel) {
-        await this.app.levelNotifications.notify({ sock, userId: serialized.senderId, user: updated, previousLevel, currentLevel }).catch(notificationError => this.app.logger.warn({ err: notificationError, userId: serialized.senderId }, 'Level notification failed'));
+      let result;
+      try {
+        result = await this.app.progressionRewards.award({
+          userId: serialized.senderId,
+          eventId: message.key?.id,
+          kind: 'ai',
+          plugin: { name: 'ai-chat', category: 'AI', capabilities: ['ai'], complexity: 2 },
+          quality: aiTurn.quality
+        });
+      } catch (rewardError) {
+        this.app.logger.warn({ err: rewardError, sender: serialized.senderId }, 'AI progression reward worker failed');
+        result = { user: await this.app.users.getStatus(serialized.senderId), reward: null };
       }
-      updated.aiMood = aiTurn.mood;
-      await this.app.databases.get('users').set(serialized.senderId, updated);
-      await sock.sendMessage(serialized.chatId, { text: `${answer}\n\n— Ocarliz AI  |  Lv.${levelFromXp(updated.xp || 0).level} | Energy ${committed.energy}%` }, { quoted: message });
+      const updated = result.user;
+      try { await this.app.questEngine?.recordEvent({userId:serialized.senderId,eventId:'ai:'+serialized.chatId+':'+String(message.key?.id||Date.now()),kind:'ai'}); }
+      catch(questError){this.app.logger.warn({err:questError,sender:serialized.senderId},'Quest AI tracking failed');}
+      if (result.reward?.levelUp) {
+        await this.app.levelNotifications.notify({
+          sock,
+          userId: serialized.senderId,
+          user: updated,
+          previousLevel: result.reward.previousLevel,
+          currentLevel: result.reward.currentLevel
+        }).catch(notificationError => this.app.logger.warn({ err: notificationError, userId: serialized.senderId }, 'Level notification failed'));
+      }
+      const earned = result.reward || { xp: 0, coins: 0, points: 0 };
+      await sock.sendMessage(serialized.chatId, {
+        text: answer + '\n\n— Ocarliz AI  |  Lv.' + levelFromXp(updated.xp || 0).level
+          + ' | Energy ' + committed.energy + '% | +' + earned.xp + ' XP · +' + earned.coins + ' coins'
+      }, { quoted: message });
     } catch (error) {
       this.app.logger.warn({ err: error }, 'AI provider unavailable');
       await sock.sendMessage(serialized.chatId, { text: 'Layanan AI utama dan fallback sedang tidak tersedia. Periksa koneksi Ollama atau status provider cadangan, lalu coba lagi.' }, { quoted: message });
@@ -554,7 +596,37 @@ export class MessageHandler {
       return plugin.execute(context);
     }
 
-    const result = await runOwnerCli(this.app, source);
+    this.app.logger?.info?.({
+      component: 'owner-cli',
+      sourceLength: source.length,
+      chatType: 'private',
+      actor: 'owner'
+    }, 'Owner CLI request received from WhatsApp');
+    const result = await runOwnerCli(this.app, source, {
+      onProgress: async event => {
+        let progressText = '';
+        if (event.phase === 'accepted') {
+          progressText = [
+            'OCARLIZ CLI EXEC · BATCH DITERIMA',
+            'Jumlah langkah: ' + event.stepCount,
+            'Perintah dijalankan berurutan. Output lengkap dikirim setelah batch selesai.'
+          ].join(String.fromCharCode(10));
+        } else if (event.phase === 'step-completed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] OK · '
+            + event.label + ' · ' + event.durationMs + ' ms';
+        } else if (event.phase === 'step-failed') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] FAILED · '
+            + event.label + ' · '
+            + (event.timedOut ? 'TIMEOUT' : 'Exit code ' + (event.exitCode ?? 'unknown'))
+            + ' · langkah berikutnya dihentikan.';
+        } else if (event.phase === 'restart-requested') {
+          progressText = '[ ' + event.step + '/' + event.total + ' ] RESTART · '
+            + event.label + ' · restart terkoordinasi dijadwalkan.';
+        }
+        if (!progressText) return;
+        await sock.sendMessage(serialized.chatId, { text: progressText });
+      }
+    });
     const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
     for (let index = 0; index < chunks.length; index++) {
       await sendCommandMessage({

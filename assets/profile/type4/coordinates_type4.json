@@ -1,0 +1,298 @@
+{
+  "type": "OCARLIZ_PROFILE_TYPE_4_MYTHIC_GIF",
+  "version": "1.0.0",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "unit": "px",
+    "origin": "top-left",
+    "aspectRatio": "16:9",
+    "resolutionClass": "QHD"
+  },
+  "layoutName": "Orbital Center",
+  "layoutDescription": "Centered avatar as the visual anchor, identity fields on left/right, full-width XP track, six-card data grid below.",
+  "regions": {
+    "header": {
+      "x": 480,
+      "y": 50,
+      "w": 1600,
+      "h": 125
+    },
+    "identityLeft": {
+      "x": 120,
+      "y": 280,
+      "w": 720,
+      "h": 190
+    },
+    "avatar": {
+      "x": 1040,
+      "y": 205,
+      "w": 480,
+      "h": 480,
+      "shape": "circle"
+    },
+    "rankBadge": {
+      "x": 1885,
+      "y": 275,
+      "w": 380,
+      "h": 230,
+      "fit": "contain"
+    },
+    "identityRight": {
+      "x": 1760,
+      "y": 250,
+      "w": 630,
+      "h": 280
+    },
+    "progression": {
+      "x": 800,
+      "y": 700,
+      "w": 960,
+      "h": 90
+    },
+    "xpTrack": {
+      "x": 180,
+      "y": 810,
+      "w": 2200,
+      "h": 90
+    },
+    "resources": {
+      "x": 160,
+      "y": 950,
+      "w": 715,
+      "h": 160
+    },
+    "activity": {
+      "x": 920,
+      "y": 950,
+      "w": 715,
+      "h": 160
+    },
+    "aiRelationship": {
+      "x": 1680,
+      "y": 950,
+      "w": 715,
+      "h": 160
+    },
+    "premium": {
+      "x": 160,
+      "y": 1140,
+      "w": 715,
+      "h": 160
+    },
+    "accountSafety": {
+      "x": 920,
+      "y": 1140,
+      "w": 715,
+      "h": 160
+    },
+    "community": {
+      "x": 1680,
+      "y": 1140,
+      "w": 715,
+      "h": 160
+    },
+    "footer": {
+      "x": 830,
+      "y": 1320,
+      "w": 900,
+      "h": 60
+    }
+  },
+  "textSlots": {
+    "botTitle": {
+      "x": 490,
+      "y": 70,
+      "w": 1580,
+      "h": 48,
+      "align": "center",
+      "size": 40
+    },
+    "creatorCredit": {
+      "x": 490,
+      "y": 122,
+      "w": 1580,
+      "h": 30,
+      "align": "center",
+      "size": 22
+    },
+    "memberName": {
+      "x": 160,
+      "y": 300,
+      "w": 650,
+      "h": 48,
+      "align": "left",
+      "size": 35
+    },
+    "phoneJid": {
+      "x": 160,
+      "y": 365,
+      "w": 650,
+      "h": 40,
+      "align": "left",
+      "size": 23
+    },
+    "rank": {
+      "x": 1810,
+      "y": 270,
+      "w": 520,
+      "h": 46,
+      "align": "center",
+      "size": 30
+    },
+    "level": {
+      "x": 810,
+      "y": 710,
+      "w": 920,
+      "h": 38,
+      "align": "center",
+      "size": 28
+    },
+    "totalXp": {
+      "x": 810,
+      "y": 748,
+      "w": 920,
+      "h": 32,
+      "align": "center",
+      "size": 22
+    },
+    "xpLabel": {
+      "x": 220,
+      "y": 830,
+      "w": 2120,
+      "h": 44,
+      "align": "center",
+      "size": 22
+    },
+    "resources": {
+      "x": 245,
+      "y": 970,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "activity": {
+      "x": 1000,
+      "y": 970,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "aiRelationship": {
+      "x": 1760,
+      "y": 970,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "premium": {
+      "x": 245,
+      "y": 1160,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "accountSafety": {
+      "x": 1000,
+      "y": 1160,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "community": {
+      "x": 1760,
+      "y": 1160,
+      "w": 580,
+      "h": 110,
+      "align": "left",
+      "size": 22
+    },
+    "footer": {
+      "x": 830,
+      "y": 1325,
+      "w": 900,
+      "h": 36,
+      "align": "center",
+      "size": 20
+    }
+  },
+  "dynamicFields": [
+    "botTitle",
+    "creatorCredit",
+    "memberName",
+    "phoneJid",
+    "avatar",
+    "rank",
+    "level",
+    "totalXp",
+    "currentLevelXp",
+    "xpToNextLevel",
+    "xpProgressPercent",
+    "energyPercent",
+    "coins",
+    "points",
+    "commandUsage",
+    "messages",
+    "aiCloseness",
+    "relationshipLevel",
+    "aiMood",
+    "premiumStatus",
+    "premiumRemaining",
+    "premiumExpiry",
+    "warnings",
+    "warningLimit",
+    "footerText"
+  ],
+  "rankBadge": {
+    "backgroundSlot": {
+      "x": 1885,
+      "y": 275,
+      "w": 380,
+      "h": 230,
+      "fit": "contain"
+    },
+    "policy": "EMPTY_MOUNT_DYNAMIC_IMAGE",
+    "source": "rank-badges/{rank}.png",
+    "fit": "contain",
+    "drawAboveBackground": true
+  },
+  "xpProgress": {
+    "track": {
+      "x": 180,
+      "y": 810,
+      "w": 2200,
+      "h": 90
+    },
+    "emptyInTemplate": true,
+    "fillDirection": "left-to-right",
+    "formula": "clamp(currentLevelXp / xpToNextLevel, 0, 1)"
+  },
+  "backgroundLayers": [
+    "theme-background-art",
+    "three-color-theme-grade",
+    "glass-card-panels",
+    "neon-outline-and-glow",
+    "semantic-icons",
+    "animated-particles-and-light-runner"
+  ],
+  "animation": {
+    "frameCount": 8,
+    "frameDelayMs": 120,
+    "approxFps": 8.33,
+    "loop": 0,
+    "loopMode": "infinite"
+  },
+  "renderOrder": [
+    "animated-background-frame",
+    "dynamic-avatar",
+    "dynamic-profile-text",
+    "dynamic-rank-badge",
+    "dynamic-xp-fill-and-text"
+  ],
+  "safeAreaPolicy": "Particle and glow animation is limited to the border, avatar orbit, and decorative gutters; profile text zones remain visually calm."
+}

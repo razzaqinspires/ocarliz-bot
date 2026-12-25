@@ -1,0 +1,167 @@
+{
+  "version": "1.0.0",
+  "rarity": "MYTHIC",
+  "width": 2560,
+  "height": 1440,
+  "frameCount": 10,
+  "frameDelayMs": 120,
+  "loop": 0,
+  "skins": [
+    {
+      "id": "type3_mythic_01_01_arcanum_sovereign",
+      "name": "Arcanum Sovereign",
+      "gif": "skins/ocarliz_profile_type3_mythic_01_arcanum_sovereign.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_01_arcanum_sovereign_poster.png"
+    },
+    {
+      "id": "type3_mythic_02_02_celestial_seraph",
+      "name": "Celestial Seraph",
+      "gif": "skins/ocarliz_profile_type3_mythic_02_celestial_seraph.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_02_celestial_seraph_poster.png"
+    },
+    {
+      "id": "type3_mythic_03_03_eternal_phoenix",
+      "name": "Eternal Phoenix",
+      "gif": "skins/ocarliz_profile_type3_mythic_03_eternal_phoenix.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_03_eternal_phoenix_poster.png"
+    },
+    {
+      "id": "type3_mythic_04_04_abyssal_leviathan",
+      "name": "Abyssal Leviathan",
+      "gif": "skins/ocarliz_profile_type3_mythic_04_abyssal_leviathan.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_04_abyssal_leviathan_poster.png"
+    },
+    {
+      "id": "type3_mythic_05_05_verdant_dryad",
+      "name": "Verdant Dryad",
+      "gif": "skins/ocarliz_profile_type3_mythic_05_verdant_dryad.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_05_verdant_dryad_poster.png"
+    },
+    {
+      "id": "type3_mythic_06_06_lunar_kitsune",
+      "name": "Lunar Kitsune",
+      "gif": "skins/ocarliz_profile_type3_mythic_06_lunar_kitsune.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_06_lunar_kitsune_poster.png"
+    },
+    {
+      "id": "type3_mythic_07_07_sakura_empress",
+      "name": "Sakura Empress",
+      "gif": "skins/ocarliz_profile_type3_mythic_07_sakura_empress.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_07_sakura_empress_poster.png"
+    },
+    {
+      "id": "type3_mythic_08_08_void_monarch",
+      "name": "Void Monarch",
+      "gif": "skins/ocarliz_profile_type3_mythic_08_void_monarch.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_08_void_monarch_poster.png"
+    },
+    {
+      "id": "type3_mythic_09_09_solaris_deity",
+      "name": "Solaris Deity",
+      "gif": "skins/ocarliz_profile_type3_mythic_09_solaris_deity.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_09_solaris_deity_poster.png"
+    },
+    {
+      "id": "type3_mythic_10_10_frost_valkyrie",
+      "name": "Frost Valkyrie",
+      "gif": "skins/ocarliz_profile_type3_mythic_10_frost_valkyrie.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_10_frost_valkyrie_poster.png"
+    },
+    {
+      "id": "type3_mythic_11_11_crimson_oni",
+      "name": "Crimson Oni",
+      "gif": "skins/ocarliz_profile_type3_mythic_11_crimson_oni.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_11_crimson_oni_poster.png"
+    },
+    {
+      "id": "type3_mythic_12_12_thunder_titan",
+      "name": "Thunder Titan",
+      "gif": "skins/ocarliz_profile_type3_mythic_12_thunder_titan.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_12_thunder_titan_poster.png"
+    },
+    {
+      "id": "type3_mythic_13_13_nebula_oracle",
+      "name": "Nebula Oracle",
+      "gif": "skins/ocarliz_profile_type3_mythic_13_nebula_oracle.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_13_nebula_oracle_poster.png"
+    },
+    {
+      "id": "type3_mythic_14_14_crystal_empress",
+      "name": "Crystal Empress",
+      "gif": "skins/ocarliz_profile_type3_mythic_14_crystal_empress.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_14_crystal_empress_poster.png"
+    },
+    {
+      "id": "type3_mythic_15_15_ocean_nymph",
+      "name": "Ocean Nymph",
+      "gif": "skins/ocarliz_profile_type3_mythic_15_ocean_nymph.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_15_ocean_nymph_poster.png"
+    },
+    {
+      "id": "type3_mythic_16_16_inferno_warden",
+      "name": "Inferno Warden",
+      "gif": "skins/ocarliz_profile_type3_mythic_16_inferno_warden.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_16_inferno_warden_poster.png"
+    },
+    {
+      "id": "type3_mythic_17_17_starborn_knight",
+      "name": "Starborn Knight",
+      "gif": "skins/ocarliz_profile_type3_mythic_17_starborn_knight.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_17_starborn_knight_poster.png"
+    },
+    {
+      "id": "type3_mythic_18_18_spirit_guardian",
+      "name": "Spirit Guardian",
+      "gif": "skins/ocarliz_profile_type3_mythic_18_spirit_guardian.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_18_spirit_guardian_poster.png"
+    },
+    {
+      "id": "type3_mythic_19_19_chrono_alchemist",
+      "name": "Chrono Alchemist",
+      "gif": "skins/ocarliz_profile_type3_mythic_19_chrono_alchemist.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_19_chrono_alchemist_poster.png"
+    },
+    {
+      "id": "type3_mythic_20_20_shadow_reaper",
+      "name": "Shadow Reaper",
+      "gif": "skins/ocarliz_profile_type3_mythic_20_shadow_reaper.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_20_shadow_reaper_poster.png"
+    },
+    {
+      "id": "type3_mythic_21_21_divine_lotus",
+      "name": "Divine Lotus",
+      "gif": "skins/ocarliz_profile_type3_mythic_21_divine_lotus.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_21_divine_lotus_poster.png"
+    },
+    {
+      "id": "type3_mythic_22_22_tempest_drake",
+      "name": "Tempest Drake",
+      "gif": "skins/ocarliz_profile_type3_mythic_22_tempest_drake.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_22_tempest_drake_poster.png"
+    },
+    {
+      "id": "type3_mythic_23_23_mystic_butterfly",
+      "name": "Mystic Butterfly",
+      "gif": "skins/ocarliz_profile_type3_mythic_23_mystic_butterfly.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_23_mystic_butterfly_poster.png"
+    },
+    {
+      "id": "type3_mythic_24_24_cosmic_wolf",
+      "name": "Cosmic Wolf",
+      "gif": "skins/ocarliz_profile_type3_mythic_24_cosmic_wolf.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_24_cosmic_wolf_poster.png"
+    },
+    {
+      "id": "type3_mythic_25_25_radiant_eclipse",
+      "name": "Radiant Eclipse",
+      "gif": "skins/ocarliz_profile_type3_mythic_25_radiant_eclipse.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_25_radiant_eclipse_poster.png"
+    },
+    {
+      "id": "type3_mythic_26_26_singularity_crown",
+      "name": "Singularity Crown",
+      "gif": "skins/ocarliz_profile_type3_mythic_26_singularity_crown.gif",
+      "poster": "skins/ocarliz_profile_type3_mythic_26_singularity_crown_poster.png"
+    }
+  ]
+}

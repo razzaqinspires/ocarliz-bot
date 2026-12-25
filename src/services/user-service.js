@@ -1,12 +1,7 @@
 import { formatDuration } from '../utils/text.js';
+import { levelFromXp, xpForLevel } from '../systems/progression/index.js';
 
-export function xpForLevel(level) { return Math.floor(100 * Math.pow(Math.max(1, level), 1.35)); }
-export function levelFromXp(xp) {
-  let level = 1;
-  let remaining = Math.max(0, xp || 0);
-  while (remaining >= xpForLevel(level) && level < 1000) { remaining -= xpForLevel(level); level++; }
-  return { level, currentXp: remaining, nextLevelXp: xpForLevel(level), progress: Number((remaining / xpForLevel(level) * 100).toFixed(1)) };
-}
+export { levelFromXp, xpForLevel };
 
 export class UserService {
   constructor(databases, policyManager, logger) { this.databases = databases; this.policyManager = policyManager; this.logger = logger; }
@@ -18,7 +13,7 @@ export class UserService {
       return user;
     }
     const now = Date.now();
-    const created = { id: userId, name, createdAt: now, lastSeenAt: now, xp: 0, level: 1, energy: 100, energyUpdatedAt: now, coins: 0, points: 0, aiCloseness: 0, aiRelationshipLevel: 1, aiMood: 'calm', totalMessages: 0, commandHits: {}, warnings: 0, bannedUntil: 0, performanceScore: 0, items: [] };
+    const created = { id: userId, name, createdAt: now, lastSeenAt: now, xp: 0, level: 1, energy: 100, energyUpdatedAt: now, coins: 0, points: 0, aiCloseness: 0, aiRelationshipLevel: 1, aiRelationshipRole: 'Orang Asing', aiTrust: 10, aiWarmth: 12, aiExtroversion: 8, aiExcitement: 8, aiIrritation: 0, aiMood: 'reserved', aiFamiliarity: 0, aiPositiveInteractions: 0, aiNegativeInteractions: 0, aiFrustrationStreak: 0, totalMessages: 0, commandHits: {}, warnings: 0, bannedUntil: 0, performanceScore: 0, items: [] };
     await db.set(userId, created);
     return created;
   }
@@ -31,12 +26,8 @@ export class UserService {
     const energy = Math.max(0, Math.min(100, regen - (decision.energyCost || 0)));
     user.energy = Number(energy.toFixed(2));
     user.energyUpdatedAt = now;
-    user.xp = (user.xp || 0) + (decision.xp || 0);
-    user.aiCloseness = Math.min(1000, (user.aiCloseness || 0) + (decision.closeness || 0));
-    user.aiRelationshipLevel = Math.max(1, Math.floor(user.aiCloseness / 100) + 1);
-    user.aiMood = decision.mood || user.aiMood;
-    if (decision.pointDrop) user.points = (user.points || 0) + 1;
-    user.level = levelFromXp(user.xp).level;
+    // XP, coins and points are granted only by ProgressionRewardService after
+    // a completed task has been evaluated by the worker.
     user.lastSeenAt = now;
     if (ai) user.totalMessages = (user.totalMessages || 0) + 1;
     await db.set(userId, user);

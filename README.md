@@ -139,132 +139,6 @@ $ npm start
 
 `.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
 
-`# OCARLIZ BOT
-
-**Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
-
- > This is a source package, not a connected WhatsApp account. Normal settings live in `config.js`; private device overrides live in gitignored `config.local.js`; `.env` is reserved for API keys and passwords. The first live login and real WhatsApp delivery must be validated on the target device.
-
-## 1. Runtime and install
-
-Required: Node.js 22 or later, npm, and a persistent Linux/VPS/Termux environment. A serverless function is not suitable for the always-on Baileys socket.
-
-```bash
-unzip ocarliz-bot.zip
-cd ocarliz-bot
-npm install
-cp config.local.example.js config.local.js
-# Edit config.local.js and add your owner number before starting.
-npm start
-```
-
-When a session is not registered, OCARLIZ asks for the pairing number in an interactive Termux terminal. To avoid the prompt, set `pairingNumber` in the private, gitignored `config.local.js`. Keep phone numbers and account identifiers out of public files.
-
-The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
-
-### Multiple sessions
-
-Set the session list in `config.js` or override it in private `config.local.js`:
-
-```js
-sessionIds: ['primary', 'secondary']
-```
-
-Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
-
-## 2. Connect to the separate OCARLIZ AI server
-
-The bot can send standard AI conversations to the independent `ocarliz-ai` repository over HTTPS. Configure these private variables in the bot host's `.env`:
-
-```env
-OCARLIZ_AI_URL=https://ocarliz-ai.vercel.app
-OCARLIZ_AI_TOKEN=<same long random bearer token configured on the AI gateway/runtime>
-```
-
-When both values are present, the remote OCARLIZ AI API is tried first. If it is unreachable or inference fails, the bot continues to its configured local Ollama, tgpt, and Gemini fallback chain. Conversation context and the current system prompt are forwarded to the AI server; the bot keeps its own local history and memory records as a recovery copy.
-
-Do not put the token in `config.js`, `config.local.js`, source code, or a public repository. Keep it in `.env` or the host's secret store. The Vercel gateway must be configured with the same token and a persistent upstream AI runtime before the remote path becomes available.
-
-## 3. AI without an API key
-
-The package does **not** embed the ChatGPT mobile/web application or use an unofficial ChatGPT endpoint. A ChatGPT subscription is not a free, embeddable API credential.
-
-The default adapter is local **Ollama**, which requires no API key:
-
-```bash
-# Install Ollama separately using its official instructions.
-ollama pull llama3.2:3b
-ollama serve
-```
-
-These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
-
-Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
-
-## 4. Free data sources and device telemetry
-
-- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `config.js` under `weather`.
-- **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
-- **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
-- **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
-- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`. Command replies use a WhatsApp CTA URL to open their matching dashboard page; workflows that need a choice also include native-flow quick replies.
-
-Speed tests are not run automatically on every dashboard request.
-
-## 5. Command basics
-
-Default prefix: `.`
-
-```text
-.menu
-.ping
-.dashboard
-.dashboard speedtest
-.weather
-.leaderboard users
-.leaderboard commands
-.status
-.profile
-.energy
-.help ping
-.ping -- help
-.contact optin
-.contact optout
-.findfriend
-.tictactoe ai
-.tictactoe @mention 10
-.ttt accept
-.ttt decline
-.ttt 5
-.ttt resign
-.ttt leaderboard
-.claim
-```
-
-Group setup and moderation commands:
-
-```text
-.mute on|off                 # owner only; new groups are muted by default
-.welcome on|off              # group admin or owner
-.antilink on|off             # owner only
-.antispam on|off             # owner only
-.badword on|off               # owner only
-.groupname <new name>        # group admin or owner
-.groupdesc <new description> # group admin or owner
-.setgrouppic                 # reply to an image; group admin or owner
-.tagall [message]            # group admin or owner
-```
-
-Owner-only hidden controls:
-
-```text
-.autoreaction on|off
-.antistypo on|off
-.groupfeatures
- opens the restricted project CLI for the configured owner in a private chat. It accepts only the documented allowlist: `cd ~/ocarliz-bot`, `git pull --ff-only origin main`, `git status --short`, `git log -1 --oneline`, `npm run check`, `npm test`, `npm start`, `node --version`, and `npm --version`. Commands may be submitted as separate lines or joined with `&&`; a sequence stops at the first failed step, and `npm start` must be the final step because it requests a coordinated restart. It is not a general shell: arbitrary commands, pipes, redirects, chaining operators, and paths outside the project are rejected.
-
-`=>` is the owner JavaScript evaluation interface. It has access to the running Node.js process and application context; it is not an isolated JavaScript sandbox. It is accepted only from the configured owner in a private chat. Treat it as unrestricted process-level access, keep the owner number protected, and never expose it in groups or public mode.
-
 ## 6. Cooldown, energy and XP policy
 
 A worker thread classifies new command plugins once. The chosen cooldown and its reason are stored in `data/cooldown-policies.json`'s database namespace (`cooldown-policies.json`). Existing policies survive process restarts; a newly loaded plugin gets one new worker decision. The lightweight `ping` policy is 3 seconds. Network, rendering and group-mutation commands receive a longer policy based on declared plugin capabilities.
@@ -408,14 +282,7 @@ Commands:
 
 Instagram discovery is search-engine indexing, not direct Instagram account access. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
 
-Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `cta_url` actions; the final carousel card provides a next-page action when more results exist. Carousel thumbnail uploads have a bounded timeout and fall back to readable text if media preparation or relay fails.
-
-Button-list variants are available separately from the original carousel commands:
-- `.ytsearchv2 <query> [--limit 1-10] [--page 1-20]` (alias `.ytsv2`) — YouTube results in a native-flow `single_select` list; selecting a row opens the video details and watch/download actions.
-- `.gsearchv2 <query> [--news] [--provider auto|google|ddg|bing|news] [--limit 1-10] [--page 1-20]` (alias `.gsv2`) — web/news result list; selecting a row opens the summary and source action.
-- `.igsearchv2 <query> [posts|reels|profiles] [--limit 1-10] [--page 1-20]` (alias `.igsv2`) — indexed public Instagram result list; selecting a row opens the summary and Instagram action.
-
-List selection tokens are temporary, expire after 10 minutes, are bound to the originating chat and sender, and are consumed once. The original `.ytsearch`, `.gsearch`, and `.igsearch` carousel commands remain available.
+Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `cta_url` actions; the final carousel card provides a next-page action when more results exist. Carousel thumbnail uploads have a bounded 12-second timeout and fall back to readable text if media preparation or relay fails.
 
 ### Ocarliz Search Studio
 
@@ -423,7 +290,12 @@ Open `/search` from the Ocarliz website or use the `Buka Ocarliz` action in a se
 
 Website search is rate-limited to 25 requests per client address per five minutes. Owner-only bot controls and private user data are not exposed by Search Studio.
 
-The terminal logger records command receipt, execution start/completion, response delivery, elapsed time, and blocked/error outcomes. Search response logs identify whether delivery used carousel, native-flow, or text fallback.
+Button-list variants are available separately from the original carousel commands:
+- `.ytsearchv2 <query> [--limit 1-10] [--page 1-20]` (alias `.ytsv2`) — YouTube results in a native-flow `single_select` list; selecting a row opens video details and watch/download actions.
+- `.gsearchv2 <query> [--news] [--provider auto|google|ddg|bing|news] [--limit 1-10] [--page 1-20]` (alias `.gsv2`) — web/news result list; selecting a row opens the summary and source action.
+- `.igsearchv2 <query> [posts|reels|profiles] [--limit 1-10] [--page 1-20]` (alias `.igsv2`) — indexed public Instagram result list; selecting a row opens the summary and Instagram action.
+
+Selection tokens expire after 10 minutes, are bound to the originating chat and sender, and are consumed once. Search telemetry records command receipt, execution, response transport, and delivery outcome.
 
 ## YouTube Toolkit
 
@@ -448,83 +320,52 @@ ffmpeg -version
 ```
 `yt-dlp[default]` installs the recommended EJS component package alongside yt-dlp. The bot also enables yt-dlp's EJS GitHub remote component by default to retrieve current challenge scripts. Node.js must be version 22 or newer; `YT_DLP_JS_RUNTIME=deno` can be used when a compatible Deno installation is preferred. To disable the remote component explicitly, set `YT_DLP_REMOTE_COMPONENTS=off`. No npm dependency is added for this feature.
 
-## NEXORA Instagram integration
+## NEXORA Instagram CLI Integration
 
-OCARLIZ now hosts the official NEXORA CLI as an isolated local engine inside the bot's private `data/` directory. The WhatsApp plugin delegates to `src/services/nexora-instagram-service.js`; it does not reimplement NEXORA's permission store, discovery, queue, scheduler, or watermark pipeline. No NEXORA API server or second-device connection is required after the session file is copied.
-
-### Install the engine
-
-From the OCARLIZ repository root on Termux:
+Ocarliz runs the NEXORA engine locally on the same internal server. No second NEXORA server, Remote Control API, or tunnel is used. To avoid storing Git history, the setup command fetches a pinned source archive with Node.js built-in `fetch`:
 
 ```bash
-git status -sb
-git fetch origin
-git switch feature/search-v2-button-list
-git pull --ff-only origin feature/search-v2-button-list
-
-bash scripts/setup-nexora-engine.sh
-npm run check
-npm test
+npm run nexora:setup
 ```
 
-The setup script clones or updates the engine at the pinned NEXORA commit, installs the Node dependencies and an isolated Python 3.11+ virtual environment, and copies the existing OCARLIZ session into the engine only when its destination does not already exist. It refuses to overwrite a non-Git folder or a Git worktree with tracked local changes. Existing session sources and local configuration are preserved.
+The default source is NEXORA v1.23.0 commit `0fa7863ea593430b9c2949502cc413d35d08ac22`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`. It validates the Python provider entry point, watermark source, XARVIONEX lock-up PNG, Space Grotesk font and OFL license before marking the engine ready.
 
-Engine location:
+Setup is manual and does not run at bot startup. If an existing engine is incomplete, setup downloads a pinned archive and adds only missing required source files; existing files are never overwritten. It does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
+
+Owner-only WhatsApp commands:
+- `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
+- `.nexoraig login` — prints the terminal-only NEXORA login command. Credentials and security challenges must never be sent through WhatsApp.
+- `.nexoraig doctor` — checks NEXORA installation and dependencies.
+- `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
+- `.nexoraig queue` — inspect queue state.
+- `.nexoraig once` — one non-publishing dry-run preparation cycle.
+- `.nexoraig autopilot once` — one live Autopilot cycle. This can publish; never use it as a connectivity test.
+- `.nexoraig autopilot dry-run` — prepare media and queue jobs without publishing.
+- `.nexoraig autopilot status|start|stop` — inspect or control the recurring dry-run loop (15-minute default).
+
+The local adapter uses `spawn` with no shell interpolation, a strict command allowlist, root/file validation, bounded output, timeouts and one concurrent operation. Root resolution checks a private configured root, `NEXORA_INSTAGRAM_ROOT`, the embedded engine and an adjacent `../nexora-instagram-cli` checkout. The untouched `{ enabled: false, root: '' }` example is a placeholder; to disable explicitly, keep a root configured and set `enabled: false`.
+
+Permission Gate defaults to ENABLED and requires valid per-Reel permission records. DISABLED is an audited owner override for Autopilot LIVE that bypasses those records and queue confirmation; relevance, metadata, media, path, watermark, scheduling, and upload checks remain active. Use it only for media you own or already have permission to publish. Automated tests and setup never publish to Instagram.
+
+## NEXORA Instagram CLI controls
+
+The owner command directory lists the NEXORA integration and its supported subcommands under **KONTROL OWNER**:
 
 ```text
-data/nexora/engine/
-```
-
-Session location used by the engine:
-
-```text
-data/nexora/engine/auth_ig/instagrapi-settings.json
-```
-
-The setup script also migrates the earlier OCARLIZ copy from `data/nexora/auth_ig/instagrapi-settings.json` when it exists. The source file is not deleted. Keep the engine session private; never paste it into WhatsApp or commit it to Git.
-
-### Owner-only WhatsApp commands
-
-```text
-.nexoraig help
 .nexoraig status
+.nexoraig login
 .nexoraig doctor
-.nexoraig session
-
-.nexoraig search <keyword or phrase> [--type all|reel|post|profile]
-.nexoraig users <account search phrase>
-.nexoraig reels <hashtag1> [hashtag2 ...]
-.nexoraig discover <hashtag1> [hashtag2 ...]
-.nexoraig saved
-.nexoraig profile <username>
-.nexoraig caption <instagram-url>
-
+.nexoraig search <kata kunci> [--type all|reel|post|profile]
 .nexoraig permission status
 .nexoraig permission enable
 .nexoraig permission disable
-.nexoraig permission approve <reel-url> --evidence <reference> --by <owner>
-.nexoraig permission revoke <reel-url>
-
 .nexoraig queue
-.nexoraig queue approve <full-job-id>
-.nexoraig queue reject <full-job-id>
-
-.nexoraig download <reel-url>
-.nexoraig pipeline <reel-url>
-
+.nexoraig once
 .nexoraig autopilot status
-.nexoraig autopilot start
 .nexoraig autopilot once
+.nexoraig autopilot dry-run
+.nexoraig autopilot start
 .nexoraig autopilot stop
 ```
 
-- `search` uses the NEXORA CLI's public indexed search. The whole phrase is passed as one query, so multi-word searches such as `man ana` are valid. Optional `--type` filters by all/reel/post/profile. Search selection/download is forcibly disabled for the WhatsApp path.
-- `users` searches Instagram accounts through the authenticated session.
-- `reels` performs authenticated hashtag Reel search and `discover` runs the recent-Reels discovery operation. `saved`, `profile`, and `caption` are read-only metadata lookups.
-- `permission` delegates to NEXORA's persistent Permission Gate and audit log. Disabling the gate is a debugging bypass, not creator consent. While it is disabled, the WhatsApp service blocks download, pipeline, and Autopilot start/once.
-- `download` always adds `--no-upload`. `pipeline` prepares a local job with `pending_approval`; neither command publishes to Instagram.
-- WhatsApp `autopilot start` and `autopilot once` always force `--dry-run`. Start is a managed local process; stop sends SIGTERM so the engine can finish its active step and preserve its queue.
-- Queue status/approve/reject operate on the local persistent queue. The bot does not start a live queue worker.
-- Password login, session logout, direct upload, and live Autopilot remain terminal-only. They are not exposed as WhatsApp subcommands.
-
-Restart OCARLIZ after setup, then verify `.nexoraig doctor` and `.nexoraig status`. A successful offline test/CI run does not replace checking the copied session on the actual Termux device. No live Instagram publication is performed by integration tests.
+The integration is owner-only. `.nexoraig once` and `.nexoraig autopilot dry-run|start` are non-publishing preparation flows. `.nexoraig autopilot once` is a LIVE one-shot operation and can publish due queue jobs. Permission Gate DISABLED is an audited owner override that bypasses per-Reel approval and queue confirmation; use it only for media you own or have permission to publish. Login and security challenges remain terminal-only.

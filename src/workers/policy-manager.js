@@ -26,8 +26,14 @@ export class PolicyManager extends EventEmitter {
       kind,
       text,
       capabilities: plugin?.capabilities || [],
+      freeEnergy: Boolean(plugin?.freeEnergy),
       systemLoad
     });
   }
-  async evaluateAiTurn(text) { return this.workerPool.run('ai-turn', { text }); }
+  async evaluateAiTurn(text) {
+    return this.workerPool.run('ai-turn', { text });
+  }
+  async evaluateTaskReward(input) {
+    return this.workerPool.run('task-reward', input);
+  }
 }

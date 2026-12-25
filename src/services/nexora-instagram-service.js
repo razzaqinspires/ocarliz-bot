@@ -1,438 +1,212 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DEFAULT_ENGINE_ROOT = path.join(PROJECT_ROOT, 'data', 'nexora', 'engine');
-const CLI_PATH = path.join('src', 'cli.js');
-const PYTHON_CLI = path.join('python', 'nexora_instagram_auth', 'cli.py');
-const PYTHON_ENV = path.join('.venv-nexora', 'bin', 'python');
-const RESULT_PREFIX = 'NEXORA_RESULT:';
-const ALLOWED_HOSTS = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com']);
+const COMMANDS = Object.freeze({
+  auth: new Set(['status --local', 'diagnose', 'python-status', 'python-diagnose', 'verify --provider python']),
+  doctor: new Set(['']), permission: new Set(['status', 'enable', 'disable']),
+  queue: new Set(['--status']), autopilot: new Set(['--dry-run --once', '--once']), config: new Set(['show']), search: null
+});
 
-export function normalizeNexoraHashtags(values) {
-  if (!Array.isArray(values) || values.length < 1 || values.length > 20) {
-    throw new TypeError('Masukkan 1–20 hashtag.');
-  }
-  const result = [];
-  for (const raw of values) {
-    const value = String(raw ?? '').trim().replace(/^#+/, '');
-    if (!/^[\p{L}\p{N}_]{1,100}$/u.test(value)) {
-      throw new TypeError('Format hashtag tidak valid: ' + String(raw).slice(0, 40));
+export function normalizeNexoraCommandArgs(args = []) {
+  if (!Array.isArray(args) || !args.length) throw new TypeError('NEXORA command must be a non-empty array.');
+  const [command, ...values] = args.map(String);
+  if (!Object.hasOwn(COMMANDS, command)) throw new Error('NEXORA command not allowed by Ocarliz integration.');
+  if (values.some(value => value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value))) throw new Error('NEXORA argument contains forbidden characters or is too long.');
+  if (command === 'search') {
+    const queryValues = [...values];
+    let type = 'all';
+    const typeIndex = queryValues.indexOf('--type');
+    if (typeIndex >= 0) {
+      type = String(queryValues[typeIndex + 1] || '').toLowerCase();
+      if (!['all', 'reel', 'post', 'profile'].includes(type)
+        || queryValues.indexOf('--type', typeIndex + 1) >= 0
+        || typeIndex !== queryValues.length - 2) throw new Error('NEXORA search type must be all, reel, post, or profile.');
+      queryValues.splice(typeIndex, 2);
     }
-    if (!result.some(item => item.toLowerCase() === value.toLowerCase())) result.push(value);
+    const query = queryValues.join(' ').trim();
+    if (!query || query.length > 240 || [...query].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
+      throw new Error('NEXORA search accepts a query up to 240 characters.');
+    }
+    return [command, query, '--type', type];
   }
-  return result;
+  if (!COMMANDS[command].has(values.join(' '))) throw new Error('NEXORA command not allowed by Ocarliz integration.');
+  return [command, ...values];
 }
 
-export function normalizeNexoraInstagramUrl(value, { reelOnly = false } = {}) {
-  let url;
-  try { url = new URL(String(value ?? '').trim()); }
-  catch { throw new TypeError('Masukkan URL Instagram yang valid.'); }
-  if (url.protocol !== 'https:' || !ALLOWED_HOSTS.has(url.hostname.toLowerCase())
-    || url.username || url.password || url.port) {
-    throw new TypeError('URL harus memakai HTTPS dan domain Instagram resmi.');
-  }
-  const pathMatch = url.pathname.match(/^\/(reel|p|tv)\/([A-Za-z0-9_-]{1,64})\/?$/i);
-  if (!pathMatch || (reelOnly && pathMatch[1].toLowerCase() !== 'reel')) {
-    throw new TypeError(reelOnly ? 'URL harus berupa Instagram Reel.' : 'URL publikasi Instagram tidak dikenali.');
-  }
-  return `https://www.instagram.com/${pathMatch[1].toLowerCase()}/${pathMatch[2]}/`;
+export function isNexoraIntegrationEnabled(config = {}) {
+  return config.nexoraInstagram?.enabled === true && Boolean(String(config.nexoraInstagram?.root || process.env.NEXORA_INSTAGRAM_ROOT || '').trim());
 }
 
-function cleanOutput(value, max = 24000) {
+function cleanOutput(value, max = 10000) {
   return String(value || '')
+    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '')
-    .slice(-max)
-    .trim();
+    .replace(/(authorization\s*[:=]\s*)(?:bearer\s+)?[^\s,;]+/gi, '$1[REDACTED]')
+    .replace(/(password|passwd|token|cookie|api[_-]?key|secret|session(?:_id)?)\s*([:=]\s*)[^\s,;]+/gi, '$1$2[REDACTED]')
+    .slice(-max);
 }
 
-function outputOf(result) {
-  return [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
-}
-
-export function buildNexoraCliArgs(action, values = []) {
-  switch (action) {
-    case 'search': {
-      const queryValues = [...values];
-      let type = 'all';
-      const typeIndex = queryValues.indexOf('--type');
-      if (typeIndex >= 0) {
-        type = String(queryValues[typeIndex + 1] || '').toLowerCase();
-        if (!['all', 'reel', 'post', 'profile'].includes(type) || queryValues.indexOf('--type', typeIndex + 1) >= 0) {
-          throw new TypeError('Tipe pencarian harus all, reel, post, atau profile.');
-        }
-        queryValues.splice(typeIndex, 2);
-      }
-      const query = queryValues.join(' ').trim();
-      if (!query || query.length > 240 || [...query].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
-        throw new TypeError('Masukkan kata kunci pencarian (maksimal 240 karakter).');
-      }
-      return ['search', query, '--type', type];
-    }
-    case 'download':
-      if (values.length !== 1) throw new TypeError('Gunakan: download <instagram-reel-url>.');
-      return ['download', normalizeNexoraInstagramUrl(values[0], { reelOnly: true }), '--no-upload'];
-    case 'pipeline':
-      if (values.length !== 1) throw new TypeError('Gunakan: pipeline <instagram-reel-url>.');
-      return ['pipeline', normalizeNexoraInstagramUrl(values[0], { reelOnly: true })];
-    case 'permission-status': return ['permission', 'status'];
-    case 'permission-enable': return ['permission', 'enable'];
-    case 'permission-disable': return ['permission', 'disable'];
-    case 'queue-status': return ['queue'];
-    case 'autopilot-status': return ['autopilot', '--status'];
-    case 'autopilot-start': return ['autopilot', '--dry-run'];
-    case 'autopilot-once': return ['autopilot', '--dry-run', '--once'];
-    default: throw new TypeError('NEXORA action is not allowlisted: ' + action);
+function validateRoot(root) {
+  const resolved = path.resolve(root); const metadata = fs.lstatSync(resolved);
+  if (!metadata.isDirectory() || metadata.isSymbolicLink()) throw new Error('NEXORA root must be a regular directory, not a symlink.');
+  for (const relative of ['package.json', 'src/cli.js', 'src/python-instagram-provider.js', 'src/instagram-watermark.js', 'python/auth_fallback.py', 'python/nexora_instagram_auth/cli.py', 'assets/xarvionex-lockup.png', 'assets/fonts/SpaceGrotesk-SemiBold.ttf', 'assets/fonts/SpaceGrotesk-OFL.txt']) {
+    const stat = fs.lstatSync(path.join(resolved, relative));
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('NEXORA installation is missing a regular file: ' + relative);
   }
-}
-
-function extractStructuredOutput(stdout) {
-  const line = String(stdout || '').split(/\r?\n/).reverse().find(item => item.startsWith(RESULT_PREFIX));
-  if (!line) return null;
-  try { return JSON.parse(line.slice(RESULT_PREFIX.length)); }
-  catch { return null; }
-}
-
-export function buildNexoraPythonArgs(action, values = []) {
-  if (action === 'search-users') {
-    const query = values.join(' ').trim();
-    if (!query || query.length > 120 || [...query].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
-      throw new TypeError('Masukkan kata kunci pencarian akun (maksimal 120 karakter).');
-    }
-    return ['search-users', '--query', query, '--limit', '10'];
-  }
-  throw new TypeError('NEXORA Python action is not allowlisted: ' + action);
-}
-
-export function formatNexoraPythonOutput(stdout, stderr = '') {
-  const payload = extractStructuredOutput(stdout);
-  if (payload) return JSON.stringify(payload, null, 2).slice(-12000);
-  return cleanOutput([stdout, stderr].filter(Boolean).join('\n'), 12000) || 'NEXORA tidak mengembalikan hasil.';
+  return resolved;
 }
 
 export class NexoraInstagramService {
-  constructor({ config, logger, engineRoot = process.env.NEXORA_ENGINE_ROOT || config?.nexoraInstagram?.root || DEFAULT_ENGINE_ROOT, spawnImpl = spawn } = {}) {
-    this.config = config || {};
-    this.logger = logger || { info() {}, warn() {}, error() {} };
-    this.engineRoot = path.resolve(engineRoot);
-    this.pythonBin = process.env.NEXORA_PYTHON || path.join(this.engineRoot, PYTHON_ENV);
-    this.spawnImpl = spawnImpl;
-    this.commandChild = null;
-    this.autopilotChild = null;
-    this.autopilotLogTail = '';
+  constructor({ config, logger }) {
+    this.config = config; this.logger = logger; this.child = null; this.autopilotTimer = null;
+    this.autopilotState = { enabled: false, mode: 'stopped', startedAt: null, lastRunAt: null, lastExitCode: null, lastError: null };
   }
-
-  get sessionPath() {
-    return path.join(this.engineRoot, 'auth_ig', 'instagrapi-settings.json');
+  get configuredRoot() { return String(this.config.nexoraInstagram?.root || process.env.NEXORA_INSTAGRAM_ROOT || '').trim(); }
+  getRoot() {
+    if (this.config.nexoraInstagram?.enabled !== true) throw new Error('NEXORA integration is disabled. Enable it in private config.local.js first.');
+    if (!this.configuredRoot) throw new Error('NEXORA root is not configured. Set nexoraInstagram.root or NEXORA_INSTAGRAM_ROOT.');
+    return validateRoot(path.resolve(PROJECT_ROOT, this.configuredRoot));
   }
+  async run(rawArgs, { timeoutMs = 60000, maxOutput = 10000 } = {}) {
+    const args = normalizeNexoraCommandArgs(rawArgs);
+    const root = this.getRoot();
+    if (this.child) throw new Error('Another NEXORA operation is still running. Wait for it to finish.');
 
-  get isAutopilotRunning() {
-    return Boolean(this.autopilotChild && this.autopilotChild.exitCode === null && this.autopilotChild.signalCode === null);
-  }
+    const cliPath = path.join(root, 'src', 'cli.js');
+    const runId = randomUUID().slice(0, 8);
+    const startedAt = Date.now();
+    this.logger?.info?.({
+      runId, component: 'nexora', operation: args[0],
+      argumentCount: Math.max(0, args.length - 1), timeoutMs,
+      rootConfigured: Boolean(this.configuredRoot)
+    }, 'NEXORA child process started');
 
-  assertEngineReady() {
-    if (this.config?.nexoraInstagram?.enabled === false) {
-      throw new Error('Integrasi NEXORA dinonaktifkan pada konfigurasi OCarliz. Aktifkan nexoraInstagram.enabled dan restart bot.');
-    }
-    const required = [path.join(this.engineRoot, 'package.json'), path.join(this.engineRoot, CLI_PATH), path.join(this.engineRoot, PYTHON_CLI)];
-    const missing = required.filter(file => !fs.existsSync(file));
-    if (missing.length) {
-      throw new Error('NEXORA engine belum terpasang. Jalankan: bash scripts/setup-nexora-engine.sh');
-    }
-  }
-
-  async runProcess(command, args, { timeoutMs = 90000, maxOutput = 24000, python = false } = {}) {
-    this.assertEngineReady();
-    if (this.commandChild) throw new Error('NEXORA sedang menjalankan perintah lain. Tunggu hingga selesai.');
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
       let stdout = '';
       let stderr = '';
       let settled = false;
-      let timer;
-      let child;
+      const pending = { stdout: '', stderr: '' };
+      const child = spawn(process.execPath, [cliPath, ...args], {
+        cwd: root, shell: false, windowsHide: true,
+        detached: process.platform !== 'win32',
+        env: { ...process.env, NO_COLOR: '1', CI: '1', NEXORA_RUN_ID: runId },
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      this.child = child;
+
+      const forward = (stream, chunk, final = false) => {
+        const combined = pending[stream] + String(chunk || '');
+        const lines = combined.split(/\r?\n/);
+        pending[stream] = final ? '' : (lines.pop() || '');
+        if (final && lines.length === 0 && combined) lines.push(combined);
+        for (const rawLine of lines) {
+          const line = cleanOutput(rawLine, 4000);
+          if (!line) continue;
+          const level = stream === 'stderr' ? 'warn' : 'info';
+          this.logger?.[level]?.(
+            { runId, component: 'nexora', stream, line },
+            stream === 'stderr' ? 'NEXORA stderr' : 'NEXORA stdout'
+          );
+        }
+      };
+
       const finish = result => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        if (this.commandChild === child) this.commandChild = null;
-        resolve({
+        forward('stdout', '', true);
+        forward('stderr', '', true);
+        if (this.child === child) this.child = null;
+        const completed = {
           ...result,
           stdout: cleanOutput(stdout, maxOutput),
           stderr: cleanOutput(stderr, maxOutput)
-        });
+        };
+        this.logger?.info?.({
+          runId, component: 'nexora', ok: completed.ok,
+          exitCode: completed.code, signal: completed.signal || null,
+          timedOut: Boolean(completed.timedOut), durationMs: Date.now() - startedAt
+        }, 'NEXORA child process finished');
+        resolve(completed);
       };
-      try {
-        child = this.spawnImpl(command, args, {
-          cwd: this.engineRoot,
-          shell: false,
-          windowsHide: true,
-          env: {
-            ...process.env,
-            NEXORA_PYTHON: this.pythonBin,
-            PYTHONUNBUFFERED: '1',
-            PYTHONPATH: path.join(this.engineRoot, 'python'),
-            PYTHONNOUSERSITE: '1',
-            NO_COLOR: '1'
-          },
-          stdio: ['ignore', 'pipe', 'pipe']
-        });
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      this.commandChild = child;
-      timer = setTimeout(() => {
-        try { child.kill('SIGTERM'); } catch {}
-        finish({ code: null, timedOut: true, error: 'NEXORA operation timed out.' });
+
+      const timer = setTimeout(() => {
+        this.logger?.warn?.({ runId, component: 'nexora', timeoutMs }, 'NEXORA child process timeout; sending SIGTERM');
+        try {
+          if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM');
+          else child.kill('SIGTERM');
+        } catch {}
+        finish({ ok: false, code: null, timedOut: true });
       }, timeoutMs);
       timer.unref?.();
-      child.stdout?.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-maxOutput); });
-      child.stderr?.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-maxOutput); });
-      child.once('error', error => finish({ code: 127, timedOut: false, error: error.message }));
+
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', chunk => {
+        if (settled) return;
+        stdout = (stdout + chunk).slice(-maxOutput);
+        forward('stdout', chunk);
+      });
+      child.stderr.on('data', chunk => {
+        if (settled) return;
+        stderr = (stderr + chunk).slice(-maxOutput);
+        forward('stderr', chunk);
+      });
+      child.once('error', error => {
+        this.logger?.error?.({ runId, component: 'nexora', err: error }, 'NEXORA child process spawn failed');
+        finish({ ok: false, code: 127, error: error.message, timedOut: false });
+      });
       child.once('close', (code, signal) => finish({
-        code: Number.isInteger(code) ? code : 1,
-        signal: signal || null,
-        timedOut: false
+        ok: code === 0, code: Number.isInteger(code) ? code : 1,
+        signal: signal || null, timedOut: false
       }));
     });
   }
-
-  async runCli(args, options = {}) {
-    const result = await this.runProcess(process.execPath, [CLI_PATH, ...args], options);
-    const text = outputOf(result);
-    if (result.code !== 0) {
-      throw new Error(cleanOutput(text || result.error || 'Perintah NEXORA gagal.', 1600));
-    }
-    return text || 'Perintah NEXORA selesai tanpa keluaran.';
-  }
-
-  async runPython(args, options = {}) {
-    const result = await this.runProcess(this.pythonBin, ['-u', '-m', 'nexora_instagram_auth.cli', ...args], { ...options, python: true });
-    const text = formatNexoraPythonOutput(result.stdout, result.stderr);
-    if (result.code !== 0) throw new Error(cleanOutput(text || 'Operasi Python NEXORA gagal.', 1600));
-    return text;
-  }
-
   async status() {
-    return this.runCli(['auth', 'status', '--local'], { timeoutMs: 30000 });
+    let root; try { root = this.getRoot(); } catch (error) { return { enabled: this.config.nexoraInstagram?.enabled === true, ready: false, root: this.configuredRoot || '(not configured)', error: error.message, autopilot: this.autopilotState }; }
+    const auth = await this.run(['auth', 'status', '--local']).catch(error => ({ stdout: '', stderr: error.message }));
+    const permission = await this.run(['permission', 'status']).catch(error => ({ stdout: '', stderr: error.message }));
+    const queue = await this.run(['queue', '--status']).catch(error => ({ stdout: '', stderr: error.message }));
+    return { enabled: true, ready: true, root, auth: auth.stdout || auth.stderr, permission: permission.stdout || permission.stderr, queue: queue.stdout || queue.stderr, autopilot: this.autopilotState };
+  }
+  doctor() { return this.run(['doctor'], { timeoutMs: 60000 }); }
+  async search(values = []) {
+    const args = normalizeNexoraCommandArgs(['search', ...values]);
+    return this.run(args, { timeoutMs: 90000, maxOutput: 12000 });
+  }
+  loginInstructions() { const root = this.getRoot(); return { root, command: 'cd ' + JSON.stringify(root) + ' && npm run auth:python', note: 'Complete Instagram login and security challenges in the NEXORA host terminal. Never send credentials through WhatsApp.' }; }
+  permission(action = 'status') { return this.run(['permission', String(action).toLowerCase()]); }
+  queue() { return this.run(['queue', '--status']); }
+  async once({ dryRun = true } = {}) {
+    if (!dryRun) throw new Error('LIVE Autopilot is not available through WhatsApp. Use the NEXORA host terminal.');
+    this.autopilotState = { ...this.autopilotState, mode: 'dry-run-once', startedAt: Date.now(), lastError: null };
+    const result = await this.run(['autopilot', '--dry-run', '--once'], { timeoutMs: 15 * 60 * 1000 });
+    this.autopilotState.lastRunAt = Date.now(); this.autopilotState.lastExitCode = result.code;
+    if (!result.ok) this.autopilotState.lastError = result.timedOut ? 'timeout' : cleanOutput(result.stderr || result.stdout, 1200);
+    return result;
+  }
+  async publishOnce() {
+    if (this.autopilotState.enabled) throw new Error('NEXORA Autopilot dry-run loop is active. Stop it before starting a live one-shot run.');
+    this.autopilotState = { ...this.autopilotState, mode: 'live-once', startedAt: Date.now(), lastError: null };
+    const result = await this.run(['autopilot', '--once'], { timeoutMs: 15 * 60 * 1000 });
+    this.autopilotState.lastRunAt = Date.now();
+    this.autopilotState.lastExitCode = result.code;
+    if (!result.ok) this.autopilotState.lastError = result.timedOut ? 'timeout' : cleanOutput(result.stderr || result.stdout, 1200);
+    return result;
   }
 
-  async doctor() {
-    return this.runCli(['doctor'], { timeoutMs: 45000 });
+  async startAutopilot({ intervalMs = 15 * 60 * 1000 } = {}) {
+    if (this.autopilotState.enabled) throw new Error('NEXORA Autopilot is already running.');
+    if (!Number.isInteger(intervalMs) || intervalMs < 5 * 60 * 1000 || intervalMs > 24 * 60 * 60 * 1000) throw new Error('Autopilot interval must be between 5 minutes and 24 hours.');
+    this.getRoot(); this.autopilotState = { ...this.autopilotState, enabled: true, mode: 'dry-run-loop', startedAt: Date.now(), lastError: null };
+    const tick = async () => { if (!this.autopilotState.enabled) return; try { await this.once({ dryRun: true }); } catch (error) { this.autopilotState.lastError = error.message; this.logger.warn({ component: 'nexora', err: error }, 'NEXORA dry-run autopilot cycle failed'); } if (this.autopilotState.enabled) { this.autopilotTimer = setTimeout(tick, intervalMs); this.autopilotTimer.unref?.(); } };
+    void tick(); return this.autopilotState;
   }
-
-  loginInstructions() {
-    return {
-      path: this.sessionPath,
-      note: 'Session harus berada di folder engine ini. Setup script menyalin session lama secara aman bila tersedia. Login/password tetap dilakukan dari terminal, bukan WhatsApp.'
-    };
-  }
-
-  async search(values) {
-    // Force non-interactive search behavior: the WhatsApp command must never download results.
-    await this.runCli(['config', 'set', 'target.downloadSelectedResults', 'false']);
-    return this.runCli(buildNexoraCliArgs('search', values), { timeoutMs: 150000 });
-  }
-
-  async searchUsers(values) {
-    return this.runPython(buildNexoraPythonArgs('search-users', values), { timeoutMs: 90000, maxOutput: 16000 });
-  }
-
-  async searchReels(values) {
-    const hashtags = normalizeNexoraHashtags(values);
-    return this.runPython([
-      'search-hashtag-reels', '--hashtags', ...hashtags.map(tag => '#' + tag),
-      '--limit', '8', '--delay-ms', '5000'
-    ], { timeoutMs: Math.max(90000, hashtags.length * 6000 + 60000), maxOutput: 24000 });
-  }
-
-  async discover(values) {
-    const hashtags = normalizeNexoraHashtags(values);
-    return this.runPython([
-      'discover-recent-hashtag-reels', '--hashtags', ...hashtags.map(tag => '#' + tag),
-      '--limit', '8', '--max-age-days', '30', '--delay-ms', '5000', '--detail-delay-ms', '1000'
-    ], { timeoutMs: Math.max(120000, hashtags.length * 10000 + 90000), maxOutput: 24000 });
-  }
-
-  async savedReels(limit = 20) {
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new TypeError('Limit Saved Reels harus 1 sampai 50.');
-    return this.runPython(['list-saved-reels', '--limit', String(limit)], { timeoutMs: 90000, maxOutput: 24000 });
-  }
-
-  async profile(username) {
-    const value = String(username || '').replace(/^@/, '').trim();
-    if (!/^[A-Za-z0-9._]{1,30}$/.test(value)) throw new TypeError('Username Instagram tidak valid.');
-    return this.runPython(['profile', value], { timeoutMs: 90000, maxOutput: 12000 });
-  }
-
-  async caption(rawUrl) {
-    const url = normalizeNexoraInstagramUrl(rawUrl);
-    return this.runPython(['caption', '--url', url], { timeoutMs: 90000, maxOutput: 12000 });
-  }
-
-  async permission(action, values = []) {
-    const normalized = String(action || 'status').toLowerCase();
-    if (normalized === 'status') return this.runCli(buildNexoraCliArgs('permission-status'));
-    if (['enable', 'on'].includes(normalized)) {
-      await this.stopAutopilot();
-      return this.runCli(buildNexoraCliArgs('permission-enable'));
-    }
-    if (['disable', 'off'].includes(normalized)) {
-      await this.stopAutopilot();
-      return this.runCli(buildNexoraCliArgs('permission-disable'));
-    }
-    if (normalized === 'approve') {
-      const [rawUrl, ...flags] = values;
-      const url = normalizeNexoraInstagramUrl(rawUrl, { reelOnly: true });
-      const evidenceIndex = flags.indexOf('--evidence');
-      const byIndex = flags.indexOf('--by');
-      const evidence = evidenceIndex >= 0 ? flags[evidenceIndex + 1] : '';
-      const approvedBy = byIndex >= 0 ? flags[byIndex + 1] : '';
-      if (flags.length !== 4 || evidenceIndex < 0 || byIndex < 0 || !evidence || !approvedBy) {
-        throw new TypeError('Gunakan: permission approve <reel-url> --evidence <referensi> --by <owner>.');
-      }
-      await this.stopAutopilot();
-      return this.runCli(['permission', 'approve', url, '--evidence', evidence, '--by', approvedBy]);
-    }
-    if (normalized === 'revoke') {
-      if (values.length !== 1) throw new TypeError('Gunakan: permission revoke <reel-url>.');
-      const url = normalizeNexoraInstagramUrl(values[0], { reelOnly: true });
-      await this.stopAutopilot();
-      return this.runCli(['permission', 'revoke', url]);
-    }
-    throw new TypeError('Permission action tidak dikenal. Gunakan status, enable, disable, approve, atau revoke.');
-  }
-
-  async queue(action = 'status', values = []) {
-    const normalized = String(action || 'status').toLowerCase();
-    if (normalized === 'status' || normalized === 'list') {
-      return this.runCli(buildNexoraCliArgs('queue-status'));
-    }
-    if (['approve', 'reject'].includes(normalized)) {
-      const id = String(values[0] || '');
-      if (values.length !== 1 || !/^[a-f0-9-]{16,64}$/i.test(id)) throw new TypeError('Masukkan full job ID yang valid.');
-      await this.stopAutopilot();
-      return this.runCli(['queue', normalized, id]);
-    }
-    throw new TypeError('Queue action tidak dikenal. Gunakan status, approve, atau reject.');
-  }
-
-  async assertPermissionGateEnabled() {
-    const status = await this.runCli(buildNexoraCliArgs('permission-status'));
-    if (!/^\[PERMISSION GATE\]\s+ENABLED\b/m.test(status)) {
-      throw new Error('Permission Gate tidak aktif. Aktifkan dengan .nexoraig permission enable sebelum memproses media.');
-    }
-  }
-
-  async download(rawUrl) {
-    if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot terlebih dahulu sebelum menjalankan download manual.');
-    await this.assertPermissionGateEnabled();
-    return this.runCli(buildNexoraCliArgs('download', [rawUrl]), { timeoutMs: 900000, maxOutput: 24000 });
-  }
-
-  async pipeline(rawUrl) {
-    if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot terlebih dahulu sebelum menjalankan pipeline manual.');
-    await this.assertPermissionGateEnabled();
-    return this.runCli(buildNexoraCliArgs('pipeline', [rawUrl]), { timeoutMs: 900000, maxOutput: 24000 });
-  }
-
-  async autopilot(action = 'status') {
-    const normalized = String(action || 'status').toLowerCase();
-    if (normalized === 'status') {
-      const queue = await this.runCli(buildNexoraCliArgs('autopilot-status'));
-      return `Autopilot mode: ${this.isAutopilotRunning ? 'DRY-RUN RUNNING' : 'STOPPED'}\n\n${queue}`;
-    }
-    if (normalized === 'start') {
-      if (this.isAutopilotRunning) return 'Autopilot dry-run sudah berjalan.';
-      if (this.commandChild) throw new Error('Perintah NEXORA lain sedang berjalan. Tunggu hingga selesai.');
-      await this.assertPermissionGateEnabled();
-      this.assertEngineReady();
-      const child = this.spawnImpl(process.execPath, [CLI_PATH, ...buildNexoraCliArgs('autopilot-start')], {
-        cwd: this.engineRoot,
-        shell: false,
-        windowsHide: true,
-        env: {
-          ...process.env,
-          NEXORA_PYTHON: this.pythonBin,
-          PYTHONUNBUFFERED: '1',
-          PYTHONPATH: path.join(this.engineRoot, 'python'),
-          PYTHONNOUSERSITE: '1',
-          NO_COLOR: '1'
-        },
-        stdio: ['ignore', 'pipe', 'pipe']
-      });
-      this.autopilotChild = child;
-      let settled = false;
-      return new Promise((resolve, reject) => {
-        const finishStart = error => {
-          if (settled) return;
-          settled = true;
-          if (error) {
-            if (this.autopilotChild === child) this.autopilotChild = null;
-            reject(error);
-          } else {
-            resolve('Autopilot berjalan dalam mode DRY-RUN. Discovery dan persiapan lokal aktif; publikasi Instagram dinonaktifkan.');
-          }
-        };
-        const capture = chunk => {
-          this.autopilotLogTail = cleanOutput((this.autopilotLogTail + chunk.toString()).slice(-6000), 6000);
-          for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) {
-            this.logger.info?.({ component: 'nexora-autopilot', line: cleanOutput(line, 500) }, 'NEXORA Autopilot');
-          }
-        };
-        child.stdout?.on('data', capture);
-        child.stderr?.on('data', capture);
-        child.once('spawn', () => finishStart());
-        child.once('error', error => finishStart(error));
-        child.once('close', (code, signal) => {
-          if (this.autopilotChild === child) this.autopilotChild = null;
-          this.logger.info?.({ component: 'nexora-autopilot', code, signal }, 'NEXORA Autopilot stopped');
-          finishStart(code === 0 ? new Error('Autopilot berhenti sebelum siap.') : new Error('Autopilot gagal dijalankan. Periksa log OCarliz.'));
-        });
-      });
-    }
-    if (normalized === 'once') {
-      if (this.isAutopilotRunning) throw new Error('Hentikan Autopilot yang sedang berjalan sebelum menjalankan siklus sekali.');
-      await this.assertPermissionGateEnabled();
-      return this.runCli(buildNexoraCliArgs('autopilot-once'), { timeoutMs: 1800000, maxOutput: 24000 });
-    }
-    if (normalized === 'stop') {
-      await this.stopAutopilot();
-      return 'Permintaan penghentian Autopilot dikirim. Proses akan menyelesaikan langkah aktif dan mempertahankan antrean.';
-    }
-    throw new TypeError('Autopilot action tidak dikenal. Gunakan status, start, once, atau stop.');
-  }
-
-  async stopAutopilot() {
-    const child = this.autopilotChild;
-    if (!child) return false;
-    try { child.kill('SIGTERM'); } catch {}
-    await new Promise(resolve => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        resolve();
-      };
-      const timer = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch {}
-        finish();
-      }, 8000);
-      timer.unref?.();
-      child.once('close', finish);
-    });
-    if (this.autopilotChild === child) this.autopilotChild = null;
-    return true;
-  }
-
-  close() {
-    try { this.commandChild?.kill('SIGTERM'); } catch {}
-    try { this.autopilotChild?.kill('SIGTERM'); } catch {}
-    this.commandChild = null;
-    this.autopilotChild = null;
-  }
+  stopAutopilot() { if (this.autopilotTimer) clearTimeout(this.autopilotTimer); this.autopilotTimer = null; this.autopilotState = { ...this.autopilotState, enabled: false, mode: 'stopped' }; return this.autopilotState; }
+  close() { this.stopAutopilot(); if (this.child) { try { if (this.child.pid && process.platform !== 'win32') process.kill(-this.child.pid, 'SIGTERM'); else this.child.kill('SIGTERM'); } catch {} } }
 }

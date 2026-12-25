@@ -8,12 +8,16 @@ import { HotReloader } from './hot-reloader.js';
 import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
 import { EnergyMiddleware } from '../middleware/energy-middleware.js';
 import { UserService } from '../services/user-service.js';
+import { ProgressionRewardService } from '../services/progression-reward-service.js';
+import { QuestEngine } from '../services/quest-engine.js';
 import { AIService } from '../services/ai-service.js';
 import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
 import { CanvasService } from '../services/canvas-service.js';
 import { GameService } from '../services/game-service.js';
 import { PremiumService } from '../services/premium-service.js';
+import { BankService } from '../services/bank-service.js';
+import { StoreService } from '../services/store-service.js';
 import { LevelNotificationService } from '../services/level-notification-service.js';
 import { GroupService } from '../services/group-service.js';
 import { ContactService } from '../services/contact-service.js';
@@ -24,8 +28,14 @@ import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
 import { NexoraInstagramService } from '../services/nexora-instagram-service.js';
+import { rankForLevel as resolveRankForLevel } from '../systems/progression/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function loggerFor(logger, component) {
+  return typeof logger?.child === 'function' ? logger.child({ component }) : logger;
+}
+
 
 export class OcarlizApplication {
   constructor({ config, logger }) {
@@ -34,8 +44,8 @@ export class OcarlizApplication {
     this.publicBaseUrl = config.publicBaseUrl;
     this.startedAt = Date.now();
     this.sockets = [];
-    this.databases = new DatabaseManager(config, logger);
-    this.workerPool = new WorkerPool({ size: config.workerCount, logger });
+    this.databases = new DatabaseManager(config, loggerFor(logger, 'database'));
+    this.workerPool = new WorkerPool({ size: config.workerCount, logger: loggerFor(logger, 'workers') });
     this.policyManager = null;
     this.registry = null;
     this.hotReloader = null;
@@ -50,13 +60,7 @@ export class OcarlizApplication {
   }
 
   rankForLevel(level) {
-    if (level >= 100) return 'SINGULARITY';
-    if (level >= 75) return 'MYTHIC';
-    if (level >= 50) return 'DIAMOND';
-    if (level >= 30) return 'PLATINUM';
-    if (level >= 15) return 'GOLD';
-    if (level >= 5) return 'SILVER';
-    return 'BRONZE';
+    return resolveRankForLevel(level);
   }
 
   async start() {
@@ -65,26 +69,32 @@ export class OcarlizApplication {
     if (!ownerConfig.has('global')) await ownerConfig.set('global', { autoReaction: this.config.autoReactionDefault, antiTypo: true, updatedAt: Date.now() });
     if (!ownerConfig.has('access-mode')) await ownerConfig.set('access-mode', { mode: 'self', ebotEnabled: true, updatedAt: Date.now() });
     await this.workerPool.start();
-    this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: this.logger });
+    this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: loggerFor(this.logger, 'policy') });
+    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: loggerFor(this.logger, 'progression') });
+    this.questEngine = new QuestEngine({ databases: this.databases, progressionRewards: this.progressionRewards, timezone: this.config.timezone, logger: loggerFor(this.logger, 'quests') });
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();
     this.users = new UserService(this.databases, this.policyManager, this.logger);
-    this.ai = new AIService(this.config, this.databases, this.logger);
+    this.ai = new AIService(this.config, this.databases, loggerFor(this.logger, 'ai'));
     this.weather = new WeatherService(this.config, this.logger);
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
-    this.games = new GameService(this.databases, this.logger);
+    this.games = new GameService(this.databases, this.logger, this.progressionRewards, this.questEngine);
     this.premium = new PremiumService(this.databases, this.logger);
+    this.bank = new BankService(this.databases, this.logger);
+    this.store = new StoreService({ databases: this.databases, canvas: this.canvas, bank: this.bank, logger: this.logger });
+    await this.bank.recoverPending();
+    await this.store.recoverPending().catch(error => this.logger.warn({ err: error }, 'Store recovery deferred; install profile assets to complete pending skin grants'));
     this.levelNotifications = new LevelNotificationService({ databases: this.databases, canvas: this.canvas, logger: this.logger });
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
-    this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: this.logger });
+    this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: loggerFor(this.logger, 'nexora') });
     this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
-    this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: this.logger });
+    this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'plugins') });
     await this.registry.loadAll();
-    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: this.logger }).start();
+    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: loggerFor(this.logger, 'plugins') }).start();
     this.web = new WebServer(this);
     await this.web.start();
 

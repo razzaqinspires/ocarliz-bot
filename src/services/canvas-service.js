@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatBytes } from '../utils/text.js';
+import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileSkin, listProfileFonts as getProfileFonts, normalizeProfileFont as normalizeFont } from './profile-card-renderer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
@@ -243,7 +244,14 @@ export class CanvasService {
     });
   }
 
-  async status({ name, level, progress, xp, energy, coins, points, warnings, banned, banText, drop, mood, closeness, relationship }) {
+  async profileCard(profile) { return renderProfileCard(profile); }
+  async listProfileSkins(type = null) { return listProfileSkins(type); }
+  async resolveProfileSkin(type, selection = 1) { return resolveProfileSkin(type, selection); }
+  async loadoutCard(payload) { return renderLoadoutCard(payload); }
+  listProfileFonts() { return getProfileFonts(); }
+  resolveProfileFont(value) { return normalizeFont(value); }
+
+  async status({ name, level, rank = 'BRONZE', progress, xp, energy, coins, points, warnings, banned, banText, drop, mood, closeness, relationship }) {
     return this.#landscape({
       title:'Account Status',
       kicker:'USER STATUS  /  LIVE ACCOUNT SNAPSHOT',
@@ -257,7 +265,7 @@ export class CanvasService {
       ],
       cards:[
         {kicker:'ACCOUNT SECURITY',title:'Moderation state',lines:['Ban: '+(banned?'ACTIVE':'Not active'),banText||'No active restriction','Warnings: '+warnings+'/5']},
-        {kicker:'PROGRESSION',title:'Level & experience',lines:['Level: '+level,'XP: '+Number(xp||0).toLocaleString('id-ID'),'Progress: '+progress+'%'],progress},
+        {kicker:'PROGRESSION',title:'Level & experience',lines:['Rank: '+rank,'Level: '+level,'XP: '+Number(xp||0).toLocaleString('id-ID'),'Progress: '+progress+'%'],progress},
         {kicker:'WALLET',title:'Balance',lines:['Coins: '+Number(coins||0).toLocaleString('id-ID'),'Points: '+Number(points||0).toLocaleString('id-ID'),'Energy: '+Number(energy||0).toFixed(1)+'%']},
         {kicker:'AI COMPANION',title:'Relationship',lines:['Closeness: '+closeness,'Relationship: Lv.'+relationship,'Mood: '+String(mood||'calm').toUpperCase()]},
         {kicker:'GROUP EVENT',title:'Next drop',lines:[drop||'Not available','Check group activity for live events']}
@@ -300,7 +308,7 @@ export class CanvasService {
         title:'Rank '+(i+1)+'–'+(i+chunk.length),
         lines:chunk.map(row=>mode==='commands'
           ? '#'+(row.rank||i+chunk.indexOf(row)+1)+'  '+row.name+'  •  '+row.hits+' hits / '+row.users+' users'
-          : '#'+row.rank+'  '+(row.name||row.id)+'  •  Lv.'+row.level+'  •  '+row.xp+' XP  •  '+row.coins+' coins')
+          : '#'+row.rank+'  '+(row.name||row.id)+'  •  '+(row.rankName ? row.rankName+'  •  ' : '')+'Lv.'+row.level+'  •  '+row.xp+' XP  •  '+row.coins+' coins')
       });
     }
     return this.#landscape({

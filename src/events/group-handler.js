@@ -1,5 +1,5 @@
 import { safeMentionJid, resolveParticipantIdentity, isLidJid } from '../utils/jid.js';
-import { levelFromXp } from '../services/user-service.js';
+import { getProgression } from '../systems/progression/index.js';
 import { sendCommandMessage } from '../core/command-context.js';
 
 export class GroupEventHandler {
@@ -59,26 +59,18 @@ export class GroupEventHandler {
         } catch { /* Try the alternate identity; private photos are expected. */ }
       }
 
-      const xp = Math.max(0, Number(user?.xp) || 0);
-      const levelInfo = levelFromXp(xp);
-      const level = levelInfo.level;
-      const rank = level >= 100 ? 'SINGULARITY'
-        : level >= 75 ? 'MYTHIC'
-        : level >= 50 ? 'DIAMOND'
-        : level >= 30 ? 'PLATINUM'
-        : level >= 15 ? 'GOLD'
-        : level >= 5 ? 'SILVER' : 'BRONZE';
+      const progression = getProgression(user?.xp || 0);
       const cardData = {
         name,
         group: group.subject,
         pictureUrl,
         jid: pn || jid,
-        level,
-        rank,
-        xp,
-        currentXp: levelInfo.currentXp,
-        nextLevelXp: levelInfo.nextLevelXp,
-        progress: levelInfo.progress,
+        level: progression.level,
+        rank: progression.rank,
+        xp: progression.xp,
+        currentXp: progression.currentXp,
+        nextLevelXp: progression.nextLevelXp,
+        progress: progression.progress,
         totalMessages: user?.totalMessages || 0,
         points: user?.points || 0
       };

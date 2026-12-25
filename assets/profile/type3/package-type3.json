@@ -1,0 +1,13 @@
+{
+  "name": "ocarliz-profile-type3-mythic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "gifwrap": "^0.10.1"
+  },
+  "runtimeRequirements": {
+    "ffmpeg": "System binary available on PATH, or pass a custom ffmpegPath."
+  }
+}

@@ -1,4 +1,5 @@
 import { safeText } from '../utils/text.js';
+import { evolveRelationship, getRelationshipProfile, relationshipPrompt, relationshipUserFields } from '../systems/relationship/engine.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
@@ -47,7 +48,16 @@ export class AIService {
     finally { if (this.userQueues.get(userId) === current) this.userQueues.delete(userId); }
   }
 
-  #systemPrompt(userName, memory) {
+  #prepareRelationship(userId, message) {
+    try { const db=this.databases.get('users'); const user=db.get(userId,{id:userId}); return {db,profile:evolveRelationship(user,message)}; }
+    catch { return {db:null,profile:evolveRelationship({},message)}; }
+  }
+  async #commitRelationship(userId, prepared) {
+    if(!prepared?.db)return;
+    try { const latest=prepared.db.get(userId,{id:userId}); await prepared.db.set(userId,{...latest,...relationshipUserFields(prepared.profile)}); }
+    catch(error){this.logger.warn({err:error,userId},'AI relationship state could not be persisted');}
+  }
+  #systemPrompt(userName, memory, relationship = getRelationshipProfile()) {
     return [
       'Anda adalah Ocarliz, asisten percakapan pada Ocarliz BOT.',
       'Jawab dengan bahasa pengguna, jelas, akurat, kontekstual, dan alami.',
@@ -57,7 +67,8 @@ export class AIService {
       'Jangan mengarang fakta personal. Jika memori tidak cukup atau bertentangan, tanyakan klarifikasi.',
       'Nama pengguna: ' + safeText(userName, 80) + '.',
       'MEMORI JANGKA PANJANG PENGGUNA (fakta dan preferensi yang pernah dinyatakan):',
-      memory ? safeText(memory, MAX_MEMORY_CHARS) : '(Belum ada memori jangka panjang yang tersimpan.)'
+      memory ? safeText(memory, MAX_MEMORY_CHARS) : '(Belum ada memori jangka panjang yang tersimpan.)',
+      relationshipPrompt(relationship)
     ].join('\n');
   }
 
@@ -302,8 +313,9 @@ export class AIService {
       const memory = typeof memoryRecord?.summary === 'string' ? memoryRecord.summary : '';
       const turnCount = Math.max(0, Number(memoryRecord?.turnCount) || 0) + 1;
       const userText = safeText(message, 5000);
+      const relationship = this.#prepareRelationship(userId, userText);
       const messages = [
-        { role: 'system', content: this.#systemPrompt(userName, memory) },
+        { role: 'system', content: this.#systemPrompt(userName, memory, relationship.profile) },
         ...history.slice(-this.config.ai.maxHistory * 2),
         { role: 'user', content: userText }
       ];
@@ -328,6 +340,7 @@ export class AIService {
         result = await this.#generate(messages);
       }
       const answer = safeText(result.answer, 3500);
+      await this.#commitRelationship(userId, relationship);
       const nextHistory = [...checkpointHistory, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, nextHistory);
       try {
@@ -352,8 +365,10 @@ export class AIService {
       const memoryRecord = memoryDb.get(userId, { summary: '', updatedAt: 0, turnCount: 0, version: 1 });
       const memory = typeof memoryRecord?.summary === 'string' ? memoryRecord.summary : '';
       const userText = safeText(message, 5000);
+      const relationship = this.#prepareRelationship(userId, userText);
       const context = [
         'Nama pengguna: ' + safeText(userName, 80),
+        relationshipPrompt(relationship.profile),
         'Memori relevan: ' + (memory || '(belum ada)'),
         'Riwayat relevan:\n' + history.slice(-12).map(item => item.role.toUpperCase() + ': ' + item.content).join('\n'),
         'Permintaan utama:\n' + userText
@@ -395,6 +410,7 @@ export class AIService {
       ], { premium: true });
 
       const answer = safeText(final.answer, 9000);
+      await this.#commitRelationship(userId, relationship);
       const checkpoint = [...history, { role: 'user', content: userText }, { role: 'assistant', content: answer }].slice(-MAX_HISTORY_MESSAGES);
       await historyDb.set(userId, checkpoint);
       const turnCount = Math.max(0, Number(memoryRecord?.turnCount) || 0) + 1;

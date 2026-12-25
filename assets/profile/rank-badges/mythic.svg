@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+    <defs>
+      <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb8ff"/><stop offset=".42" stop-color="#7834c8"/><stop offset="1" stop-color="#36106e"/></linearGradient>
+      <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".35" stop-color="#ffb8ff"/><stop offset="1" stop-color="#7834c8"/></linearGradient>
+      <radialGradient id="core"><stop stop-color="#ffb8ff" stop-opacity=".38"/><stop offset="1" stop-color="#36106e" stop-opacity=".96"/></radialGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <g filter="url(#glow)">
+      <path d="M256 34 L390 92 L456 205 L430 350 L256 478 L82 350 L56 205 L122 92 Z" fill="url(#core)" stroke="url(#shine)" stroke-width="18" stroke-linejoin="round"/>
+      <path d="M256 63 L370 112 L424 211 L402 333 L256 440 L110 333 L88 211 L142 112 Z" fill="none" stroke="url(#metal)" stroke-width="13"/>
+      <path d="M256 89 L344 128 L391 216 L373 315 L256 402 L139 315 L121 216 L168 128 Z" fill="url(#metal)" fill-opacity=".28" stroke="url(#shine)" stroke-width="5"/>
+      <g fill="url(#shine)" stroke="url(#metal)" stroke-width="8" stroke-linejoin="round"><path d="M256 135 L286 205 L361 180 L337 255 L407 285 L337 315 L361 390 L286 365 L256 435 L226 365 L151 390 L175 315 L105 285 L175 255 L151 180 L226 205 Z"/><circle cx="256" cy="285" r="62" fill="none" stroke="url(#shine)" stroke-width="13"/></g>
+      <path d="M256 35 V8 M256 504 V477 M56 205 L20 188 M456 205 L492 188" stroke="url(#shine)" stroke-width="10" stroke-linecap="round"/>
+    </g></svg>

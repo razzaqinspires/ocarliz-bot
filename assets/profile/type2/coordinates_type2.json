@@ -1,0 +1,334 @@
+{
+  "type": "OCARLIZ_PROFILE_TYPE_2_QHD_XP_REPAIRED",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "unit": "px",
+    "base_layout": [
+      1600,
+      900
+    ]
+  },
+  "layout_policy": "All 23 Type 2 skins share this exact geometry; only theme art and accent palette vary.",
+  "regions": {
+    "header_center": {
+      "x": 768,
+      "y": 67,
+      "width": 1248,
+      "height": 253
+    },
+    "top_right_skin_badge": {
+      "x": 2032,
+      "y": 147,
+      "width": 520,
+      "height": 125
+    },
+    "identity_bar": {
+      "x": 640,
+      "y": 317,
+      "width": 1664,
+      "height": 125
+    },
+    "rank_summary": {
+      "x": 648,
+      "y": 458,
+      "width": 1792,
+      "height": 166
+    },
+    "rank_emblem_slot": {
+      "x": 696,
+      "y": 480,
+      "width": 208,
+      "height": 125,
+      "fit": "contain",
+      "source": "rank-badges/{rank-name}.png",
+      "render_mode": "dynamic-overlay"
+    },
+    "rank_metric_slot": {
+      "x": 1360,
+      "y": 488,
+      "width": 368,
+      "height": 112
+    },
+    "rank_tier_slot": {
+      "x": 1840,
+      "y": 488,
+      "width": 416,
+      "height": 112
+    },
+    "xp_progress_bar": {
+      "x": 665,
+      "y": 586,
+      "width": 1725,
+      "height": 68,
+      "shape": "beveled-horizontal-track",
+      "outer_polygon": [
+        [
+          700,
+          586
+        ],
+        [
+          2350,
+          586
+        ],
+        [
+          2390,
+          620
+        ],
+        [
+          2350,
+          654
+        ],
+        [
+          700,
+          654
+        ],
+        [
+          665,
+          620
+        ]
+      ],
+      "inner_track_polygon": [
+        [
+          718,
+          600
+        ],
+        [
+          2332,
+          600
+        ],
+        [
+          2365,
+          620
+        ],
+        [
+          2332,
+          640
+        ],
+        [
+          718,
+          640
+        ],
+        [
+          690,
+          620
+        ]
+      ],
+      "text_area": {
+        "x": 900,
+        "y": 601,
+        "width": 1260,
+        "height": 38,
+        "baseline_y": 630
+      },
+      "fill_direction": "left-to-right",
+      "fill_source": "currentXp / requiredXp",
+      "empty_in_background": true
+    },
+    "stat_cards_row": {
+      "x": 632,
+      "y": 728,
+      "width": 1824,
+      "height": 136
+    },
+    "stat_cards": [
+      {
+        "x": 632,
+        "y": 728,
+        "width": 328,
+        "height": 136
+      },
+      {
+        "x": 976,
+        "y": 728,
+        "width": 344,
+        "height": 136
+      },
+      {
+        "x": 1328,
+        "y": 728,
+        "width": 336,
+        "height": 136
+      },
+      {
+        "x": 1672,
+        "y": 728,
+        "width": 352,
+        "height": 136
+      },
+      {
+        "x": 2032,
+        "y": 728,
+        "width": 424,
+        "height": 136
+      }
+    ],
+    "secondary_cards_row": {
+      "x": 544,
+      "y": 864,
+      "width": 1912,
+      "height": 168
+    },
+    "secondary_cards": [
+      {
+        "x": 544,
+        "y": 864,
+        "width": 328,
+        "height": 168
+      },
+      {
+        "x": 880,
+        "y": 864,
+        "width": 328,
+        "height": 168
+      },
+      {
+        "x": 1216,
+        "y": 864,
+        "width": 328,
+        "height": 168
+      },
+      {
+        "x": 1552,
+        "y": 864,
+        "width": 904,
+        "height": 168
+      }
+    ],
+    "account_safety_bar": {
+      "x": 624,
+      "y": 1005,
+      "width": 1600,
+      "height": 141
+    },
+    "footer_plate": {
+      "x": 720,
+      "y": 1136,
+      "width": 1360,
+      "height": 200
+    },
+    "avatar_frame": {
+      "x": 0,
+      "y": 304,
+      "width": 672,
+      "height": 688
+    },
+    "avatar_circle": {
+      "center": {
+        "x": 342,
+        "y": 648
+      },
+      "radius": 270
+    }
+  },
+  "text_safe_areas": {
+    "identity_bar": {
+      "x": 800,
+      "y": 333,
+      "width": 1440,
+      "height": 88
+    },
+    "rank_summary": {
+      "x": 856,
+      "y": 480,
+      "width": 1488,
+      "height": 109
+    },
+    "xp_progress_bar": {
+      "x": 768,
+      "y": 632,
+      "width": 1536,
+      "height": 51
+    },
+    "stat_cards": [
+      {
+        "x": 688,
+        "y": 749,
+        "width": 240,
+        "height": 96
+      },
+      {
+        "x": 1032,
+        "y": 749,
+        "width": 248,
+        "height": 96
+      },
+      {
+        "x": 1384,
+        "y": 749,
+        "width": 248,
+        "height": 96
+      },
+      {
+        "x": 1728,
+        "y": 749,
+        "width": 264,
+        "height": 96
+      },
+      {
+        "x": 2088,
+        "y": 749,
+        "width": 328,
+        "height": 96
+      }
+    ],
+    "secondary_cards": [
+      {
+        "x": 608,
+        "y": 880,
+        "width": 240,
+        "height": 128
+      },
+      {
+        "x": 944,
+        "y": 880,
+        "width": 240,
+        "height": 128
+      },
+      {
+        "x": 1280,
+        "y": 880,
+        "width": 240,
+        "height": 128
+      },
+      {
+        "x": 1704,
+        "y": 880,
+        "width": 688,
+        "height": 128
+      }
+    ],
+    "account_safety_bar": {
+      "x": 736,
+      "y": 1024,
+      "width": 1440,
+      "height": 96
+    },
+    "footer_plate": {
+      "x": 824,
+      "y": 1168,
+      "width": 1168,
+      "height": 104
+    }
+  },
+  "render_rules": [
+    "The XP bar background is one continuous empty track. It contains no static sample progress.",
+    "Canvas draws the XP fill from left to right using currentXp / requiredXp, clamped to 0..1.",
+    "Do not draw a second bar or capsule below the XP track.",
+    "All user names, labels, IDs, values, rank labels and percentages remain dynamic.",
+    "Rank emblem is loaded from rank-badges/ and drawn in regions.rank_emblem_slot; never bake a rank badge into the Type 2 PNG.",
+    "Keep the XP text centered inside regions.xp_progress_bar.text_area.",
+    "All 23 Type 2 backgrounds share the same QHD geometry."
+  ],
+  "xp_progress_spec": {
+    "currentXp": "XP earned inside the current level",
+    "requiredXp": "XP required to reach the next level",
+    "formula": "clamp(currentXp / requiredXp, 0, 1)",
+    "example": {
+      "currentXp": 18,
+      "requiredXp": 100,
+      "progressPercent": 18
+    },
+    "note": "Use level-specific XP, not lifetime total XP, unless the game's XP model explicitly defines total-XP thresholds."
+  }
+}

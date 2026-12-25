@@ -1,0 +1,174 @@
+{
+  "collection": "OCARLIZ PROFILE TYPE 2 \u2014 23 UNIQUE THEMES",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "format": "PNG"
+  },
+  "count": 23,
+  "skins": [
+    {
+      "skinId": "type2_01_01_crimson_dragon",
+      "name": "Crimson Dragon",
+      "tier": "LEGENDARY",
+      "theme": "Mythic beast / volcanic fantasy",
+      "file": "ocarliz_profile_type2_01_crimson_dragon_QHD.png"
+    },
+    {
+      "skinId": "type2_02_02_azure_phoenix",
+      "name": "Azure Phoenix",
+      "tier": "LEGENDARY",
+      "theme": "Celestial bird / frost flame",
+      "file": "ocarliz_profile_type2_02_azure_phoenix_QHD.png"
+    },
+    {
+      "skinId": "type2_03_03_celestial_angel",
+      "name": "Celestial Angel",
+      "tier": "PREMIUM",
+      "theme": "Divine wings / cloud sanctuary",
+      "file": "ocarliz_profile_type2_03_celestial_angel_QHD.png"
+    },
+    {
+      "skinId": "type2_04_04_shadow_assassin",
+      "name": "Shadow Assassin",
+      "tier": "PREMIUM",
+      "theme": "Stealth / gothic shadow",
+      "file": "ocarliz_profile_type2_04_shadow_assassin_QHD.png"
+    },
+    {
+      "skinId": "type2_05_05_samurai_ronin",
+      "name": "Samurai Ronin",
+      "tier": "PREMIUM",
+      "theme": "Japanese warrior / torii",
+      "file": "ocarliz_profile_type2_05_samurai_ronin_QHD.png"
+    },
+    {
+      "skinId": "type2_06_06_cyberpunk_neon",
+      "name": "Cyberpunk Neon",
+      "tier": "PREMIUM",
+      "theme": "Neon city / future tech",
+      "file": "ocarliz_profile_type2_06_cyberpunk_neon_QHD.png"
+    },
+    {
+      "skinId": "type2_07_07_space_odyssey",
+      "name": "Space Odyssey",
+      "tier": "PREMIUM",
+      "theme": "Planetary exploration / starship",
+      "file": "ocarliz_profile_type2_07_space_odyssey_QHD.png"
+    },
+    {
+      "skinId": "type2_08_08_ocean_leviathan",
+      "name": "Ocean Leviathan",
+      "tier": "PREMIUM",
+      "theme": "Deep sea / marine myth",
+      "file": "ocarliz_profile_type2_08_ocean_leviathan_QHD.png"
+    },
+    {
+      "skinId": "type2_09_09_forest_guardian",
+      "name": "Forest Guardian",
+      "tier": "PREMIUM",
+      "theme": "Enchanted woodland / stag",
+      "file": "ocarliz_profile_type2_09_forest_guardian_QHD.png"
+    },
+    {
+      "skinId": "type2_10_10_desert_kingdom",
+      "name": "Desert Kingdom",
+      "tier": "PREMIUM",
+      "theme": "Desert palace / sun and sand",
+      "file": "ocarliz_profile_type2_10_desert_kingdom_QHD.png"
+    },
+    {
+      "skinId": "type2_11_11_frostborne",
+      "name": "Frostborne",
+      "tier": "STANDARD",
+      "theme": "Glacier / ice fortress",
+      "file": "ocarliz_profile_type2_11_frostborne_QHD.png"
+    },
+    {
+      "skinId": "type2_12_12_sakura_blossom",
+      "name": "Sakura Blossom",
+      "tier": "STANDARD",
+      "theme": "Sakura garden / spring",
+      "file": "ocarliz_profile_type2_12_sakura_blossom_QHD.png"
+    },
+    {
+      "skinId": "type2_13_13_lunar_eclipse",
+      "name": "Lunar Eclipse",
+      "tier": "STANDARD",
+      "theme": "Moonlight / eclipse",
+      "file": "ocarliz_profile_type2_13_lunar_eclipse_QHD.png"
+    },
+    {
+      "skinId": "type2_14_14_void_nexus",
+      "name": "Void Nexus",
+      "tier": "STANDARD",
+      "theme": "Cosmic rift / dark energy",
+      "file": "ocarliz_profile_type2_14_void_nexus_QHD.png"
+    },
+    {
+      "skinId": "type2_15_15_aurora_realm",
+      "name": "Aurora Realm",
+      "tier": "STANDARD",
+      "theme": "Northern lights / arctic",
+      "file": "ocarliz_profile_type2_15_aurora_realm_QHD.png"
+    },
+    {
+      "skinId": "type2_16_16_steampunk_empire",
+      "name": "Steampunk Empire",
+      "tier": "PREMIUM",
+      "theme": "Clockwork / brass machinery",
+      "file": "ocarliz_profile_type2_16_steampunk_empire_QHD.png"
+    },
+    {
+      "skinId": "type2_17_17_holy_cathedral",
+      "name": "Holy Cathedral",
+      "tier": "LEGENDARY",
+      "theme": "Sacred architecture / stained glass",
+      "file": "ocarliz_profile_type2_17_holy_cathedral_QHD.png"
+    },
+    {
+      "skinId": "type2_18_18_nature_spirit",
+      "name": "Nature Spirit",
+      "tier": "PREMIUM",
+      "theme": "Spirit animal / living forest",
+      "file": "ocarliz_profile_type2_18_nature_spirit_QHD.png"
+    },
+    {
+      "skinId": "type2_19_19_arcane_mage",
+      "name": "Arcane Mage",
+      "tier": "PREMIUM",
+      "theme": "Arcane spellcraft / grimoire",
+      "file": "ocarliz_profile_type2_19_arcane_mage_QHD.png"
+    },
+    {
+      "skinId": "type2_20_20_crystal_palace",
+      "name": "Crystal Palace",
+      "tier": "PREMIUM",
+      "theme": "Crystal citadel / mineral magic",
+      "file": "ocarliz_profile_type2_20_crystal_palace_QHD.png"
+    },
+    {
+      "skinId": "type2_21_21_imperial_dragon",
+      "name": "Imperial Dragon",
+      "tier": "PREMIUM",
+      "theme": "Imperial guardian / eastern palace",
+      "file": "ocarliz_profile_type2_21_imperial_dragon_QHD.png"
+    },
+    {
+      "skinId": "type2_22_22_astral_guardian",
+      "name": "Astral Guardian",
+      "tier": "PREMIUM",
+      "theme": "Star guardian / celestial knight",
+      "file": "ocarliz_profile_type2_22_astral_guardian_QHD.png"
+    },
+    {
+      "skinId": "type2_23_23_mythic_eclipse",
+      "name": "Mythic Eclipse",
+      "tier": "LEGENDARY",
+      "theme": "Legendary eclipse / cosmic myth",
+      "file": "ocarliz_profile_type2_23_mythic_eclipse_QHD.png"
+    }
+  ],
+  "renderProfile": "Type 2 QHD \u2014 repaired single XP track",
+  "progressBar": "single-empty-track-dynamic-fill"
+}
