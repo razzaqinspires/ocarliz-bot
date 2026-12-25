@@ -7,7 +7,7 @@ import { parseOwnerCli, runOwnerCli } from '../src/services/owner-cli.js';
 const home = '/fake/home';
 const root = home + '/ocarliz-bot';
 
-test('owner CLI accepts the requested multi-line update, test and restart flow', () => {
+test('owner CLI accepts the requested multi-line update, test and restart flow on main', () => {
   const parsed = parseOwnerCli([
     'cd ~/ocarliz-bot',
     'git pull --ff-only origin main',
@@ -20,6 +20,31 @@ test('owner CLI accepts the requested multi-line update, test and restart flow',
   assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run', 'run', 'restart']);
   assert.equal(parsed.steps[1].command, 'git');
   assert.deepEqual(parsed.steps[1].args, ['pull', '--ff-only', 'origin', 'main']);
+});
+
+
+test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
+  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const parsed = parseOwnerCli('git pull --ff-only origin ' + targetBranch, { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps[0].args, ['pull', '--ff-only', 'origin', targetBranch]);
+  assert.equal(parsed.steps[0].timeoutMs, 120000);
+});
+
+test('owner CLI rejects unsafe branch syntax and keeps Git pulls restricted to origin and fast-forward mode', () => {
+  for (const source of [
+    'git pull --ff-only origin ../main',
+    'git pull --ff-only origin feature/../main',
+    'git pull --ff-only origin feature//main',
+    'git pull --ff-only origin -upload-pack=evil',
+    'git pull --rebase origin main',
+    'git pull --ff-only other main',
+    'git pull origin main'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.ok(parsed.error, 'expected rejection for: ' + source);
+  }
 });
 
 test('owner CLI rejects shell injection, arbitrary commands and paths outside the project', () => {
