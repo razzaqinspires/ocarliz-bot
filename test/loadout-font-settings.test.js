@@ -59,7 +59,7 @@ test('.loadout font list displays all fonts in a native list and marks the activ
   const { ctx, replies } = createContext(['font', 'list']);
   await loadoutPlugin.execute(ctx);
 
-  assert.match(replies[0].text, /Font aktif: \\*Inter\\*/);
+  assert.ok(replies[0].text.includes('Font aktif: *Inter*'));
   const rows = fontRows(replies[0]);
   assert.deepEqual(rows.map(row => row.id), [
     '.loadout font set inter',
@@ -69,7 +69,7 @@ test('.loadout font list displays all fonts in a native list and marks the activ
   assert.equal(rows[0].title, '✓ Inter');
   assert.equal(rows[1].title, 'Lato');
   assert.equal(rows[2].title, 'DejaVu Sans');
-  assert.ok(rows.every(row => /Type 1–5/.test(row.description) || /Sedang aktif/.test(row.description)));
+  assert.ok(rows.every(row => /Type 1–5|Sedang aktif/.test(row.description)));
   assert.equal(replies[0].options.quickReplies, undefined);
 });
 
@@ -79,7 +79,7 @@ test('selecting the Lato list row persists Lato and refreshes the active marker'
 
   assert.deepEqual(state.setCalls, [{ userId: 'user-1', value: 'lato' }]);
   assert.equal(state.profileFont, 'lato');
-  assert.match(replies[0].text, /Font profil diperbarui: \\*Lato\\*/);
+  assert.ok(replies[0].text.includes('Font profil diperbarui: *Lato*'));
 
   const rows = fontRows(replies[0]);
   assert.equal(rows[0].title, 'Inter');
