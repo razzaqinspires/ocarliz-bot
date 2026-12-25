@@ -10,7 +10,7 @@ const root = home + '/ocarliz-bot';
 test('owner CLI accepts the requested multi-line update, test and restart flow on main', () => {
   const parsed = parseOwnerCli([
     'cd ~/ocarliz-bot',
-    'git pull --ff-only origin main',
+    '$ git pull --ff-only origin fix/nexora-local-engine-bootstrap',
     'npm run check',
     'npm test',
     'npm start'
@@ -25,7 +25,7 @@ test('owner CLI accepts the requested multi-line update, test and restart flow o
 
 test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
   const targetBranch = 'fix/nexora-local-engine-bootstrap';
-  const parsed = parseOwnerCli('git pull --ff-only origin ' + targetBranch, { root, home });
+  const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
 
   assert.equal(parsed.error, undefined);
   assert.deepEqual(parsed.steps[0].args, ['pull', '--ff-only', 'origin', targetBranch]);
@@ -103,7 +103,7 @@ test('owner CLI executes only allowlisted commands sequentially and requests one
   assert.equal(result.restartRequested, true);
   assert.equal(reloadCount, 1);
   assert.deepEqual(calls.map(item => [item.command, item.args]), [
-    ['git', ['pull', '--ff-only', 'origin', 'main']],
+    ['git', ['pull', '--ff-only', 'origin', 'fix/nexora-local-engine-bootstrap']],
     ['npm', ['run', 'check']],
     ['npm', ['test']]
   ]);
