@@ -5,6 +5,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { getProgression } from '../systems/progression/index.js';
+import { getRelationshipProfile } from '../systems/relationship/engine.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/profile');
 const WIDTH = 2560;
@@ -605,7 +607,7 @@ function drawLoadoutFrame(ctx, x, y, width, height, radius, color, lineWidth = 1
   ctx.restore();
 }
 
-export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null } = {}) {
+export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null, profile = null } = {}) {
   registerFonts();
   const selected = active || items[0] || null;
   const visible = items.slice(0, 5);
@@ -653,19 +655,8 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     });
   };
 
-  // Header: the template carries the fixed Ocarliz identity; these values are live.
-  const header = coordinates.header || {};
-  drawText('PLAYER LOADOUT', header.title_center?.x || 1344, header.title_center?.y || 152, 34, '#eaf7ff', '700', 720, 'center');
-
-  const statusBox = header.status_pill || { x: 2080, y: 110, width: 460, height: 86, textCenter: { x: 2310, y: 153 } };
-  const statusBackground = await loadLoadoutUiImage('icon_backgrounds/status_pill_bg.png');
-  if (statusBackground) {
-    ctx.drawImage(statusBackground, px(statusBox.x), px(statusBox.y), px(statusBox.width), px(statusBox.height));
-  }
-  drawText(selected ? 'EQUIPPED · READY' : 'INVENTORY EMPTY',
-    statusBox.textCenter?.x || statusBox.x + statusBox.width / 2,
-    statusBox.textCenter?.y || statusBox.y + statusBox.height / 2,
-    20, selected ? '#8cf5c3' : '#f5c2a9', '700', 390, 'center');
+  // The background artwork already contains the header and equipped-status copy.
+  // Do not redraw those labels; doing so creates the doubled text visible in the old card.
 
   // Main equipped-skin preview. The image is contained, never cropped, so all skin families remain legible.
   const previewBox = coordinates.preview_box || { x: 148, y: 330, width: 1310, height: 670 };
@@ -682,7 +673,29 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
   ctx.fill();
   ctx.restore();
   if (preview) {
-    drawContainedLoadoutImage(ctx, preview, px(previewX + 10), px(previewY + 10), px(availableWidth - 20), px(availableHeight - 20), px(12));
+    const imageX = px(previewX + 10);
+    const imageY = px(previewY + 10);
+    const imageWidth = px(availableWidth - 20);
+    const imageHeight = px(availableHeight - 20);
+    drawContainedLoadoutImage(ctx, preview, imageX, imageY, imageWidth, imageHeight, px(12));
+
+    // Fill the selected Type 1–5 skin template with the same live profile data
+    // used by .profile. Both layers share the same 16:9 canvas and scale.
+    if (profile && selected?.type) {
+      const profileConfig = configFor(selected.type);
+      const profileCoordinates = JSON.parse(await fs.readFile(path.join(ROOT, profileConfig.coords), 'utf8'));
+      const liveProfile = {
+        ...profile,
+        type: selected.type,
+        skinSelection: selected.id || selected.number || 1,
+        skinTier: selected.tier || profile.skinTier || 'STARTER',
+        skinName: selected.name || profile.skinName || 'Default',
+        fontFamily: fontKey
+      };
+      const overlayBuffer = await createOverlay(liveProfile, selected.type, profileCoordinates);
+      const overlayImage = await loadImage(overlayBuffer);
+      ctx.drawImage(overlayImage, imageX, imageY, imageWidth, imageHeight);
+    }
   } else {
     drawText('NO SKIN SELECTED', previewX + availableWidth / 2, previewY + availableHeight / 2, 29, '#b8d4e8', '700', availableWidth - 50, 'center');
   }
@@ -733,7 +746,8 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
         px(slot.x - 24), px(slot.y - 24),
         px(cardBackground.width), px(cardBackground.height));
     }
-    drawText(detail.label, slot.label[0], slot.label[1], 19, '#8dc5dd', '700', 250);
+    // Stat-card labels are baked into the supplied component artwork.
+    // Only render the live value to avoid duplicate/ghosted headings.
     drawText(detail.value, slot.value[0], slot.value[1], 31,
       detail.key === 'status' ? '#91f0c2' : '#f1f7ff', '700', 350);
     const icon = await loadLoadoutUiImage('icons/png_cyan/' + detail.icon + '.png');
@@ -764,7 +778,8 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
 
   // Arrow controls are visual cues for the list selector shown in the WhatsApp message.
   const arrows = ownedSlots;
-  for (const direction of ['left', 'right']) {
+  const arrowDirections = items.length > 5 ? ['left', 'right'] : ['left'];
+  for (const direction of arrowDirections) {
     const arrow = arrows['arrow_' + direction];
     if (!arrow) continue;
     const buttonBackground = await loadLoadoutUiImage('icon_backgrounds/arrow_btn_bg.png');
@@ -773,10 +788,7 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     if (arrowIcon) ctx.drawImage(arrowIcon, px(arrow.x + 16), px(arrow.y + 16), px(arrow.size - 32), px(arrow.size - 32));
   }
 
-  drawText(
-    filterType ? 'TYPE ' + filterType + ' COLLECTION' : 'SELECT AN OWNED SKIN FROM THE LIST BELOW',
-    1344, 1442, 19, '#d5eafa', '600', 900, 'center'
-  );
+  // The template already includes its bottom instruction text. Keep it untouched.
 
   return canvas.toBuffer('image/png');
 }
