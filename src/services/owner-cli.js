@@ -23,6 +23,17 @@ function writeLog(logger, level, fields, message) {
   }
 }
 
+async function emitProgress(options, event, log) {
+  if (typeof options?.onProgress !== 'function') return;
+  try {
+    await options.onProgress(event);
+  } catch (error) {
+    log('warn', { phase: event.phase, step: event.step || null, err: error }, 'Owner CLI progress notification failed');
+  }
+}
+
+const ACTIVE_RUNS = new WeakSet();
+
 export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {
   const raw = String(source || '').trim();
   if (!raw) return { error: 'Format CLI kosong. Gunakan $ help.' };
@@ -31,12 +42,18 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
     return { error: 'Operator shell, redirect, pipe, backtick, dan substitusi tidak diizinkan di sandbox.' };
   }
 
-  const normalized = raw
+  const commandLines = raw
     .replace(/\r/g, '')
     .split('\n')
     .map(line => line.trim().replace(/^\$\s*/, ''))
-    .filter(Boolean)
-    .join(' && ');
+    .filter(Boolean);
+
+  // WhatsApp callers may label an explicit batch with "$ EXEC" before
+  // the command lines. The marker is presentation-only and is not executed.
+  if (commandLines[0]?.toUpperCase() === 'EXEC') commandLines.shift();
+  if (!commandLines.length) return { error: 'Batch CLI kosong. Tambahkan minimal satu perintah setelah $ EXEC.' };
+
+  const normalized = commandLines.join(' && ');
   const withoutChains = normalized.replace(/&&/g, '');
   if (withoutChains.includes('&') || normalized.includes('   ')) {
     return { error: 'Format chaining tidak valid. Pisahkan langkah dengan && atau baris baru.' };
@@ -187,6 +204,23 @@ function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
 }
 
 export async function runOwnerCli(app, source, options = {}) {
+  const canTrack = app && (typeof app === 'object' || typeof app === 'function');
+  if (canTrack && ACTIVE_RUNS.has(app)) {
+    return {
+      ok: false,
+      restartRequested: false,
+      text: 'OCARLIZ OWNER CLI\nMasih ada batch CLI yang berjalan. Tunggu batch tersebut selesai sebelum mengirim perintah baru.'
+    };
+  }
+  if (canTrack) ACTIVE_RUNS.add(app);
+  try {
+    return await executeOwnerCli(app, source, options);
+  } finally {
+    if (canTrack) ACTIVE_RUNS.delete(app);
+  }
+}
+
+async function executeOwnerCli(app, source, options = {}) {
   const parsed = parseOwnerCli(source, options);
   const requestStartedAt = Date.now();
   const log = (level, fields, message) => writeLog(app?.logger, level, fields, message);
@@ -197,6 +231,11 @@ export async function runOwnerCli(app, source, options = {}) {
 
   const output = ['OCARLIZ OWNER PROJECT CLI · EXEC'];
   log('info', { stepCount: parsed.steps.length, sourceLength: String(source || '').length }, 'Owner CLI request accepted');
+  await emitProgress(options, {
+    phase: 'accepted',
+    stepCount: parsed.steps.length,
+    message: 'Batch diterima dan akan dijalankan berurutan.'
+  }, log);
   let cwd = parsed.root;
 
   for (const [stepIndex, step] of parsed.steps.entries()) {
@@ -208,12 +247,22 @@ export async function runOwnerCli(app, source, options = {}) {
     if (step.type === 'cd') {
       cwd = step.cwd;
       output.push('[OK] Direktori kerja berada di root project.');
-      log('info', { ...stepFields, durationMs: Date.now() - stepStartedAt }, 'Owner CLI directory changed');
+      const durationMs = Date.now() - stepStartedAt;
+      log('info', { ...stepFields, durationMs }, 'Owner CLI directory changed');
+      await emitProgress(options, {
+        phase: 'step-completed', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label, exitCode: 0, durationMs
+      }, log);
       continue;
     }
     if (step.type === 'pwd') {
       output.push(cwd);
-      log('debug', stepFields, 'Owner CLI working directory inspected');
+      const durationMs = Date.now() - stepStartedAt;
+      log('debug', { ...stepFields, durationMs }, 'Owner CLI working directory inspected');
+      await emitProgress(options, {
+        phase: 'step-completed', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label, exitCode: 0, durationMs
+      }, log);
       continue;
     }
     if (step.type === 'ls') {
@@ -225,10 +274,19 @@ export async function runOwnerCli(app, source, options = {}) {
           .sort((a, b) => a.localeCompare(b));
         output.push(names.length ? names.join('  ') : '[EMPTY] Direktori project kosong.');
         output.push('[OK] ' + names.length + ' item.');
-        log('info', { ...stepFields, itemCount: names.length, durationMs: Date.now() - stepStartedAt }, 'Owner CLI project listing completed');
+        const durationMs = Date.now() - stepStartedAt;
+        log('info', { ...stepFields, itemCount: names.length, durationMs }, 'Owner CLI project listing completed');
+        await emitProgress(options, {
+          phase: 'step-completed', step: stepIndex + 1, total: parsed.steps.length,
+          label: step.label, exitCode: 0, durationMs
+        }, log);
       } catch (error) {
         output.push('[ERROR] Gagal membaca direktori project: ' + error.message);
         log('error', { ...stepFields, err: error }, 'Owner CLI project listing failed');
+        await emitProgress(options, {
+          phase: 'step-failed', step: stepIndex + 1, total: parsed.steps.length,
+          label: step.label, exitCode: 1, durationMs: Date.now() - stepStartedAt
+        }, log);
         return { ok: false, restartRequested: false, text: output.join('\n') };
       }
       continue;
@@ -241,6 +299,10 @@ export async function runOwnerCli(app, source, options = {}) {
       }
       output.push('[OK] Restart terkoordinasi dijadwalkan. Bot akan menutup instance ini lalu menjalankan satu instance baru.');
       log('warn', { ...stepFields, durationMs: Date.now() - requestStartedAt }, 'Owner CLI requested coordinated restart');
+      await emitProgress(options, {
+        phase: 'restart-requested', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label
+      }, log);
       return { ok: true, restartRequested: true, text: output.join('\n') };
     }
 
@@ -255,16 +317,28 @@ export async function runOwnerCli(app, source, options = {}) {
     if (result.timedOut) {
       output.push('[TIMEOUT] Langkah dihentikan setelah batas waktu tercapai.');
       log('warn', { ...stepFields, durationMs, timeoutMs: step.timeoutMs }, 'Owner CLI step timed out');
+      await emitProgress(options, {
+        phase: 'step-failed', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label, timedOut: true, durationMs
+      }, log);
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     if (result.error) {
       output.push('[ERROR] ' + result.error);
       log('error', { ...stepFields, durationMs, err: result.error }, 'Owner CLI step could not start');
+      await emitProgress(options, {
+        phase: 'step-failed', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label, exitCode: 127, durationMs
+      }, log);
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     if (result.code !== 0) {
       output.push('[FAILED] Exit code ' + result.code + '. Langkah berikutnya tidak dijalankan (aturan &&).');
       log('error', { ...stepFields, exitCode: result.code, signal: result.signal || null, durationMs }, 'Owner CLI step failed');
+      await emitProgress(options, {
+        phase: 'step-failed', step: stepIndex + 1, total: parsed.steps.length,
+        label: step.label, exitCode: result.code, durationMs
+      }, log);
       return { ok: false, restartRequested: false, text: output.join('\n') };
     }
     output.push('[OK] Exit code 0.');
@@ -282,9 +356,18 @@ export async function runOwnerCli(app, source, options = {}) {
         log('warn', { ...stepFields, err: error }, 'Owner CLI plugin hot reload failed');
       }
     }
+
+    await emitProgress(options, {
+      phase: 'step-completed', step: stepIndex + 1, total: parsed.steps.length,
+      label: step.label, exitCode: 0, durationMs
+    }, log);
   }
 
-  log('info', { stepCount: parsed.steps.length, durationMs: Date.now() - requestStartedAt }, 'Owner CLI request completed');
+  const durationMs = Date.now() - requestStartedAt;
+  log('info', { stepCount: parsed.steps.length, durationMs }, 'Owner CLI request completed');
+  await emitProgress(options, {
+    phase: 'completed', stepCount: parsed.steps.length, durationMs
+  }, log);
   return { ok: true, restartRequested: false, text: output.join('\n') };
 }
 
