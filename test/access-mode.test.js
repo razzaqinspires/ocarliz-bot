@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../src/services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity, isOwnerActor } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -56,4 +56,36 @@ test('Ebot group control is restricted to exact mute on/off commands', () => {
   assert.equal(isEbotGroupMuteControl(ownGroupMessage, serialized('menu', [])), false);
   assert.equal(isEbotGroupMuteControl(ownGroupMessage, serialized('mute', ['off', 'extra'])), false);
   assert.equal(isEbotGroupMuteControl({ key: { fromMe: false, remoteJid: '120363012345678901@g.us' } }, serialized('mute', ['off'])), false);
+});
+
+test('only a verified Ebot self-chat or configured owner receives owner identity', () => {
+  assert.equal(isOwnerActor({ isConfiguredOwner: true }), true);
+  assert.equal(isOwnerActor({ isEbotSelf: true }), true);
+  assert.equal(isOwnerActor({ isConfiguredOwner: true, isEbotSelf: true }), true);
+  assert.equal(isOwnerActor({}), false);
+
+  // A group mute control is not marked isEbotSelf and must not become a
+  // general owner identity merely because it was sent by the bot account.
+  assert.equal(isOwnerActor({ isEbotSelf: false }), false);
+});
+
+test('Ebot owner identity does not bypass the explicit Ebot access switch', () => {
+  assert.equal(canAccessInMode({
+    mode: 'self',
+    isOwner: false,
+    isEbot: true,
+    ebotEnabled: true
+  }), true);
+  assert.equal(canAccessInMode({
+    mode: 'self',
+    isOwner: false,
+    isEbot: true,
+    ebotEnabled: false
+  }), false);
+  assert.equal(canAccessInMode({
+    mode: 'public',
+    isOwner: false,
+    isEbot: true,
+    ebotEnabled: true
+  }), false);
 });
