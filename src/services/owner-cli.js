@@ -66,10 +66,14 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
       continue;
     }
 
-    if (command === 'git' && args.length === 3 && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin') {
-      return { error: 'Untuk pembaruan, gunakan git pull --ff-only origin main.' };
-    }
-    if (command === 'git' && args.length === 4 && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin' && args[3] === 'main') {
+    if (command === 'git' && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin') {
+      const branch = args[3] || '';
+      const safeBranch = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/.test(branch)
+        && !branch.includes('..')
+        && !branch.endsWith('.lock');
+      if (args.length !== 4 || !safeBranch) {
+        return { error: 'Format Git pull ditolak. Gunakan git pull --ff-only origin <branch> dengan nama branch yang valid.' };
+      }
       steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 120000 });
       continue;
     }
