@@ -1,3 +1,57 @@
+import { getProgression } from '../../systems/progression/index.js';
+import { getRelationshipProfile } from '../../systems/relationship/engine.js';
+import { resolveAvatarUrl } from './profile.js';
+
+async function buildLoadoutProfile(ctx, user, active) {
+  const progression = getProgression(user?.xp || 0);
+  const relationship = getRelationshipProfile(user || {});
+  const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
+  const commandHits = Object.values(user?.commandHits || {})
+    .reduce((sum, value) => sum + Number(value || 0), 0);
+  const premium = ctx.app.premium.getStatus(ctx.senderId);
+  const visibleJid = ctx.serialized?.isEbot
+    ? String(ctx.sock.user?.id || ctx.senderId).replace(/:\\d+@/, '@')
+    : (ctx.serialized?.senderPn || ctx.senderId);
+  return {
+    type: Number(active?.type || user?.profileSkinType || 1),
+    skinSelection: active?.id || user?.profileSkinId || 1,
+    skinTier: active?.tier || 'STARTER',
+    skinName: active?.name || 'Default',
+    name: user?.name || ctx.senderName || 'User',
+    jid: visibleJid,
+    avatarUrl: await resolveAvatarUrl(ctx),
+    fontFamily: user?.profileFont || 'inter',
+    level: progression.level,
+    rank: progression.rank,
+    role: progression.role,
+    totalXp: Number(user?.xp || 0),
+    currentXp: Number(progression.currentXp || 0),
+    requiredXp: Number(progression.nextLevelXp || 1),
+    progress: progression.progress,
+    energy: Number(user?.energy || 0),
+    coins: Number(wallet.coins || 0),
+    points: Number(user?.points || 0),
+    commandHits,
+    messages: Number(user?.totalMessages || 0),
+    closeness: relationship.closeness,
+    relationship: relationship.level,
+    mood: relationship.mood,
+    premiumStatus: premium.active ? 'PREMIUM' : 'FREE',
+    premiumRemaining: premium.active ? premium.remainingLabel : '—',
+    premiumExpiry: premium.active && premium.expiresAt
+      ? new Date(premium.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—',
+    warnings: Number(user?.warnings || 0),
+    warningLimit: 5
+  };
+}
+
+async function renderLoadoutImage(ctx, loadout, items = loadout.items, filterType = null) {
+  const profile = await buildLoadoutProfile(ctx, loadout.user, loadout.active);
+  return ctx.app.canvas.loadoutCard({
+    user: loadout.user, items, active: loadout.active, filterType, profile
+  });
+}
+
 function selectButton(rows) {
   return [{
     name: 'single_select',
@@ -69,9 +123,7 @@ export default {
         if (command === 'set' && ctx.args[2]) {
           const result = await service.setProfileFont(ctx.senderId, ctx.args[2]);
           const loadout = await service.loadout(ctx.senderId, ctx.senderName);
-          const image = await ctx.app.canvas.loadoutCard({
-            user: loadout.user, items: loadout.items, active: loadout.active
-          });
+          const image = await renderLoadoutImage(ctx, loadout);
           return ctx.reply([
             'Font profil diperbarui: *' + result.label + '*.',
             'Font ini sekarang digunakan untuk seluruh kartu profil Type 1 sampai Type 5.',
@@ -104,9 +156,7 @@ export default {
           return ctx.reply('Gunakan .loadout equip T1-01 atau .loadout equip 1 1.');
         }
         const loadout = await service.loadout(ctx.senderId, ctx.senderName);
-        const image = await ctx.app.canvas.loadoutCard({
-          user: loadout.user, items: loadout.items, active: loadout.active
-        });
+        const image = await renderLoadoutImage(ctx, loadout);
         return ctx.reply([
           '*LOADOUT UPDATED*',
           'Skin aktif: ' + result.item.name,
@@ -130,9 +180,7 @@ export default {
       if (action === 'reset') {
         const result = await service.equip(ctx.senderId, 'T1-01', null, ctx.senderName);
         const loadout = await service.loadout(ctx.senderId, ctx.senderName);
-        const image = await ctx.app.canvas.loadoutCard({
-          user: loadout.user, items: loadout.items, active: loadout.active
-        });
+        const image = await renderLoadoutImage(ctx, loadout);
         return ctx.reply('Loadout dikembalikan ke starter skin *' + result.item.name + '*.', {
           image,
           quickReplies: [
@@ -151,9 +199,7 @@ export default {
       const items = typeFilter === null ? result.items : result.items.filter(item => item.type === typeFilter);
       if (!items.length) return ctx.reply('Belum ada skin pada kategori ini. Buka .store untuk melihat produk.');
       const active = result.active;
-      const image = await ctx.app.canvas.loadoutCard({
-        user: result.user, items, active, filterType: typeFilter
-      });
+      const image = await renderLoadoutImage(ctx, result, items, typeFilter);
       const lines = [
         '*OCARLIZ LOADOUT*',
         'Skin aktif: ' + (active?.name || 'Default') + ' · ' + (active?.sku || 'T1-01'),
