@@ -113,7 +113,7 @@ function text(ctx, value, x, y, options = {}) {
   ctx.textAlign = options.align || 'left';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,.72)';
-  ctx.shadowBlur = 4;
+  ctx.shadowBlur = Math.max(0, Number(options.shadowBlur ?? 1.25));
   let valueText = String(value);
   while (valueText.length > 3 && ctx.measureText(valueText).width > maxWidth) valueText = valueText.slice(0, -2) + '…';
   ctx.fillText(valueText, x, y, maxWidth);
@@ -541,7 +541,18 @@ function drawCover(ctx, image, x, y, width, height, radius = 24) {
 }
 
 let loadoutUiCoordinatesPromise = null;
+let loadoutFontMarkPromise = null;
 const loadoutUiImageCache = new Map();
+
+async function loadLoadoutFontMark() {
+  if (!loadoutFontMarkPromise) {
+    const filePath = path.join(ROOT, 'loadout-font-mark.svg');
+    loadoutFontMarkPromise = existsSync(filePath)
+      ? loadImage(filePath).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return loadoutFontMarkPromise;
+}
 
 async function loadLoadoutUiImage(relativePath) {
   const filePath = path.join(ROOT, 'loadout-ui', relativePath);
@@ -605,23 +616,39 @@ function drawLoadoutFrame(ctx, x, y, width, height, radius, color, lineWidth = 1
   ctx.restore();
 }
 
-export function shouldShowLoadoutNextArrow(itemCount) {
-  return Number(itemCount) > 5;
+export function getLoadoutPageState(itemCount, requestedPage = 0) {
+  const total = Math.max(0, Math.floor(Number(itemCount) || 0));
+  const pageCount = Math.max(1, Math.ceil(total / 5));
+  const parsedPage = Number.isInteger(Number(requestedPage)) ? Number(requestedPage) : 0;
+  const page = Math.max(0, Math.min(pageCount - 1, parsedPage));
+  return {
+    page,
+    pageCount,
+    startIndex: page * 5,
+    endIndex: Math.min(total, (page + 1) * 5),
+    hasPrevious: page > 0,
+    hasNext: page + 1 < pageCount
+  };
 }
 
-export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null, profile = null } = {}) {
+export function shouldShowLoadoutNextArrow(itemCount, page = 0) {
+  return getLoadoutPageState(itemCount, page).hasNext;
+}
+
+export async function renderLoadoutCard({ user = {}, items = [], active = null, filterType = null, profile = null, page = 0 } = {}) {
   registerFonts();
   const selected = active || items[0] || null;
-  const visible = items.slice(0, 5);
-  const width = 1600;
-  const height = 900;
+  const coordinates = await loadLoadoutUiCoordinates();
+  const width = Math.max(1, Math.trunc(Number(coordinates.canvas?.width) || 2688));
+  const height = Math.max(1, Math.trunc(Number(coordinates.canvas?.height) || 1512));
+  const pageState = getLoadoutPageState(items.length, page);
+  const visible = items.slice(pageState.startIndex, pageState.endIndex);
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
   const fontKey = normalizeProfileFont(user.profileFont || 'inter');
   CONTEXT_FONT.set(ctx, fontKey);
 
-  const coordinates = await loadLoadoutUiCoordinates();
-  const scale = width / Number(coordinates.canvas?.width || 2688);
+  const scale = width / Number(coordinates.canvas?.width || width);
   const px = value => Number(value || 0) * scale;
   const background = await loadLoadoutUiImage('background/loadout_kosongan_modern.png');
 
@@ -665,7 +692,12 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
   const preview = await loadSkinPreview(selected);
   const previewX = previewBox.x + 28;
   const previewY = previewBox.y + 56;
-  const dock = previewBox.icon_dock_vertical || { x: 1372, y: 356, width: 100, height: 580 };
+  const sourceDock = previewBox.icon_dock_vertical || { x: 1372, y: 356, width: 100, height: 580 };
+  const dock = {
+    ...sourceDock,
+    x: Math.round(width * 0.519 - Number(sourceDock.width || sourceDock.w || 100) / 2),
+    y: Math.round(height * 0.363 - Number(sourceDock.height || sourceDock.h || 580) / 2)
+  };
   const availableWidth = Math.max(320, dock.x - previewX - 42);
   const availableHeight = previewBox.height - 112;
   ctx.save();
@@ -733,36 +765,31 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     if (icon) ctx.drawImage(icon, px(tileX + 17), px(tileY + 17), px(42), px(42));
   }
 
-  // Six compact stat cards: the sixth slot is now useful rather than an empty decorative box.
+  // Stat-card frames and symbols are baked into the master background.
+  // Draw only dynamic values; never repaint those existing boxes or icons.
   const slots = coordinates.stat_cards?.slots || {};
   const details = [
-    { key: 'type', label: 'TYPE', value: selected ? 'TYPE ' + selected.type : '—', icon: 'network_nodes' },
-    { key: 'tier', label: 'TIER', value: selected?.tier || '—', icon: 'star' },
-    { key: 'format', label: 'FORMAT', value: selected?.animated ? 'ANIMATED GIF' : selected ? 'PNG IMAGE' : '—', icon: 'layers' },
-    { key: 'status', label: 'STATUS', value: selected ? 'EQUIPPED' : 'EMPTY', icon: 'status_shield' },
-    { key: 'collection', label: 'COLLECTION', value: String(items.length) + ' SKINS', icon: 'layers' },
-    { key: 'custom_6th', label: 'FONT', value: fontKey.toUpperCase(), icon: 'settings_gear' }
+    { key: 'type', value: selected ? 'TYPE ' + selected.type : '—' },
+    { key: 'tier', value: selected?.tier || '—' },
+    { key: 'format', value: selected?.animated ? 'ANIMATED GIF' : selected ? 'PNG IMAGE' : '—' },
+    { key: 'status', value: selected ? 'EQUIPPED' : 'EMPTY' },
+    { key: 'collection', value: String(items.length) + ' SKINS' },
+    { key: 'custom_6th', value: fontKey.toUpperCase() }
   ];
   for (const detail of details) {
     const slot = slots[detail.key];
-    if (!slot) continue;
-    const backgroundFile = detail.key === 'status'
-      ? 'icon_backgrounds/stat_card_box_cyan_active.png'
-      : detail.key === 'custom_6th'
-        ? 'icon_backgrounds/stat_card_box_lined.png'
-        : 'icon_backgrounds/stat_card_box_blank.png';
-    const cardBackground = await loadLoadoutUiImage(backgroundFile);
-    if (cardBackground) {
-      ctx.drawImage(cardBackground,
-        px(slot.x - 24), px(slot.y - 24),
-        px(cardBackground.width), px(cardBackground.height));
-    }
-    // Stat-card labels are baked into the supplied component artwork.
-    // Only render the live value to avoid duplicate/ghosted headings.
+    if (!slot?.value) continue;
     drawText(detail.value, slot.value[0], slot.value[1], 31,
       detail.key === 'status' ? '#91f0c2' : '#f1f7ff', '700', 350);
-    const icon = await loadLoadoutUiImage('icons/png_cyan/' + detail.icon + '.png');
-    if (icon) ctx.drawImage(icon, px(slot.icon[0]), px(slot.icon[1]), px(56), px(56));
+
+    if (detail.key === 'custom_6th') {
+      const labelPosition = slot.label || [slot.x + 34, slot.y + 62];
+      drawText('FONT', labelPosition[0], labelPosition[1], 24, '#8fa4b9', '600', 260);
+      const fontMark = await loadLoadoutFontMark();
+      if (fontMark && slot.icon) {
+        ctx.drawImage(fontMark, px(slot.icon[0]), px(slot.icon[1]), px(76), px(76));
+      }
+    }
   }
 
   // Five owned-skin cards: an equipped marker is drawn over the matching owned item.
@@ -787,9 +814,13 @@ export async function renderLoadoutCard({ user = {}, items = [], active = null, 
     }
   }
 
-  // Arrow controls are visual cues for the list selector shown in the WhatsApp message.
+  // Previous appears only after moving beyond the first five owned skins.
+  // Next appears only while another page remains.
   const arrows = ownedSlots;
-  const arrowDirections = shouldShowLoadoutNextArrow(items.length) ? ['left', 'right'] : ['left'];
+  const arrowDirections = [
+    ...(pageState.hasPrevious ? ['left'] : []),
+    ...(pageState.hasNext ? ['right'] : [])
+  ];
   for (const direction of arrowDirections) {
     const arrow = arrows['arrow_' + direction];
     if (!arrow) continue;
