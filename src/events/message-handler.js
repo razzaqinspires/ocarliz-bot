@@ -148,15 +148,11 @@ export class MessageHandler {
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
-    // Group membership snapshot and the global contact index are maintained
-    // even when a sender is not allowed to run commands in the active access mode.
+    // Group metadata and contact identity must be captured even when access-mode
+    // later rejects the message. Interactive commands must not wait on contact IO.
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
-    if (!serialized.text) return;
 
-    // Contact indexing is secondary bookkeeping; interactive commands must not
-    // wait for its serialized persistence queue.
     const syncContact = () => Promise.resolve(this.app.contacts?.upsert({
       id: serialized.senderId,
       participantPn: serialized.senderPn,
@@ -167,22 +163,23 @@ export class MessageHandler {
       source: serialized.isGroup ? 'group' : 'private',
       groupId: serialized.isGroup ? serialized.chatId : null
     })).catch(error => {
-      this.app.logger.warn({
+      this.app.logger?.warn?.({
         err: error,
         senderId: serialized.senderId,
         chatId: serialized.chatId,
         messageId: message.key?.id
-      }, 'Non-blocking contact index update failed');
+      }, 'Contact index update failed');
     });
 
-    const isInteractiveCommand = serialized.isCommand
-      || serialized.text.startsWith('=>')
-      || serialized.text.startsWith(String.fromCharCode(36));
+    const messageText = serialized.text || '';
+    const isInteractiveCommand = Boolean(serialized.isCommand)
+      || messageText.startsWith('=>')
+      || messageText.startsWith(String.fromCharCode(36));
     if (isInteractiveCommand) {
       void syncContact();
-      this.app.logger.info({
+      this.app.logger?.info?.({
         component: 'whatsapp',
-        command: serialized.command || (serialized.text.startsWith('=>') ? 'owner-eval' : 'owner-cli'),
+        command: serialized.command || (messageText.startsWith('=>') ? 'owner-eval' : 'owner-cli'),
         chatType: serialized.isGroup ? 'group' : 'private',
         isEbot,
         isOwner,
@@ -191,6 +188,9 @@ export class MessageHandler {
     } else {
       await syncContact();
     }
+
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
+    if (!serialized.text) return;
 
     const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
     user.lastActivityChatId = serialized.chatId;
