@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../src/services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, resolveBotIdentity } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -34,6 +34,13 @@ test('only a fromMe message addressed to the connected bot identity is Ebot self
     senderPn: '6281234567890@s.whatsapp.net',
     senderAlternate: '6281234567890@s.whatsapp.net'
   });
+});
+
+test('trusted owner context is limited to a validated private fromMe self-chat', () => {
+  assert.equal(isTrustedEbotSelfChat({ isEbot: true, isPrivate: true, isGroup: false, isFromMe: true }), true);
+  assert.equal(isTrustedEbotSelfChat({ isEbot: true, isPrivate: false, isGroup: true, isFromMe: true }), false);
+  assert.equal(isTrustedEbotSelfChat({ isEbot: true, isPrivate: true, isGroup: false, isFromMe: false }), false);
+  assert.equal(isTrustedEbotSelfChat({ isEbot: false, isPrivate: true, isGroup: false, isFromMe: true }), false);
 });
 
 test('Ebot group messages are recognized only when sent by the connected bot account', () => {
