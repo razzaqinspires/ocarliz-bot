@@ -16,7 +16,6 @@ try {
 }
 
 const app = new OcarlizApplication({ config, logger });
-let shuttingDown = false;
 let shutdownPromise = null;
 let forceExitPromise = null;
 let shutdownWatchdog = null;
@@ -80,7 +79,6 @@ async function shutdown(signal) {
     return shutdownPromise;
   }
 
-  shuttingDown = true;
   logger.info({ signal }, 'Shutdown requested');
   shutdownWatchdog = setTimeout(() => {
     void forceShutdown('graceful shutdown exceeded 15 seconds', requestedExitCode || 1);
