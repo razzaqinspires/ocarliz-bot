@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { getProgression } from '../../systems/progression/index.js';
-import { getLocalClock } from '../../utils/text.js';
+import { getLocalClock, formatDuration } from '../../utils/text.js';
 
 const CATEGORY_ORDER = [
   'GAME',
@@ -119,19 +119,25 @@ export default {
     const hasOwnerCommands = menuGroups.some(group => group.commands.some(command => command.ownerOnly));
     const hasAdminCommands = menuGroups.some(group => group.commands.some(command => command.adminOnly));
 
-    const profile = await ctx.app.users.getStatus(ctx.senderId);
+    // Use the command context's cached/transient profile. Creating or refreshing
+    // a profile must not block the menu on a slow JSON WAL write.
+    const profile = ctx.user
+      || ctx.app.databases.get('users').get(ctx.senderId, { xp: 0, energy: 100, points: 0, warnings: 0 });
     const progression = getProgression(profile.xp || 0);
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
     const rank = progression.rank;
 
+    // Show cached weather immediately and refresh it in the background.
     let weather = 'Unavailable';
-    try {
-      const current = await ctx.app.weather.current();
-      weather = current.location + ' ' + current.temperature + '°C';
-    } catch {}
+    const cachedWeather = ctx.app.weather?.cache;
+    if (cachedWeather && Date.now() - (ctx.app.weather.cacheAt || 0) < 10 * 60 * 1000) {
+      weather = cachedWeather.location + ' ' + cachedWeather.temperature + '°C';
+    } else {
+      void ctx.app.weather?.current().catch(() => {});
+    }
 
     const time = getLocalClock(ctx.app.config.timezone).formatted;
-    const telemetry = await ctx.app.diagnostics.snapshot().catch(() => null);
+    const uptime = formatDuration(Math.max(0, Date.now() - (ctx.app.startedAt || Date.now())));
     const botName = String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase();
     const footer = 'OCARLIZ BOT  •  COMMAND DIRECTORY';
 
@@ -152,7 +158,7 @@ export default {
       points: profile.points || 0,
       rank,
       warnings: profile.warnings || 0,
-      uptime: telemetry?.bot?.uptime || '—'
+      uptime
     };
 
     // Pick one of the exact user-supplied reference images per menu call.
