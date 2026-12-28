@@ -6,6 +6,7 @@ import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
+import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
 function normalizedMentionJid(value) {
   return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
@@ -110,10 +111,9 @@ export class MessageHandler {
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     return quoted.some(value => botIds.includes(value));
   }
-  #isAiChatEnabled() {
+  #isAiChatEnabled(context = {}) {
     const settings = this.app.databases.get('owner-config').get('global', {});
-    // Missing setting preserves the historical enabled-by-default behavior.
-    return settings.aiChatEnabled !== false;
+    return getAiChatPolicy(settings, context).enabled;
   }
 
   async handleUpsert(sock, batch) {
@@ -254,9 +254,9 @@ export class MessageHandler {
       return this.#dispatchCommand(sock, message, serialized, user, group);
     }
 
-    // Global AI chat kill switch: suppress automatic AI in both private chats and groups.
-    // Commands have already been dispatched above, so normal bot commands remain available.
-    if (!this.#isAiChatEnabled()) return;
+    // Resolve global and chat-scope controls after normal commands have been dispatched.
+    // A group override never changes another group or any private chat.
+    if (!this.#isAiChatEnabled({ chatId: serialized.chatId, isGroup: serialized.isGroup })) return;
 
     if (serialized.isGroup) {
       const shouldTalk = serialized.isBotMentioned || this.#isQuotedBot(message, sock) || /^#ai\b/i.test(serialized.text);
@@ -405,7 +405,8 @@ export class MessageHandler {
   }
 
   async #handleAI(sock, message, serialized, user, prompt) {
-    if (!prompt?.trim() || !this.#isAiChatEnabled()) return;
+    const chatScope = { chatId: serialized.chatId, isGroup: serialized.isGroup };
+    if (!prompt?.trim() || !this.#isAiChatEnabled(chatScope)) return;
     const governance = this.app.databases.get('owner-config').get('global', {});
     const energy = governance.energy === false
       ? { allowed: true, decision: { energyCost: 0 }, available: user.energy || 0 }
@@ -415,7 +416,7 @@ export class MessageHandler {
       const previousLevel = levelFromXp(user.xp || 0).level;
       const answer = await this.app.ai.chat(serialized.senderId, serialized.pushName, prompt);
       // Do not deliver a response if the owner disabled AI while generation was in flight.
-      if (!this.#isAiChatEnabled()) return;
+      if (!this.#isAiChatEnabled(chatScope)) return;
       const committed = governance.energy === false
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
