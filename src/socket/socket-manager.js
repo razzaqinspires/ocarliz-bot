@@ -45,6 +45,48 @@ export class SocketManager {
     }
   }
 
+  async #waitForPairingTransport(sock, sessionId, timeoutMs = 20_000) {
+    if (sock.ws?.isOpen) return;
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sock.ev.off('connection.update', onUpdate);
+        error ? reject(error) : resolve();
+      };
+      const onUpdate = ({ connection }) => {
+        if (connection === 'close') {
+          finish(new Error('WhatsApp transport closed before pairing could start'));
+        } else if (connection === 'open' || sock.ws?.isOpen) {
+          finish();
+        }
+      };
+      const timer = setTimeout(() => finish(new Error('Timed out waiting for WhatsApp transport before pairing')), timeoutMs);
+      sock.ev.on('connection.update', onUpdate);
+      if (sock.ws?.isOpen) finish();
+    });
+    if (!sock.ws?.isOpen) throw new Error('WhatsApp transport is not open');
+  }
+
+  async #requestPairingCode(sock, sessionId, number) {
+    if (this.pairPrompts.has(sessionId)) return this.pairPrompts.get(sessionId);
+    const pending = (async () => {
+      await this.#waitForPairingTransport(sock, sessionId);
+      if (this.stopping || this.sockets.get(sessionId) !== sock) {
+        throw new Error('Pairing cancelled because the WhatsApp socket is no longer active');
+      }
+      const code = await sock.requestPairingCode(number);
+      if (typeof code !== 'string' || !code.trim()) {
+        throw new Error('Baileys returned an empty pairing code');
+      }
+      return code;
+    })().finally(() => this.pairPrompts.delete(sessionId));
+    this.pairPrompts.set(sessionId, pending);
+    return pending;
+  }
+
   async startAll() {
     // A WhatsApp session failure must not take down the independent web dashboard.
     for (const sessionId of this.app.config.sessionIds) {
@@ -156,8 +198,8 @@ export class SocketManager {
       const number = await this.#askPairingNumber(sessionId).catch(error => { this.app.logger.error({ sessionId, err: error }, 'Pairing number input invalid'); return ''; });
       if (number) {
         try {
-          // Use private config.local.js or the number entered in the local terminal.
-          const code = await sock.requestPairingCode(number);
+          // Pair only after the underlying WebSocket transport is ready.
+          const code = await this.#requestPairingCode(sock, sessionId, number);
           const formatted = code.match(/.{1,4}/g)?.join('-') || code;
           this.app.logger.info({ sessionId }, 'Pairing code generated; enter it in WhatsApp Linked Devices');
           if (this.app.config.deployment?.isVercel) this.app.logger.info({ sessionId, pairingCode: formatted }, 'OCARLIZ PAIRING CODE — open WhatsApp Linked Devices and choose Link with phone number');
@@ -225,6 +267,7 @@ export class SocketManager {
     const statusCode = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.statusCode;
     this.app.logger.warn({ sessionId, statusCode, err: lastDisconnect?.error?.message }, 'WhatsApp socket closed');
     this.sockets.delete(sessionId);
+    this.pairPrompts.delete(sessionId);
     this.app.sockets = [...this.sockets.values()];
     if (this.stopping) return;
     if (statusCode === DisconnectReason.loggedOut) {
