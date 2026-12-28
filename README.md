@@ -97,7 +97,7 @@ Default prefix: `.`
 .ttt 5
 .ttt resign
 .ttt leaderboard
- .claim
+.claim
 .quest
 .quest daily
 .quest weekly
