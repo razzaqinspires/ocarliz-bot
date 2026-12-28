@@ -150,15 +150,16 @@ function normalizeMetrics(value) {
   };
 }
 
-function normalizeQuestList(value, catalog) {
+function normalizeQuestList(value, catalog, periodMetrics) {
   if (!Array.isArray(value)) return [];
   return value.map(saved => {
     const definition = catalog.find(item => item.id === saved?.id);
     if (!definition) return null;
+    const progress = Math.min(definition.goal, metricValue(periodMetrics, definition.metric));
     return {
       ...definition,
-      progress: Math.min(definition.goal, numeric(saved.progress)),
-      completedAt: numeric(saved.completedAt)
+      progress,
+      completedAt: progress >= definition.goal ? numeric(saved.completedAt) || 0 : 0
     };
   }).filter(Boolean);
 }
@@ -233,14 +234,14 @@ export class QuestEngine {
       ...(source.daily || {}),
       key: String(source.daily?.key || ''),
       metrics: normalizeMetrics(source.daily?.metrics),
-      quests: normalizeQuestList(source.daily?.quests, DAILY),
+      quests: normalizeQuestList(source.daily?.quests, DAILY, normalizeMetrics(source.daily?.metrics)),
       perfectRecordedAt: numeric(source.daily?.perfectRecordedAt)
     };
     state.weekly = {
       ...(source.weekly || {}),
       key: String(source.weekly?.key || ''),
       metrics: normalizeMetrics(source.weekly?.metrics),
-      quests: normalizeQuestList(source.weekly?.quests, WEEKLY),
+      quests: normalizeQuestList(source.weekly?.quests, WEEKLY, normalizeMetrics(source.weekly?.metrics)),
       perfectRecordedAt: numeric(source.weekly?.perfectRecordedAt)
     };
     state.workChain.steps = Array.isArray(state.workChain.steps)
@@ -574,12 +575,13 @@ export class QuestEngine {
       if (group.weekly?.key !== currentWeek) group.weekly = { key: currentWeek, count: 0, contributions: {} };
       group.daily.contributions ||= {};
       group.weekly.contributions ||= {};
+      const legacyTotal = Object.values(group.contributions).reduce((sum, value) => sum + numeric(value), 0);
       group.contributions[userId] = numeric(group.contributions[userId]) + 1;
       group.daily.contributions[userId] = numeric(group.daily.contributions[userId]) + 1;
       group.weekly.contributions[userId] = numeric(group.weekly.contributions[userId]) + 1;
       group.daily.count = numeric(group.daily.count) + 1;
       group.weekly.count = numeric(group.weekly.count) + 1;
-      group.totalContributions = numeric(group.totalContributions) + 1;
+      group.totalContributions = (Number.isFinite(Number(group.totalContributions)) ? numeric(group.totalContributions) : legacyTotal) + 1;
       group.recentEvents = [...group.recentEvents, eventId].slice(-EVENT_HISTORY_LIMIT);
       group.updatedAt = now;
       await db.set(key, group);
