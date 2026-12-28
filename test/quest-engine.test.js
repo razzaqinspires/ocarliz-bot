@@ -102,7 +102,7 @@ test('legacy quest state migrates without losing valid metrics or false completi
         achievements: [],
         recentEvents: ['old-event'],
         groupCooldowns: {},
-        workChain: { steps: ['command', 'ai'], startedAt: 10, lastAt: 20, rewardDay: '' }
+        workChain: { steps: ['command', 'ai'], startedAt: timestamp - 10_000, lastAt: timestamp - 5_000, rewardDay: '' }
       }
     }
   });
