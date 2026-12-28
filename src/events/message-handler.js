@@ -192,22 +192,96 @@ export class MessageHandler {
     if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     if (!serialized.text) return;
 
-    const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+    const usersDb = this.app.databases.get('users');
+    const activityAt = Date.now();
+    let user = usersDb.get(serialized.senderId);
+    if (!user) {
+      // Interactive commands must not wait for first-time profile creation on
+      // the JSON WAL/fsync queue. This in-memory record is sufficient for the
+      // command context; persistence continues independently below.
+      user = {
+        id: serialized.senderId,
+        name: serialized.pushName || 'Pengguna',
+        createdAt: activityAt,
+        lastSeenAt: activityAt,
+        xp: 0,
+        level: 1,
+        energy: 100,
+        energyUpdatedAt: activityAt,
+        coins: 0,
+        points: 0,
+        aiCloseness: 0,
+        aiRelationshipLevel: 1,
+        aiRelationshipRole: 'Orang Asing',
+        aiTrust: 10,
+        aiWarmth: 12,
+        aiExtroversion: 8,
+        aiExcitement: 8,
+        aiIrritation: 0,
+        aiMood: 'reserved',
+        aiFamiliarity: 0,
+        aiPositiveInteractions: 0,
+        aiNegativeInteractions: 0,
+        aiFrustrationStreak: 0,
+        totalMessages: 0,
+        commandHits: {},
+        warnings: 0,
+        bannedUntil: 0,
+        performanceScore: 0,
+        items: []
+      };
+    } else {
+      user = structuredClone(user);
+    }
     user.lastActivityChatId = serialized.chatId;
     user.lastActivityType = serialized.isGroup ? 'group' : 'private';
-    user.lastActivityAt = Date.now();
-    await this.app.databases.get('users').set(serialized.senderId, user);
+    user.lastActivityAt = activityAt;
+
+    const persistActivity = async () => {
+      const persistedUser = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+      persistedUser.lastActivityChatId = serialized.chatId;
+      persistedUser.lastActivityType = serialized.isGroup ? 'group' : 'private';
+      persistedUser.lastActivityAt = activityAt;
+      await usersDb.set(serialized.senderId, persistedUser);
+    };
+
+    if (isInteractiveCommand) {
+      void persistActivity().catch(error => this.app.logger?.warn?.({
+        err: error,
+        senderId: serialized.senderId,
+        chatId: serialized.chatId,
+        messageId: message.key?.id
+      }, 'Interactive command profile persistence deferred'));
+    } else {
+      user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+      user.lastActivityChatId = serialized.chatId;
+      user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+      user.lastActivityAt = activityAt;
+      await usersDb.set(serialized.senderId, user);
+    }
+
     if (serialized.senderPn && serialized.senderLid) {
-      const mappings = this.app.databases.get('jid-mappings');
-      await mappings.set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
-      const reverseKey = 'pn:' + serialized.senderPn;
-      await mappings.update(reverseKey, current => ({
-        ...current,
-        pn: serialized.senderPn,
-        lids: [...new Set([...(current.lids || []), serialized.senderLid])],
-        observedAt: Date.now(),
-        source: 'message-alternate-jid'
-      }), { pn: serialized.senderPn, lids: [] });
+      const syncMappings = async () => {
+        const mappings = this.app.databases.get('jid-mappings');
+        await mappings.set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: activityAt, source: 'message-alternate-jid' });
+        const reverseKey = 'pn:' + serialized.senderPn;
+        await mappings.update(reverseKey, current => ({
+          ...current,
+          pn: serialized.senderPn,
+          lids: [...new Set([...(current.lids || []), serialized.senderLid])],
+          observedAt: activityAt,
+          source: 'message-alternate-jid'
+        }), { pn: serialized.senderPn, lids: [] });
+      };
+      if (isInteractiveCommand) {
+        void syncMappings().catch(error => this.app.logger?.warn?.({
+          err: error,
+          senderId: serialized.senderId,
+          messageId: message.key?.id
+        }, 'Interactive JID mapping persistence deferred'));
+      } else {
+        await syncMappings();
+      }
     }
 
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
@@ -342,8 +416,16 @@ export class MessageHandler {
       if (spam.blocked) return;
     }
 
-    await this.app.leaderboard.hit(plugin.name, serialized.senderId);
-    const policy = await this.app.policyManager.ensureCommandPolicy(plugin);
+    if (isOwner) {
+      // Owner commands bypass cooldown, so leaderboard persistence must not
+      // hold the command path hostage when the local JSON database is busy.
+      void this.app.leaderboard.hit(plugin.name, serialized.senderId).catch(error => {
+        this.app.logger?.warn?.({ err: error, command: plugin.name }, 'Owner command leaderboard update deferred');
+      });
+    } else {
+      await this.app.leaderboard.hit(plugin.name, serialized.senderId);
+    }
+    const policy = isOwner ? null : await this.app.policyManager.ensureCommandPolicy(plugin);
     const canRun = isOwner || governance.cooldown === false
       ? true
       : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
