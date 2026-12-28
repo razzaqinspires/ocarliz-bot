@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { parseOwnerCli, runOwnerCli } from '../src/services/owner-cli.js';
+import { parseOwnerCli, runOwnerCli, stopOwnerCliProcesses } from '../src/services/owner-cli.js';
 
 const home = '/fake/home';
 const root = home + '/ocarliz-bot';
@@ -271,4 +271,50 @@ test('owner CLI stops the sequence after a failed command and does not restart',
   assert.equal(result.restartRequested, false);
   assert.equal(calls, 1);
   assert.match(result.text, /Exit code 1/);
+});
+
+test('owner CLI stops its detached child process group during shutdown', async () => {
+  const signals = [];
+  let childRef;
+  const spawnImpl = () => {
+    const child = new EventEmitter();
+    child.pid = 9123;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = signal => {
+      signals.push({ target: 'child', signal });
+      child.stdout.end('stopped\\n');
+      child.stderr.end();
+      child.emit('close', null, signal);
+    };
+    childRef = child;
+    return child;
+  };
+
+  const running = runOwnerCli({}, 'npm test', { root, home, spawnImpl });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(childRef, 'the CLI child process should have started');
+
+  const report = await stopOwnerCliProcesses({
+    graceMs: 100,
+    killImpl(pid, signal) {
+      signals.push({ target: pid, signal });
+      if (signal === 'SIGTERM') {
+        childRef.stdout.end('stopped\\n');
+        childRef.stderr.end();
+        childRef.emit('close', null, signal);
+      }
+    }
+  });
+  const result = await running;
+
+  assert.equal(report.requested, 1);
+  assert.equal(report.stopped, 1);
+  assert.equal(report.remaining, 0);
+  if (process.platform !== 'win32') {
+    assert.deepEqual(signals, [{ target: -9123, signal: 'SIGTERM' }]);
+  } else {
+    assert.deepEqual(signals, [{ target: 'child', signal: 'SIGTERM' }]);
+  }
+  assert.equal(result.ok, false);
 });
