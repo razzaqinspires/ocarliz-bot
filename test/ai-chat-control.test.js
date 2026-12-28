@@ -245,6 +245,18 @@ test('aichat private off disables every DM without changing group AI', async () 
   assert.equal(getAiChatPolicy(globalSettings, { chatId: '120363012345678901@g.us', isGroup: true }).enabled, true);
 });
 
+test('explicit private scope remains private when command is invoked in a group', () => {
+  const settings = {
+    aiChatEnabled: true,
+    aiChatPrivateEnabled: true,
+    aiChatGroupOverrides: { '120363012345678901@g.us': false }
+  };
+  assert.equal(getAiChatPolicy(settings, {
+    chatId: '120363012345678901@g.us',
+    isGroup: false
+  }).enabled, true);
+});
+
 test('global OFF overrides private or group ON overrides', () => {
   const settings = {
     aiChatEnabled: false,
