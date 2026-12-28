@@ -17,6 +17,21 @@ function validHttpUrl(value) {
   catch { return false; }
 }
 
+async function withTimeout(task, timeoutMs, label) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(task),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label + ' timed out after ' + timeoutMs + 'ms')), timeoutMs);
+        timer.unref?.();
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function sendCommandMessage({ app, sock, chatId, message, commandUrl, text, options = {} }) {
   const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
   const customUrls = options.urlButtons || (options.urlButton ? [options.urlButton] : []);
@@ -73,14 +88,20 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
 
   if (buttons.length) {
     let media = null;
+    let textOnlyFallback = false;
     if (options.image && !highQualityImageSent) {
       try {
-        media = await prepareWAMessageMedia(
-          { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
-          { upload: sock.waUploadToServer }
+        media = await withTimeout(
+          () => prepareWAMessageMedia(
+            { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
+            { upload: sock.waUploadToServer }
+          ),
+          7000,
+          'Interactive image upload'
         );
       } catch (error) {
-        app.logger.warn({ err: error }, 'Interactive image upload failed; retrying without image');
+        textOnlyFallback = true;
+        app.logger.warn({ err: error }, 'Interactive image upload failed or timed out; retrying without image');
       }
     }
     try {
@@ -104,16 +125,25 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
           messageVersion: 1
         })
       });
-      return await sock.relayMessage(
-        chatId,
-        {
-          messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-          interactiveMessage
-        },
-        { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
+      return await withTimeout(
+        () => sock.relayMessage(
+          chatId,
+          {
+            messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+            interactiveMessage
+          },
+          { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
+        ),
+        9000,
+        'Native-flow relay'
       );
     } catch (error) {
-      app.logger.warn({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed; using readable fallback');
+      textOnlyFallback = true;
+      app.logger.warn({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed or timed out; using readable text fallback');
+    }
+
+    if (textOnlyFallback) {
+      // Continue below with plain text; do not repeat a potentially stalled media upload.
     }
   }
 
@@ -133,7 +163,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
   for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
   const fallbackText = fallbackLines.join('\n\n');
-  const content = options.image && !highQualityImageSent
+  const content = options.image && !highQualityImageSent && !textOnlyFallback
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
     : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
   return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
