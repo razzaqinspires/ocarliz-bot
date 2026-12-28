@@ -33,6 +33,60 @@ async function emitProgress(options, event, log) {
 }
 
 const ACTIVE_RUNS = new WeakSet();
+const ACTIVE_CHILDREN = new Map();
+
+function signalChildProcess(record, signal, killImpl = (...args) => process.kill(...args)) {
+  const child = record?.child;
+  if (!child || record.closed) return;
+  if (child.pid && process.platform !== 'win32') {
+    try {
+      // Every Owner CLI child is spawned detached, so its PID is also the
+      // process-group ID. This stops npm/git descendants without touching
+      // unrelated processes.
+      killImpl(-child.pid, signal);
+      return;
+    } catch (error) {
+      if (error.code === 'ESRCH') return;
+    }
+  }
+  try { child.kill?.(signal); } catch {}
+}
+
+function waitForChildClose(record, timeoutMs) {
+  if (record.closed) return Promise.resolve();
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, timeoutMs);
+    record.closedPromise.then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+/**
+ * Stop only child process groups created by this Owner CLI instance.
+ * This is called before application shutdown so a detached git/npm command
+ * cannot survive Ctrl+C and leave work running beside the bot.
+ */
+export async function stopOwnerCliProcesses({ graceMs = 2500, killImpl } = {}) {
+  const records = [...ACTIVE_CHILDREN.values()].filter(record => !record.closed);
+  const sendSignal = (record, signal) => signalChildProcess(record, signal, killImpl);
+
+  for (const record of records) sendSignal(record, 'SIGTERM');
+
+  await Promise.all(records.map(async record => {
+    await waitForChildClose(record, Math.max(0, graceMs));
+    if (record.closed) return;
+    sendSignal(record, 'SIGKILL');
+    await waitForChildClose(record, 1000);
+  }));
+
+  return {
+    requested: records.length,
+    stopped: records.filter(record => record.closed).length,
+    remaining: records.filter(record => !record.closed).length
+  };
+}
 
 export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {
   const raw = String(source || '').trim();
@@ -148,7 +202,7 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
   return { steps, root: rootPath };
 }
 
-function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
+function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn, killImpl } = {}) {
   return new Promise(resolve => {
     let stdout = '';
     let stderr = '';
@@ -162,6 +216,20 @@ function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
       detached: process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    let resolveClosed;
+    const record = {
+      child,
+      closed: false,
+      closedPromise: new Promise(resolve => { resolveClosed = resolve; }),
+      markClosed() {
+        if (this.closed) return;
+        this.closed = true;
+        ACTIVE_CHILDREN.delete(child);
+        resolveClosed();
+      }
+    };
+    ACTIVE_CHILDREN.set(child, record);
+    let killTimer = null;
 
     const append = (current, chunk) => (current + chunk.toString()).slice(-MAX_OUTPUT);
     child.stdout?.on('data', chunk => { stdout = append(stdout, chunk); });
@@ -171,6 +239,8 @@ function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      record.markClosed();
       resolve({
         ...result,
         stdout: cleanOutput(stdout),
@@ -180,17 +250,12 @@ function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn } = {}) {
 
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGTERM');
-        else child.kill('SIGTERM');
-      } catch {}
-      setTimeout(() => {
+      signalChildProcess(record, 'SIGTERM', killImpl);
+      killTimer = setTimeout(() => {
         if (settled) return;
-        try {
-          if (child.pid && process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
-          else child.kill('SIGKILL');
-        } catch {}
-      }, 1500).unref?.();
+        signalChildProcess(record, 'SIGKILL', killImpl);
+      }, 1500);
+      killTimer.unref?.();
     }, timeoutMs);
     timer.unref?.();
 
@@ -309,7 +374,8 @@ async function executeOwnerCli(app, source, options = {}) {
     const result = await runProcess(step.command, step.args, {
       cwd,
       timeoutMs: step.timeoutMs,
-      spawnImpl: options.spawnImpl
+      spawnImpl: options.spawnImpl,
+      killImpl: options.killImpl
     });
     const durationMs = Date.now() - stepStartedAt;
     if (result.stdout) output.push(result.stdout.trim());
