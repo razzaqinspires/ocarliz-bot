@@ -127,7 +127,7 @@ export class OcarlizApplication {
     // A failed close operation must not prevent the remaining resources from
     // being shut down. The process-level watchdog is the final safety net for
     // operations that never settle.
-    for ( (const [service, close] of steps) {
+    for (const [service, close] of steps) {
       try {
         await close();
       } catch (error) {
