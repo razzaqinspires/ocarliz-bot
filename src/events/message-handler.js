@@ -192,14 +192,12 @@ export class MessageHandler {
     if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     if (!serialized.text) return;
 
-    const usersDb = this.app.databases.get('users');
     const activityAt = Date.now();
-    let user = usersDb.get(serialized.senderId);
-    if (!user) {
-      // Interactive commands must not wait for first-time profile creation on
-      // the JSON WAL/fsync queue. This in-memory record is sufficient for the
-      // command context; persistence continues independently below.
-      user = {
+    let user;
+    if (isInteractiveCommand) {
+      const usersDb = this.app.databases.get('users');
+      const cachedUser = typeof usersDb.get === 'function' ? usersDb.get(serialized.senderId) : null;
+      user = cachedUser ? structuredClone(cachedUser) : {
         id: serialized.senderId,
         name: serialized.pushName || 'Pengguna',
         createdAt: activityAt,
@@ -230,23 +228,19 @@ export class MessageHandler {
         performanceScore: 0,
         items: []
       };
-    } else {
-      user = structuredClone(user);
-    }
-    user.lastActivityChatId = serialized.chatId;
-    user.lastActivityType = serialized.isGroup ? 'group' : 'private';
-    user.lastActivityAt = activityAt;
+      user.lastActivityChatId = serialized.chatId;
+      user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+      user.lastActivityAt = activityAt;
 
-    const persistActivity = async () => {
-      const persistedUser = await this.app.users.ensure(serialized.senderId, serialized.pushName);
-      persistedUser.lastActivityChatId = serialized.chatId;
-      persistedUser.lastActivityType = serialized.isGroup ? 'group' : 'private';
-      persistedUser.lastActivityAt = activityAt;
-      await usersDb.set(serialized.senderId, persistedUser);
-    };
-
-    if (isInteractiveCommand) {
-      void persistActivity().catch(error => this.app.logger?.warn?.({
+      // Persist in the background. The command path only reads the current
+      // cached profile and never waits for the JSON WAL/fsync queue.
+      void (async () => {
+        const persistedUser = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+        persistedUser.lastActivityChatId = serialized.chatId;
+        persistedUser.lastActivityType = serialized.isGroup ? 'group' : 'private';
+        persistedUser.lastActivityAt = activityAt;
+        await usersDb.set(serialized.senderId, persistedUser);
+      })().catch(error => this.app.logger?.warn?.({
         err: error,
         senderId: serialized.senderId,
         chatId: serialized.chatId,
@@ -257,7 +251,7 @@ export class MessageHandler {
       user.lastActivityChatId = serialized.chatId;
       user.lastActivityType = serialized.isGroup ? 'group' : 'private';
       user.lastActivityAt = activityAt;
-      await usersDb.set(serialized.senderId, user);
+      await this.app.databases.get('users').set(serialized.senderId, user);
     }
 
     if (serialized.senderPn && serialized.senderLid) {
