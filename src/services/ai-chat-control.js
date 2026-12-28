@@ -9,7 +9,7 @@
 export function getAiChatPolicy(settings = {}, context = {}) {
   const globalEnabled = settings.aiChatEnabled !== false;
   const chatId = String(context.chatId || '');
-  const isGroup = context.isGroup === true || chatId.endsWith('@g.us');
+  const isGroup = typeof context.isGroup === 'boolean' ? context.isGroup : chatId.endsWith('@g.us');
   const scope = isGroup ? 'group' : 'private';
 
   let override;
