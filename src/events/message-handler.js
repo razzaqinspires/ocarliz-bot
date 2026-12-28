@@ -181,6 +181,8 @@ export class MessageHandler {
         component: 'whatsapp',
         command: serialized.command || (messageText.startsWith('=>') ? 'owner-eval' : 'owner-cli'),
         chatType: serialized.isGroup ? 'group' : 'private',
+        accessMode: access.mode,
+        ebotEnabled: access.ebotEnabled !== false,
         isEbot,
         isOwner,
         isOwnerOperator
@@ -189,7 +191,7 @@ export class MessageHandler {
       await syncContact();
     }
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isOwnerOperator, isEbot })) return;
     if (!serialized.text) return;
 
     const activityAt = Date.now();
