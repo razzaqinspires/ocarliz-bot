@@ -58,7 +58,7 @@ ollama serve
 
 These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
 
-Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`. The owner can pause all automatic AI replies in both chat types with `.aichat off` and restore them with `.aichat on`; check `.aichat status` for the current state.
+Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`. The owner can pause all automatic AI replies with `.aichat off` and restore them with `.aichat on`. Per-group and all-private-chat overrides are available through `.aichat group on|off|status|reset` (run in the target group) and `.aichat private on|off|status|reset`; check `.aichat status` for the effective state.
 
 ## 4. Free data sources and device telemetry
 
@@ -138,6 +138,8 @@ Owner-only hidden controls:
 .autoreaction on|off
 .antistypo on|off
 .aichat status|on|off
+.aichat group status|on|off|reset
+.aichat private status|on|off|reset
 .controls status
 .groupfeatures
 $ help
@@ -155,7 +157,7 @@ $ npm start
 => 1 + 1
 ```
 
-`.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
+`.aichat off` is the global AI kill switch. It suppresses automatic AI conversation in all private chats and groups; regular bot commands remain available. Use `.aichat on` to restore the global master. In a group, `.aichat group off` blocks AI only in that group, while `.aichat group on` enables it there; `.aichat group reset` removes that group's override. `.aichat private off|on` controls automatic AI in all private chats without changing group settings, and `.aichat private reset` restores inheritance. The global OFF always has precedence over local ON overrides. The same policy is enforced by automatic chat AI and `.premiumai`. Settings persist in `owner-config`; missing values preserve the legacy enabled-by-default behavior.
 
 `# OCARLIZ BOT
 
