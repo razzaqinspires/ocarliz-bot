@@ -167,11 +167,11 @@ test('pending progression rewards retry safely after a temporary reward-service 
   const { engine, db } = setup({ failNextReward: true });
   await engine.recordEvent({ userId: 'u', eventId: 'first-task', kind: 'command', command: 'ping' });
 
-  let overview = await engine.getOverview('u');
-  assert.equal(overview.pendingRewardCount, 1);
-  assert.equal(overview.rewardHistory.length, 0);
+  const persisted = db.get('u', {});
+  assert.equal(persisted.pendingRewards.length, 1);
+  assert.equal(persisted.rewardHistory.length, 0);
 
-  overview = await engine.getOverview('u');
+  const overview = await engine.getOverview('u');
   assert.equal(overview.pendingRewardCount, 0);
   assert.equal(overview.rewardHistory.length, 1);
   assert.equal(overview.rewardHistory[0].kind, 'achievement');
