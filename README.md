@@ -97,8 +97,26 @@ Default prefix: `.`
 .ttt 5
 .ttt resign
 .ttt leaderboard
-.claim
+ .claim
+.quest
+.quest daily
+.quest weekly
+.quest achievements
+.quest chain
+.quest group
+.quest group all
+.quest rewards
+.quest stats
+.quest catalog daily
+.quest catalog weekly
+.quest help
 ```
+
+### Quest & Achievement Engine
+
+The Quest Journal assigns three deterministic daily objectives and three weekly objectives from expanded catalogs. Objectives cover activity, AI, game matches and wins, item claims, command variety, and group participation. Use `.quest daily` or `.quest weekly` to inspect progress; `.quest achievements` shows unlocked milestones and the next targets; `.quest chain` tracks the ordered command → AI → game → claim sequence; and `.quest group` shows the current group's weekly contributor board. Add `all` to inspect lifetime group contributions. `.quest rewards` shows the reward ledger and pending deliveries, while `.quest stats` shows lifetime activity.
+
+Quest rewards are automatic and use the shared progression reward service, including its daily caps and event idempotency. Failed deliveries remain in a persisted pending-reward queue and are retried on the next Quest Journal read or quest event. Group contributions require a non-command group message of at least 12 characters and are limited by a 60-second per-user/per-group cooldown. The state store upgrades legacy quest records in place; no player progression or quest history reset is required.
 
 Group setup and moderation commands:
 
