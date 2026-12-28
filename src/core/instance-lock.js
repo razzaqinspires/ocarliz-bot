@@ -61,20 +61,25 @@ export async function acquireInstanceLock(dataDir) {
         startedAt: new Date().toISOString()
       }));
       await handle.sync();
-      let released = false;
+      let releasePromise = null;
 
-      return async function releaseInstanceLock() {
-        if (released) return;
-        released = true;
-        await handle.close().catch(() => {});
-        try {
-          const current = JSON.parse(await readFile(lockPath, 'utf8'));
-          if (current.pid === process.pid && current.token === token) {
-            await unlink(lockPath);
+      return function releaseInstanceLock() {
+        // Concurrent shutdown paths (normal close and watchdog) must await
+        // the same cleanup operation rather than letting the second caller
+        // exit before the lock file has actually been removed.
+        if (releasePromise) return releasePromise;
+        releasePromise = (async () => {
+          await handle.close().catch(() => {});
+          try {
+            const current = JSON.parse(await readFile(lockPath, 'utf8'));
+            if (current.pid === process.pid && current.token === token) {
+              await unlink(lockPath);
+            }
+          } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
           }
-        } catch (error) {
-          if (error.code !== 'ENOENT') throw error;
-        }
+        })();
+        return releasePromise;
       };
     } catch (error) {
       await handle?.close().catch(() => {});
