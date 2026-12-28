@@ -5,7 +5,7 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, resolveBotIdentity } from '../services/access-mode.js';
 import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
 function normalizedMentionJid(value) {
@@ -142,6 +142,7 @@ export class MessageHandler {
     }
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwnerOperator = isOwner || isTrustedEbotSelfChat(serialized);
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     serialized.isBotMentioned = serialized.isBotMentioned
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
@@ -184,7 +185,7 @@ export class MessageHandler {
     }
 
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
-    if (!serialized.isGroup && isOwner && !serialized.isCommand && serialized.quoted?.stanzaId) {
+    if (!serialized.isGroup && isOwnerOperator && !serialized.isCommand && serialized.quoted?.stanzaId) {
       const pendingDb = this.app.databases.get('payment-setup-sessions');
       const pending = pendingDb.get(serialized.senderId, null);
       if (pending && pending.chatId === serialized.chatId) {
@@ -214,7 +215,7 @@ export class MessageHandler {
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
     if (ban && !isStatusCommand) return;
     const globalControls = this.app.databases.get('owner-config').get('global', {});
-    if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
+    if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwnerOperator) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
       if (spam.blocked) return;
     }
@@ -287,7 +288,8 @@ export class MessageHandler {
     else plugin = this.app.registry.get(commandName);
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
-    const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = isTrustedEbotSelfChat(serialized)
+      || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     const governance = this.app.databases.get('owner-config').get('global', {});
     // This method has its own scope; do not rely on handleMessage's local variable.
     const globalControls = governance;
