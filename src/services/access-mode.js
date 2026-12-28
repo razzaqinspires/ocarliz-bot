@@ -29,6 +29,15 @@ export function isEbotSelfMessage(message, sock) {
   return ownJids.includes(chatJid);
 }
 
+// A validated private self-chat message is sent by the connected WhatsApp account itself.
+// Keep this narrower than serialized.isEbot because group mute controls also set that flag.
+export function isTrustedEbotSelfChat(serialized = {}) {
+  return serialized.isEbot === true
+    && serialized.isPrivate === true
+    && serialized.isGroup !== true
+    && serialized.isFromMe === true;
+}
+
 export function isEbotGroupMessage(message) {
   return Boolean(message?.key?.fromMe && isGroupJid(asJid(message.key?.remoteJid)));
 }
