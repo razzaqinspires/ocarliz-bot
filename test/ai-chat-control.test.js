@@ -5,7 +5,7 @@ import aichatPlugin from '../src/plugins/owner/aichat.js';
 import premiumAiPlugin from '../src/plugins/user/premiumai.js';
 import { getAiChatPolicy } from '../src/services/ai-chat-control.js';
 
-function makeApp({ aiChatEnabled = false, omitAiChatSetting = false, aiChatPrivateEnabled, aiChatGroupOverrides } = {})
+function makeApp({ aiChatEnabled = false, omitAiChatSetting = false, aiChatPrivateEnabled, aiChatGroupOverrides } = {}) {
   const globalSettings = { antiSpam: false };
   if (!omitAiChatSetting) globalSettings.aiChatEnabled = aiChatEnabled;
   if (typeof aiChatPrivateEnabled === 'boolean') globalSettings.aiChatPrivateEnabled = aiChatPrivateEnabled;
