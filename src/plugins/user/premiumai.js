@@ -16,8 +16,11 @@ export default {
       isGroup: ctx.serialized?.isGroup === true
     };
     if (!getAiChatPolicy(globalControls, chatScope).enabled) {
+      if (globalControls.aiChatEnabled === false) {
+        return ctx.reply('OCARLIZ AI sedang dinonaktifkan secara global oleh owner. Permintaan ini tidak akan dikirim ke provider AI.');
+      }
       const scopeName = chatScope.isGroup ? 'grup ini' : 'pesan pribadi';
-      return ctx.reply('OCARLIZ AI sedang dinonaktifkan untuk ' + scopeName + ' atau secara global. Permintaan ini tidak akan dikirim ke provider AI.');
+      return ctx.reply('OCARLIZ AI sedang dinonaktifkan untuk ' + scopeName + '. Permintaan ini tidak akan dikirim ke provider AI.');
     }
 
     const entitlement = ctx.app.premium.getStatus(ctx.senderId);
