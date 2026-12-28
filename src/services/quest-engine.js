@@ -2,26 +2,26 @@ const DAILY = [
   { id: 'daily_tasks', title: 'Operator Konsisten', description: 'Selesaikan 4 aktivitas yang memenuhi syarat.', metric: 'tasks', goal: 4, category: 'activity', difficulty: 'NORMAL', quality: 4 },
   { id: 'daily_commands', title: 'Pengendali Perintah', description: 'Jalankan 5 perintah yang berbeda atau berulang.', metric: 'commands', goal: 5, category: 'activity', difficulty: 'NORMAL', quality: 3 },
   { id: 'daily_ai', title: 'Ruang Diskusi', description: 'Selesaikan 3 interaksi AI.', metric: 'ai', goal: 3, category: 'knowledge', difficulty: 'NORMAL', quality: 4 },
-  { id: 'daily_group', title: 'Warga Aktif', description: 'Berikan 3 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 3, category: 'community', difficulty: 'NORMAL', quality: 4 },
+  { id: 'daily_group', title: 'Warga Aktif', description: 'Kirim 3 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 3, category: 'community', difficulty: 'NORMAL', quality: 4 },
   { id: 'daily_variety', title: 'Penjelajah Fitur', description: 'Gunakan 3 perintah berbeda.', metric: 'uniqueCommands', goal: 3, category: 'exploration', difficulty: 'HARD', quality: 4 },
   { id: 'daily_game', title: 'Masuk Arena', description: 'Selesaikan 1 pertandingan.', metric: 'games', goal: 1, category: 'game', difficulty: 'NORMAL', quality: 4 },
   { id: 'daily_win', title: 'Kemenangan Hari Ini', description: 'Menangkan 1 pertandingan.', metric: 'gameWins', goal: 1, category: 'game', difficulty: 'HARD', quality: 5 },
   { id: 'daily_claim', title: 'Pengumpul Hadiah', description: 'Klaim 1 item drop yang tersedia.', metric: 'claims', goal: 1, category: 'collection', difficulty: 'NORMAL', quality: 4 },
   { id: 'daily_commands_variety', title: 'Rotasi Strategis', description: 'Jalankan 4 jenis perintah berbeda.', metric: 'uniqueCommands', goal: 4, category: 'exploration', difficulty: 'ELITE', quality: 5 },
-  { id: 'daily_social', title: 'Pembangun Komunitas', description: 'Berikan 5 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 5, category: 'community', difficulty: 'HARD', quality: 5 }
+  { id: 'daily_social', title: 'Pembangun Komunitas', description: 'Kirim 5 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 5, category: 'community', difficulty: 'HARD', quality: 5 }
 ];
 
 const WEEKLY = [
   { id: 'weekly_tasks', title: 'Produktivitas Terukur', description: 'Selesaikan 25 aktivitas yang memenuhi syarat.', metric: 'tasks', goal: 25, category: 'activity', difficulty: 'HARD', quality: 5 },
   { id: 'weekly_commands', title: 'Operator Andal', description: 'Jalankan 35 perintah.', metric: 'commands', goal: 35, category: 'activity', difficulty: 'HARD', quality: 4 },
   { id: 'weekly_ai', title: 'Arsip Pengetahuan', description: 'Selesaikan 15 interaksi AI.', metric: 'ai', goal: 15, category: 'knowledge', difficulty: 'HARD', quality: 5 },
-  { id: 'weekly_group', title: 'Pilar Komunitas', description: 'Berikan 20 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 20, category: 'community', difficulty: 'ELITE', quality: 5 },
+  { id: 'weekly_group', title: 'Pilar Komunitas', description: 'Kirim 20 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 20, category: 'community', difficulty: 'ELITE', quality: 5 },
   { id: 'weekly_games', title: 'Petarung Arena', description: 'Selesaikan 8 pertandingan.', metric: 'games', goal: 8, category: 'game', difficulty: 'HARD', quality: 5 },
   { id: 'weekly_wins', title: 'Dominasi Arena', description: 'Menangkan 5 pertandingan.', metric: 'gameWins', goal: 5, category: 'game', difficulty: 'ELITE', quality: 5 },
   { id: 'weekly_claims', title: 'Kolektor Mingguan', description: 'Klaim 5 item drop.', metric: 'claims', goal: 5, category: 'collection', difficulty: 'HARD', quality: 5 },
   { id: 'weekly_variety', title: 'Eksplorator Sistem', description: 'Gunakan 10 perintah berbeda.', metric: 'uniqueCommands', goal: 10, category: 'exploration', difficulty: 'ELITE', quality: 5 },
   { id: 'weekly_tasks_40', title: 'Mesin Produktivitas', description: 'Selesaikan 40 aktivitas yang memenuhi syarat.', metric: 'tasks', goal: 40, category: 'activity', difficulty: 'ELITE', quality: 5 },
-  { id: 'weekly_community_30', title: 'Penggerak Komunitas', description: 'Berikan 30 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 30, category: 'community', difficulty: 'ELITE', quality: 5 }
+  { id: 'weekly_community_30', title: 'Penggerak Komunitas', description: 'Kirim 30 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 30, category: 'community', difficulty: 'ELITE', quality: 5 }
 ];
 
 const ACHIEVEMENTS = [
@@ -30,8 +30,8 @@ const ACHIEVEMENTS = [
   { id: 'quest_hunter', title: 'Pemburu Misi', description: 'Selesaikan 25 quest.', metric: 'questCompletions', goal: 25, rarity: 'RARE', category: 'quest' },
   { id: 'daily_perfect', title: 'Hari Sempurna', description: 'Selesaikan seluruh misi harian dalam satu hari.', metric: 'dailyPerfects', goal: 1, rarity: 'RARE', category: 'quest' },
   { id: 'weekly_master', title: 'Master Mingguan', description: 'Selesaikan seluruh misi mingguan dalam satu pekan.', metric: 'weeklyPerfects', goal: 1, rarity: 'EPIC', category: 'quest' },
-  { id: 'community_pillar', title: 'Pilar Komunitas', description: 'Berikan 50 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 50, rarity: 'RARE', category: 'community' },
-  { id: 'community_legend', title: 'Legenda Komunitas', description: 'Berikan 250 kontribusi bermakna di grup.', metric: 'groupContributions', goal: 250, rarity: 'LEGENDARY', category: 'community' },
+  { id: 'community_pillar', title: 'Pilar Komunitas', description: 'Kirim 50 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 50, rarity: 'RARE', category: 'community' },
+  { id: 'community_legend', title: 'Legenda Komunitas', description: 'Kirim 250 pesan non-command minimal 12 karakter di grup.', metric: 'groupContributions', goal: 250, rarity: 'LEGENDARY', category: 'community' },
   { id: 'conversation_partner', title: 'Rekan Diskusi', description: 'Selesaikan 50 interaksi AI.', metric: 'ai', goal: 50, rarity: 'RARE', category: 'knowledge' },
   { id: 'game_champion', title: 'Juara Arena', description: 'Menangkan 25 pertandingan.', metric: 'gameWins', goal: 25, rarity: 'EPIC', category: 'game' },
   { id: 'collector', title: 'Kolektor Andal', description: 'Klaim 25 item drop.', metric: 'claims', goal: 25, rarity: 'RARE', category: 'collection' },
