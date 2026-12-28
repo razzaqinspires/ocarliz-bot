@@ -86,9 +86,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     }
   }
 
+  let textOnlyFallback = false;
   if (buttons.length) {
     let media = null;
-    let textOnlyFallback = false;
     if (options.image && !highQualityImageSent) {
       try {
         media = await withTimeout(
