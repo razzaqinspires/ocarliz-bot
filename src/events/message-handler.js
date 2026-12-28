@@ -500,7 +500,8 @@ export class MessageHandler {
   }
 
   async #ownerOperator(sock, message, serialized, user, group) {
-    const isOwner = !serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = isTrustedEbotSelfChat(serialized)
+      || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     if (!isOwner) return;
     const text = serialized.text.trim();
 
