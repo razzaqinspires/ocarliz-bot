@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { MessageHandler } from '../src/events/message-handler.js';
 import aichatPlugin from '../src/plugins/owner/aichat.js';
 import premiumAiPlugin from '../src/plugins/user/premiumai.js';
+import { getAiChatPolicy } from '../src/services/ai-chat-control.js';
 
-function makeApp({ aiChatEnabled = false, omitAiChatSetting = false } = {}) {
+function makeApp({ aiChatEnabled = false, omitAiChatSetting = false, aiChatPrivateEnabled, aiChatGroupOverrides } = {})
   const globalSettings = { antiSpam: false };
   if (!omitAiChatSetting) globalSettings.aiChatEnabled = aiChatEnabled;
+  if (typeof aiChatPrivateEnabled === 'boolean') globalSettings.aiChatPrivateEnabled = aiChatPrivateEnabled;
+  if (aiChatGroupOverrides) globalSettings.aiChatGroupOverrides = structuredClone(aiChatGroupOverrides);
   const records = new Map();
   let aiCalls = 0;
   const ownerConfig = {
@@ -86,11 +89,11 @@ function inboundPrivateMessage(id = 'private-ai-test') {
   };
 }
 
-function inboundMentionedGroupMessage(id = 'group-ai-test') {
+function inboundMentionedGroupMessage(id = 'group-ai-test', groupJid = '120363012345678901@g.us') {
   const botJid = '6289998887777@s.whatsapp.net';
   return {
     key: {
-      remoteJid: '120363012345678901@g.us',
+      remoteJid: groupJid,
       participant: '6281112223333@s.whatsapp.net',
       id,
       fromMe: false
@@ -176,4 +179,127 @@ test('missing global AI setting preserves automatic private-chat responses', asy
 
   await handler.handleMessage(sock, inboundPrivateMessage('legacy-default-ai-test'));
   assert.equal(app.aiCalls, 1);
+});
+
+
+test('aichat group off only disables the group where the owner runs it', async () => {
+  const { app, globalSettings } = makeApp({ aiChatEnabled: true });
+  let reply = '';
+  const ctx = {
+    app,
+    args: ['group', 'off'],
+    prefix: '.',
+    chatId: '120363012345678901@g.us',
+    serialized: { isGroup: true },
+    senderId: 'owner@s.whatsapp.net',
+    async reply(text) { reply = text; }
+  };
+
+  await aichatPlugin.execute(ctx);
+  assert.equal(globalSettings.aiChatGroupOverrides[ctx.chatId], false);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: ctx.chatId, isGroup: true }).enabled, false);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: '120363099999999999@g.us', isGroup: true }).enabled, true);
+  assert.match(reply, /GRUP INI/);
+  assert.match(reply, /NONAKTIF/);
+});
+
+test('aichat group on and reset restore the scoped policy', async () => {
+  const { app, globalSettings } = makeApp({
+    aiChatEnabled: true,
+    aiChatGroupOverrides: { '120363012345678901@g.us': false }
+  });
+  const ctx = {
+    app,
+    args: ['group', 'on'],
+    prefix: '.',
+    chatId: '120363012345678901@g.us',
+    serialized: { isGroup: true },
+    senderId: 'owner@s.whatsapp.net',
+    async reply() {}
+  };
+
+  await aichatPlugin.execute(ctx);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: ctx.chatId, isGroup: true }).enabled, true);
+
+  ctx.args = ['group', 'reset'];
+  await aichatPlugin.execute(ctx);
+  assert.equal(Object.hasOwn(globalSettings.aiChatGroupOverrides, ctx.chatId), false);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: ctx.chatId, isGroup: true }).enabled, true);
+});
+
+test('aichat private off disables every DM without changing group AI', async () => {
+  const { app, globalSettings } = makeApp({ aiChatEnabled: true });
+  const ctx = {
+    app,
+    args: ['private', 'off'],
+    prefix: '.',
+    chatId: '6281112223333@s.whatsapp.net',
+    serialized: { isGroup: false },
+    senderId: 'owner@s.whatsapp.net',
+    async reply() {}
+  };
+
+  await aichatPlugin.execute(ctx);
+  assert.equal(globalSettings.aiChatPrivateEnabled, false);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: ctx.chatId, isGroup: false }).enabled, false);
+  assert.equal(getAiChatPolicy(globalSettings, { chatId: '120363012345678901@g.us', isGroup: true }).enabled, true);
+});
+
+test('global OFF overrides private or group ON overrides', () => {
+  const settings = {
+    aiChatEnabled: false,
+    aiChatPrivateEnabled: true,
+    aiChatGroupOverrides: { '120363012345678901@g.us': true }
+  };
+  assert.equal(getAiChatPolicy(settings, { chatId: '6281112223333@s.whatsapp.net' }).enabled, false);
+  assert.equal(getAiChatPolicy(settings, { chatId: '120363012345678901@g.us', isGroup: true }).enabled, false);
+});
+
+test('message handler applies only the current group override', async () => {
+  const { app } = makeApp({
+    aiChatEnabled: true,
+    aiChatGroupOverrides: { '120363012345678901@g.us': false }
+  });
+  const handler = new MessageHandler(app);
+  const sock = {
+    user: { id: '6289998887777@s.whatsapp.net' },
+    async sendMessage() { return {}; }
+  };
+
+  await handler.handleMessage(sock, inboundMentionedGroupMessage('disabled-group-ai', '120363012345678901@g.us'));
+  assert.equal(app.aiCalls, 0);
+  await handler.handleMessage(sock, inboundMentionedGroupMessage('enabled-group-ai', '120363099999999999@g.us'));
+  assert.equal(app.aiCalls, 1);
+});
+
+test('private channel OFF does not block group AI', async () => {
+  const { app } = makeApp({ aiChatEnabled: true, aiChatPrivateEnabled: false });
+  const handler = new MessageHandler(app);
+  const sock = {
+    user: { id: '6289998887777@s.whatsapp.net' },
+    async sendMessage() { return {}; }
+  };
+
+  await handler.handleMessage(sock, inboundPrivateMessage('disabled-private-ai'));
+  assert.equal(app.aiCalls, 0);
+  await handler.handleMessage(sock, inboundMentionedGroupMessage('group-still-enabled'));
+  assert.equal(app.aiCalls, 1);
+});
+
+test('premium AI honors a private-scope OFF override', async () => {
+  const { app } = makeApp({ aiChatEnabled: true, aiChatPrivateEnabled: false });
+  let reply = '';
+  const ctx = {
+    app,
+    args: ['Rancang sistem modular'],
+    query: 'Rancang sistem modular',
+    senderId: 'premium-user',
+    chatId: '6281112223333@s.whatsapp.net',
+    serialized: { isGroup: false },
+    async reply(text) { reply = text; }
+  };
+
+  await premiumAiPlugin.execute(ctx);
+  assert.equal(app.aiCalls, 0);
+  assert.match(reply, /dinonaktifkan untuk pesan pribadi/);
 });
