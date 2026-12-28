@@ -111,14 +111,33 @@ export class OcarlizApplication {
 
   async close() {
     this.logger.info('Ocarliz BOT shutting down…');
-    this.itemDrops?.close();
-    this.nexoraInstagram?.close();
-    await this.cloudflareTunnel?.close();
-    await this.socketManager?.close();
-    await this.hotReloader?.close();
-    await this.web?.close();
-    this.diagnostics?.close();
-    await this.workerPool.close();
-    await this.databases.closeAll();
+    const steps = [
+      ['item-drop scheduler', () => this.itemDrops?.close()],
+      ['NEXORA Instagram service', () => this.nexoraInstagram?.close()],
+      ['Cloudflare tunnel', () => this.cloudflareTunnel?.close()],
+      ['WhatsApp socket manager', () => this.socketManager?.close()],
+      ['plugin hot reloader', () => this.hotReloader?.close()],
+      ['web server', () => this.web?.close()],
+      ['system diagnostics', () => this.diagnostics?.close()],
+      ['worker pool', () => this.workerPool?.close()],
+      ['databases', () => this.databases?.closeAll()]
+    ];
+    const failures = [];
+
+    // A failed close operation must not prevent the remaining resources from
+    // being shut down. The process-level watchdog is the final safety net for
+    // operations that never settle.
+    for ( (const [service, close] of steps) {
+      try {
+        await close();
+      } catch (error) {
+        failures.push(error);
+        this.logger.error({ component: 'application-shutdown', service, err: error }, 'Shutdown step failed; continuing cleanup');
+      }
+    }
+
+    if (failures.length) {
+      throw new AggregateError(failures, 'One or more OCARLIZ services failed to close cleanly.');
+    }
   }
 }
