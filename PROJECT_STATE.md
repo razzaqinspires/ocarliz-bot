@@ -233,3 +233,6 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added an owner-only command authorization regression test for a private message whose routing JID is LID but whose alternate identity is the configured owner's PN.
 - Repository search did not find a registered plugin/alias literally named keymaster or Key Master in this branch. The owner-only authorization path is repaired generically; a literal Key Master command still needs to exist in the command registry before it can be executed.
 - Initial CI run #976 exposed outdated expectations in the existing contact and recovery tests. Those fixtures are updated to expect PN-first identities and the new successful recovery confirmation. A follow-up CI run is required after the latest commits.
+
+- Follow-up CI run #994 isolated two remaining failures to the private-message resolver retaining LID fallback (the group path was already PN-first). The DM branch has now been corrected to return an empty canonical sender ID when only a LID is present; message handling resolves a verified PN mapping before continuing. Re-run CI is pending.
+- Eval regressions now cover one-message full output and PN resolution for both quoted participant and the quoted key. The owner-only private command regression verifies authorization using PN alternate while the transport chat ID remains the incoming LID route.
