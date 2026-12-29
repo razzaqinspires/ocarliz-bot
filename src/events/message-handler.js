@@ -23,11 +23,11 @@ function editDistance(a, b) {
 
 function normalizePhoneJid(value) {
   if (typeof value !== 'string') return null;
-  const input = value.trim().replace(/:\\d+@/, '@');
+  const input = value.trim().replace(/:\d+@/, '@');
   if (input.endsWith('@s.whatsapp.net')) return input;
   if (input.includes('@')) return null;
-  const digits = input.replace(/\\D/g, '');
-  return /^\\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
+  const digits = input.replace(/\D/g, '');
+  return /^\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
 }
 
 export class MessageHandler {
@@ -892,8 +892,8 @@ export class MessageHandler {
       const elapsed = Date.now() - startedAt;
       this.app.logger.error({ sender: serialized.senderPn || serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
       const details = `${error?.name || 'Error'}: ${error?.message || String(error)}`;
-      const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\\n' + details + '\\n\\n'
-        + String(error?.stack || '').split('\\n').slice(0, 5).join('\\n');
+      const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\n' + details + '\n\n'
+        + String(error?.stack || '').split('\n').slice(0, 5).join('\n');
       try {
         await sock.sendMessage(serialized.chatId, { text: errorText }, { quoted: message });
       } catch (sendError) {
@@ -903,7 +903,7 @@ export class MessageHandler {
     }
 
     const elapsed = Date.now() - startedAt;
-    const evalText = '< EVAL OK · ' + elapsed + 'ms >\\n' + output + '\\n\\n< /EVAL >';
+    const evalText = '< EVAL OK · ' + elapsed + 'ms >\n' + output + '\n\n< /EVAL >';
     this.app.logger.warn({
       sender: serialized.senderPn || serialized.senderId,
       durationMs: elapsed,
