@@ -87,3 +87,68 @@ test('owner-only private command resolves LID routing through PN alternate befor
   assert.equal(executed, true);
   assert.equal(receivedSenderId, ownerPn);
 });
+
+
+test('owner eval sent from the bot account to another private chat executes as owner and replies to that chat', async () => {
+  const ownerPn = '6281234567890@s.whatsapp.net';
+  const recipientPn = '6289999999999@s.whatsapp.net';
+  const user = {
+    id: ownerPn, name: 'Owner', xp: 0, level: 1, energy: 100,
+    coins: 0, points: 0, aiCloseness: 0, totalMessages: 0
+  };
+  const usersDb = {
+    get() { return structuredClone(user); },
+    async set() {}
+  };
+  const ownerConfig = {
+    get(key, fallback) {
+      if (key === 'access-mode') return { mode: 'self', ebotEnabled: true };
+      if (key === 'global') return { antiSpam: false };
+      return fallback;
+    }
+  };
+  const app = {
+    config: { prefix: '.', prefixes: ['.'], publicBaseUrl: '' },
+    logger: { info() {}, warn() {}, error() {}, debug() {} },
+    isOwner(senderId, senderPn) {
+      return [senderId, senderPn].includes(ownerPn);
+    },
+    contacts: { async upsert() {} },
+    databases: {
+      get(name) {
+        if (name === 'owner-config') return ownerConfig;
+        if (name === 'users') return usersDb;
+        if (name === 'jid-mappings') return { get() { return null; }, async set() {}, async update() {} };
+        throw new Error('Unexpected database: ' + name);
+      }
+    },
+    users: { async ensure() { return structuredClone(user); } },
+    moderation: { getPrivateBan() { return null; } },
+    registry: { get() { return null; } }
+  };
+  const handler = new MessageHandler(app);
+  const sent = [];
+  const sock = {
+    user: { id: ownerPn },
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'owner-eval-result' } };
+    }
+  };
+  const message = {
+    key: {
+      remoteJid: recipientPn,
+      id: 'owner-eval-outbound',
+      fromMe: true
+    },
+    pushName: 'Owner',
+    message: { extendedTextMessage: { text: '=> JSON.stringify({ chat: m.chat, sender: m.sender }) } }
+  };
+
+  await handler.handleMessage(sock, message);
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chatId, recipientPn);
+  assert.match(sent[0].content.text, new RegExp(recipientPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(sent[0].content.text, new RegExp(ownerPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
