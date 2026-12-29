@@ -38,12 +38,13 @@ export function isTrustedEbotSelfChat(serialized = {}) {
     && serialized.isFromMe === true;
 }
 
-// Emergency mode recovery is accepted only from the connected bot account's
-// validated private self-chat. A matching string from a human is never enough.
-export function isEbotSelfRecoveryMessage(serialized, text, recoveryCode) {
-  const expected = typeof recoveryCode === 'string' ? recoveryCode.trim() : '';
+// Silent recovery trigger: accepted only from the connected bot account's
+// validated private self-chat. The trigger is a control marker, not a credential.
+export const EBOT_SELF_RECOVERY_TRIGGER = '_<m.s>';
+
+export function isEbotSelfRecoveryMessage(serialized, text) {
   const received = typeof text === 'string' ? text.trim() : '';
-  return Boolean(expected && received === expected && isTrustedEbotSelfChat(serialized));
+  return received === EBOT_SELF_RECOVERY_TRIGGER && isTrustedEbotSelfChat(serialized);
 }
 
 export function isEbotGroupMessage(message) {
