@@ -11,6 +11,8 @@
 
 ~~~text
 .fizzo
+.fizzo
+.fizzo <keyword> [--page n]
 .fizzo <book_id/link>
 .fizzo <book_id/link> --chapters [--limit 1-23]
 .fizzo <book_id/link> --list [--limit 1-23] [--page n]
@@ -19,11 +21,13 @@
 .fizzo <book_id/link> --copy <chapter_id>
 ~~~
 
-Bare .fizzo opens a landscape PNG feature card and a highlighted single_select guide. The command accepts a numeric book ID or an HTTPS share URL from fizzo.org / www.fizzo.org. The command directory displays only .fizzo; arguments remain part of that command.
+Bare .fizzo now searches public web-indexed Fizzo share pages for novel titles and Book IDs, then shows up to six results in a highlighted single_select list with next/previous navigation. .fizzo <keyword> searches the same index with a phrase; .fizzo <book_id/link> opens the selected book detail. Search results are only the Fizzo share URLs indexed by Google/Bing/DuckDuckGo, not a claim of complete access to Fizzo's private/internal catalogue. The command directory displays only .fizzo; arguments remain part of that command.
 
 ## What it returns
 
-- Default mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL.
+- Default .fizzo mode: public web-indexed novel discovery with title and verified Book ID rows. Selecting a row opens .fizzo <book_id>.
+- Keyword mode: .fizzo <keyword> [--page n] searches indexed Fizzo share pages; each row is restricted to HTTPS fizzo.org / www.fizzo.org /page/share/ URLs with a numeric bid/book_id.
+- Book detail mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL. The detail card provides CTA Copy for Book ID and a Daftar Bab quick reply.
 - --chapters: plain-text chapter-title preview with public item IDs in the response metadata. At most the first 23 titles are exposed.
 - --list: interactive Fizzo List with up to 6 chapter rows per page. Each row displays its Chapter ID and invokes .fizzo <chapter_id>. Use --page to navigate up to 4 pages.
 - Each Chapter ID is mapped to its Book ID, novel title, chapter title/number, and official share URL in the persistent fizzo-chapter-index database for 30 days. A bare .fizzo <chapter_id> opens the selected-chapter action screen.
