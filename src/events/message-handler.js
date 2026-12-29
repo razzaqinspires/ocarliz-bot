@@ -148,10 +148,10 @@ export class MessageHandler {
       serialized.isEbot = true;
       if (isEbotGroupControl) serialized.isEbotGroupControl = true;
       const botIdentity = resolveBotIdentity(sock);
-      serialized.senderId = botIdentity.senderId || serialized.senderId;
-      serialized.senderPn = botIdentity.senderPn || serialized.senderPn;
       serialized.senderLid = botIdentity.senderLid || serialized.senderLid;
-      serialized.senderAlternate = botIdentity.senderAlternate || serialized.senderAlternate;
+      serialized.senderPn = botIdentity.senderPn || serialized.senderPn || normalizePhoneJid(serialized.senderId);
+      serialized.senderId = botIdentity.senderId || serialized.senderPn || '';
+      serialized.senderAlternate = serialized.senderLid || botIdentity.senderAlternate || serialized.senderAlternate;
     }
     // A private message may be routed through a LID even when its PN is already
     // known to Baileys or has been cached from an earlier contact/mapping event.
