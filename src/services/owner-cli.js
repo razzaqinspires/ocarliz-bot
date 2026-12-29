@@ -89,6 +89,14 @@ export async function stopOwnerCliProcesses({ graceMs = 2500, killImpl } = {}) {
   };
 }
 
+function isSafeGitBranch(branch) {
+  if (typeof branch !== 'string' || !branch) return false;
+  const parts = branch.split('/');
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/.test(branch)
+    && !branch.includes('..')
+    && parts.every(part => !part.endsWith('.') && !part.endsWith('.lock'));
+}
+
 export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {
   const raw = String(source || '').trim();
   if (!raw) return { error: 'Format CLI kosong. Gunakan $ help.' };
@@ -150,12 +158,24 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
       continue;
     }
 
+    if (command === 'git' && args.length === 2 && args[0] === 'fetch' && args[1] === 'origin') {
+      steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 120000 });
+      continue;
+    }
+    if (command === 'git' && args[0] === 'log' && args[1] === '--oneline' && args.length === 4) {
+      const limit = args[2];
+      const remoteRef = args[3];
+      const branch = remoteRef.startsWith('origin/') ? remoteRef.slice('origin/'.length) : '';
+      const safeLimit = /^-[1-9]\\d?$/.test(limit) && Number(limit.slice(1)) <= 20;
+      if (!safeLimit || !isSafeGitBranch(branch)) {
+        return { error: 'Format Git log ditolak. Gunakan git log --oneline -1 sampai -20 origin/<branch>.' };
+      }
+      steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 30000 });
+      continue;
+    }
     if (command === 'git' && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin') {
       const branch = args[3] || '';
-      const safeBranch = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/.test(branch)
-        && !branch.includes('..')
-        && !branch.endsWith('.lock');
-      if (args.length !== 4 || !safeBranch) {
+      if (args.length !== 4 || !isSafeGitBranch(branch)) {
         return { error: 'Format Git pull ditolak. Gunakan git pull --ff-only origin <branch> dengan nama branch yang valid.' };
       }
       steps.push({ type: 'run', command: 'git', args, label: 'git ' + args.join(' '), timeoutMs: 120000 });

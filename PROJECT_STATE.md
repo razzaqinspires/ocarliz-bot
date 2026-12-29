@@ -1,6 +1,6 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-23
+Last updated: 2026-12-29
 Repository: https://github.com/razzaqinspires/ocarliz-bot
 Target branch: fix/nexora-local-engine-bootstrap
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
@@ -313,3 +313,26 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions CI run #1035 on commit `534da13cc394db32566b6153995735485d818b2b` passed `npm ci`, `npm run check`, `npm test`, Python source compilation, and OCARLIZ Engine Python foundation tests.
 - Termux runtime rendering still needs confirmation against the linked WhatsApp client.
 
+
+
+## Owner CLI Git fetch and remote-history inspection — 29 December 2026
+
+### Root cause
+- The Owner CLI sandbox allowed only `git pull --ff-only origin <branch>`, `git status --short`, and `git log -1 --oneline`.
+- The requested update flow stopped before Git could run because `git fetch origin` and `git log --oneline -5 origin/<branch>` were not allowlisted.
+
+### Implemented
+- Added the exact operation `git fetch origin`, with a bounded 120-second timeout. Other remotes, extra arguments, `--all`, prune, and arbitrary fetch options remain blocked.
+- Added remote history inspection: `git log --oneline -N origin/<branch>`, where N is 1–20 and the branch/ref is validated.
+- Reused validated branch names for `git pull --ff-only origin <branch>`, preserving fast-forward-only updates.
+- Commands still execute sequentially with `shell: false`; a non-zero exit, timeout, or spawn error stops the batch before later steps.
+- Added tests for the exact fetch/log/pull/check/test workflow, sequential execution and working-directory confinement, plus rejection of unsafe remotes, refs, limits, and unapproved Git options.
+
+### Changed files
+- `src/services/owner-cli.js`
+- `test/owner-cli.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- GitHub Actions verification is pending for the implementation commit.
+- Termux WhatsApp CLI execution remains pending; CI does not prove the linked WhatsApp command parser or installed Git/Node environment works on the user's device.

@@ -162,6 +162,92 @@ test('owner CLI logs request and command lifecycle without exposing command sour
   assert.ok(events.every(event => !Object.hasOwn(event.fields, 'source')));
 });
 
+test('owner CLI accepts the complete fetch, remote-log, fast-forward pull and test workflow', () => {
+  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const parsed = parseOwnerCli([
+    '$ cd ~/ocarliz-bot',
+    'git fetch origin',
+    'git log --oneline -5 origin/' + targetBranch,
+    'git pull --ff-only origin ' + targetBranch,
+    'npm run check',
+    'npm test'
+  ].join('\\n'), { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run', 'run', 'run', 'run']);
+  assert.deepEqual(parsed.steps[1].args, ['fetch', 'origin']);
+  assert.equal(parsed.steps[1].timeoutMs, 120000);
+  assert.deepEqual(parsed.steps[2].args, ['log', '--oneline', '-5', 'origin/' + targetBranch]);
+  assert.equal(parsed.steps[2].timeoutMs, 30000);
+  assert.deepEqual(parsed.steps[3].args, ['pull', '--ff-only', 'origin', targetBranch]);
+});
+
+test('owner CLI executes fetch, remote history, pull and tests sequentially in the project root', async () => {
+  const calls = [];
+  const outputs = [
+    'From https://github.com/razzaqinspires/ocarliz-bot',
+    '98635e9 docs: latest branch state',
+    'Already up to date.',
+    'Syntax check passed.',
+    'Test suite passed.'
+  ];
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, cwd: options.cwd, shell: options.shell });
+    const child = new EventEmitter();
+    child.pid = 9520 + calls.length;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    process.nextTick(() => {
+      child.stdout.end(outputs[calls.length - 1] + '\\n');
+      child.stderr.end();
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+
+  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const result = await runOwnerCli({}, [
+    '$ cd ~/ocarliz-bot',
+    'git fetch origin',
+    'git log --oneline -5 origin/' + targetBranch,
+    'git pull --ff-only origin ' + targetBranch,
+    'npm run check',
+    'npm test'
+  ].join('\\n'), { root, home, spawnImpl });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.restartRequested, false);
+  assert.deepEqual(calls.map(call => [call.command, call.args]), [
+    ['git', ['fetch', 'origin']],
+    ['git', ['log', '--oneline', '-5', 'origin/' + targetBranch]],
+    ['git', ['pull', '--ff-only', 'origin', targetBranch]],
+    ['npm', ['run', 'check']],
+    ['npm', ['test']]
+  ]);
+  assert.ok(calls.every(call => call.cwd === root && call.shell === false));
+  assert.match(result.text, /From https:\\/\\/github\\.com\\/razzaqinspires\\/ocarliz-bot/);
+  assert.match(result.text, /Syntax check passed/);
+  assert.match(result.text, /Test suite passed/);
+});
+
+test('owner CLI restricts fetch to origin and remote logs to bounded validated refs', () => {
+  for (const source of [
+    'git fetch --all',
+    'git fetch upstream',
+    'git fetch origin main',
+    'git log --oneline -5 origin/../main',
+    'git log --oneline -5 origin/feature//main',
+    'git log --oneline -500 origin/main',
+    'git log --oneline --all origin/main',
+    'git log --oneline -5 main',
+    'git log --oneline -5 origin/-upload-pack=evil'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.ok(parsed.error, 'expected rejection for: ' + source);
+  }
+});
+
 test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
   const targetBranch = 'fix/nexora-local-engine-bootstrap';
   const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
