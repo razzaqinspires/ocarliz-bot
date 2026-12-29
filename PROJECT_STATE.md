@@ -590,3 +590,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added tests for list parsing, six-row pagination, chapter ID display, row action command IDs, exact CTA Copy payload, no-upstream copy behavior, Canvas PNG signature/dimensions, SVG row/copy artwork, and Fizzo Studio `--list` generation.
 - `npm ci`, `npm run check`, `npm test`, and GitHub Actions for this implementation are pending.
 - Actual Android WhatsApp rendering of the Fizzo List and CTA Copy clipboard behavior remain pending Termux runtime verification.
+
+
+### Fizzo List initial CI finding
+- GitHub Actions run #52549625372 on implementation commit `4a805f0d778f93309773539214b93c59319e80c3` passed `npm ci` and `npm run check`, then reported two test assertion failures because the pre-existing Fizzo overview test still expected four menu rows after the Fizzo List help row increased the menu to five. The implementation's new Fizzo List/CTA Copy tests and CTA Copy text-fallback test passed. Updated the stale menu row-count assertion; fresh CI verification is pending.

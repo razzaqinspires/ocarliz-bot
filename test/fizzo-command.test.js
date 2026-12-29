@@ -37,7 +37,7 @@ function assertFizzoList(response) {
   assert.deepEqual(params.sections.map(section => section.highlight_label), ['POPULAR', 'CHAPTER MODE', 'OFFICIAL SOURCE']);
   assert.ok(params.sections.every(section => section.highlight_label.trim().length > 0));
   const rows = params.sections.flatMap(section => section.rows || []);
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 5);
   for (const row of rows) {
     assert.ok(row.title.startsWith('.fizzo'));
     assert.equal(row.id, row.title);
