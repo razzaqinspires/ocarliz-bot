@@ -363,7 +363,7 @@ test('owner eval resolves quoted LID participant to mapped PN for m.quoted', asy
     text: '=> m.quoted.sender'
   };
 
-  await handler._runOwnerEval(sock, message, serialized, {}, null, 'm.quoted.sender');
+  await handler._runOwnerEval(sock, message, serialized, {}, null, 'JSON.stringify({ sender: m.quoted.sender, participant: m.quoted.fakeObj.key.participant })');
 
   assert.equal(sent.length, 1);
   assert.ok(sent[0].message.text.includes(quotedPn));
