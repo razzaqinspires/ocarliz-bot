@@ -186,3 +186,68 @@ test('owner JavaScript eval is blocked in group chats before source execution', 
   assert.equal(reply?.chatId, '120363012345678901@g.us');
   assert.match(reply?.content?.text || '', /chat pribadi dengan bot/);
 });
+
+
+test('outgoing self-chat echo is suppressed when WhatsApp changes the PN/LID chat alias', () => {
+  const handler = new MessageHandler({});
+  const sentChatId = '123456789012345@lid';
+  const responseText = 'OCARLIZ BOT response';
+  const echoKey = handler.rememberBotOutput(sentChatId, { text: responseText });
+  handler.rememberBotMessageId(sentChatId, 'BAE5-ALIAS-ID', echoKey);
+
+  const echo = {
+    key: {
+      remoteJid: '6281234567890@s.whatsapp.net',
+      remoteJidAlt: '123456789012345@lid',
+      id: 'BAE5-ALIAS-ID',
+      fromMe: true
+    },
+    message: { conversation: responseText }
+  };
+
+  assert.equal(handler.consumeBotOutputEcho(echo), true);
+  assert.equal(handler.outboundEchoes.size, 0);
+  assert.equal(handler.consumeBotOutputEcho(echo), false);
+});
+
+test('owner eval delivers a long result in exactly one complete plain-text message', async () => {
+  const handler = new MessageHandler({
+    logger: { warn() {}, error() {} }
+  });
+  const sent = [];
+  const sock = {
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'eval-result-id' } };
+    }
+  };
+  const message = {
+    key: { remoteJid: '6281234567890@s.whatsapp.net', id: 'eval-input-id' },
+    message: {
+      extendedTextMessage: {
+        text: '=> "FULL-OUTPUT-" + "x".repeat(9000)',
+        contextInfo: {
+          stanzaId: 'quoted-id',
+          quotedMessage: { interactiveMessage: { body: { text: 'Owner diagnostics' } } }
+        }
+      }
+    }
+  };
+  const serialized = {
+    chatId: '6281234567890@s.whatsapp.net',
+    senderId: '6281234567890@s.whatsapp.net',
+    senderPn: '6281234567890@s.whatsapp.net',
+    pushName: 'Owner',
+    text: '=> "FULL-OUTPUT-" + "x".repeat(9000)'
+  };
+
+  await handler._runOwnerEval(sock, message, serialized, {}, null, '"FULL-OUTPUT-" + "x".repeat(9000)');
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chatId, serialized.chatId);
+  assert.equal(typeof sent[0].content.text, 'string');
+  assert.ok(sent[0].content.text.startsWith('< EVAL OK'));
+  assert.ok(sent[0].content.text.includes('FULL-OUTPUT-' + 'x'.repeat(9000)));
+  assert.ok(sent[0].content.text.endsWith('< /EVAL >'));
+  assert.equal(sent[0].options.quoted, message);
+});
