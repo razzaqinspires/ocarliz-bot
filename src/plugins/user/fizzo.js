@@ -12,7 +12,8 @@ export function parseFizzoCommandArgs(args = []) {
   let limit = MAX_LIMIT;
   let hasLimit = false;
   let list = false;
-  let catalog = tokens.length === 0 || ['list', 'search'].includes(String(tokens[0] || '').toLowerCase()) || ['--page', '--page='].some(flag => String(tokens[0] || '').startsWith(flag));
+  let catalog = tokens.length === 0 || ['list', 'search'].includes(String(tokens[0] || '').toLowerCase()) || ['--page', '--page='].some(flag => String(tokens[0] || '').startsWith(flag))
+    || Boolean(tokens[0] && !tokens[0].startsWith('--') && !['help', 'detail', 'chapters'].includes(tokens[0].toLowerCase()) && !/^\d{10,30}$/.test(tokens[0]) && !/^https?:\/\//i.test(tokens[0]));
   let copyId = '';
   let openId = '';
   let page = 1;
@@ -89,6 +90,8 @@ export function parseFizzoCommandArgs(args = []) {
 
   if (help && positional.length) error = 'Mode bantuan tidak menerima ID novel.';
   if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters atau --list.';
+  if (catalog && (list || action === 'chapters' || copyId || openId)) error = 'Mode katalog tidak dapat digabung dengan aksi bab.';
+  if (['detail', 'chapters'].includes(tokens[0]?.toLowerCase()) && !positional.length) error ||= 'Masukkan Book ID/link share. Contoh: .fizzo 7334240270306753786';
   if (positional.length && !catalog && !/^\d{10,30}$/.test(positional[0]) && !/^https?:\/\//i.test(positional[0])) catalog = true;
   if (hasPage && !list && !catalog) error = '--page hanya digunakan bersama katalog atau --list.';
   if (copyId && (list || action === 'chapters' || hasLimit || hasPage || openId)) error = '--copy tidak dapat digabung dengan mode daftar, buka, atau batas preview.';
@@ -314,7 +317,7 @@ function validStoredChapter(record, chapterId, now = Date.now()) {
 }
 
 
-function extractFizzoBookCandidates(results = []) {
+export function extractFizzoBookCandidates(results = []) {
   const found = [];
   const seen = new Set();
   const sharePattern = /https?:\/\/(?:www\.)?fizzo\.org\/page\/share\/(?:[^\s<>"')\]]*)?/gi;
