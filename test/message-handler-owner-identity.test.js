@@ -119,6 +119,7 @@ test('owner eval sent from the bot account to another private chat executes as o
         if (name === 'owner-config') return ownerConfig;
         if (name === 'users') return usersDb;
         if (name === 'jid-mappings') return { get() { return null; }, async set() {}, async update() {} };
+        if (name === 'payment-setup-sessions') return { get() { return null; } };
         throw new Error('Unexpected database: ' + name);
       }
     },
