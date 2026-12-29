@@ -185,10 +185,10 @@ test('Fizzo provider manifest is approved only for its checksum-matched entry', 
 
 test('Fizzo command parser keeps one canonical command with optional chapter flags', () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'detail', input: BOOK_ID, limit: 23, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '8']), {
-    action: 'chapters', input: BOOK_ID, limit: 8, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'chapters', input: BOOK_ID, limit: 8, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '8']).legacyAction, true);
   assert.equal(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '24']).error !== null, true);
