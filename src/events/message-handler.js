@@ -853,18 +853,15 @@ export class MessageHandler {
       rawContext.remoteJidAlt,
       rawContext.remoteJid
     ].filter(Boolean);
-    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean)
-      || quotedIdentityCandidates[0]
-      || serialized.senderPn
-      || serialized.senderId;
-    let quotedParticipant = normalizePhoneJid(rawQuotedParticipant) || rawQuotedParticipant;
+    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean) || null;
+    let quotedParticipant = normalizePhoneJid(rawQuotedParticipant);
 
     // A quoted participant may contain only a LID even though a PN mapping
     // exists. Resolve it before exposing m.quoted.sender/key.participant to
     // owner commands; keep the LID only when WhatsApp exposes no PN mapping.
     const quotedSenderLid = rawQuotedParticipant?.endsWith('@lid')
       ? rawQuotedParticipant
-      : (String(quotedSender || '').endsWith('@lid') ? quotedSender : null);
+      : quotedIdentityCandidates.find(value => String(value).endsWith('@lid')) || null;
     if (quotedSenderLid) {
       let mappedQuotedPn = null;
       try {
@@ -883,7 +880,7 @@ export class MessageHandler {
         }
       }
       if (mappedQuotedPn) {
-        if (quotedSender === quotedSenderLid) quotedSender = mappedQuotedPn;
+        if (!quotedSender) quotedSender = mappedQuotedPn;
         if (rawQuotedParticipant === quotedSenderLid) quotedParticipant = mappedQuotedPn;
       }
     }
@@ -893,7 +890,7 @@ export class MessageHandler {
           key: {
             remoteJid: serialized.chatId,
             id: rawContext.stanzaId,
-            participant: quotedParticipant
+            ...(quotedParticipant ? { participant: quotedParticipant } : {})
           },
           message: rawContext.quotedMessage
         }
