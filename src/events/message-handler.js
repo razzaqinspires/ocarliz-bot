@@ -148,9 +148,9 @@ export class MessageHandler {
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
-    // PUBLIC mode deliberately blocks normal Ebot commands. This one exact
-    // recovery code is handled before that gate, and only for a validated
-    // private fromMe message addressed to this connected bot account.
+    // PUBLIC mode deliberately blocks normal Ebot commands. This exact
+    // recovery trigger is accepted only from the connected bot identity in
+    // its own validated private fromMe chat.
     if (isEbotSelfRecoveryMessage(serialized, serialized.text)) {
       const nextAccess = {
         ...access,
@@ -166,10 +166,28 @@ export class MessageHandler {
           ebotEnabled: true,
           actor: 'validated-ebot-self-chat'
         }, 'Access mode restored to SELF by Ebot recovery control');
-        // Recovery is intentionally silent; the control marker gets no reply.
+        await sock.sendMessage(serialized.chatId, {
+          text: [
+            'OCARLIZ EBOT RECOVERY BERHASIL',
+            '',
+            'Pemulihan akses telah disimpan.',
+            'Mode: SELF',
+            'Akses Ebot: AKTIF',
+            'Akses pengguna: Owner dan Ebot.'
+          ].join('\\n')
+        }, { quoted: message });
       } catch (error) {
-        // Keep the control channel silent even when persistence fails.
-        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not update access mode');
+        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not complete');
+        await sock.sendMessage(serialized.chatId, {
+          text: [
+            'OCARLIZ EBOT RECOVERY GAGAL',
+            '',
+            'Perubahan mode tidak dapat dipastikan tersimpan.',
+            'Periksa log runtime dan database owner-config sebelum mencoba kembali.'
+          ].join('\\n')
+        }, { quoted: message }).catch(sendError => {
+          this.app.logger?.error?.({ err: sendError }, 'Ebot recovery failure notification could not be sent');
+        });
       }
       return;
     }
