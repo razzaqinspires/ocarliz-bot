@@ -236,3 +236,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 - Follow-up CI run #994 isolated two remaining failures to the private-message resolver retaining LID fallback (the group path was already PN-first). The DM branch has now been corrected to return an empty canonical sender ID when only a LID is present; message handling resolves a verified PN mapping before continuing. Re-run CI is pending.
 - Eval regressions now cover one-message full output and PN resolution for both quoted participant and the quoted key. The owner-only private command regression verifies authorization using PN alternate while the transport chat ID remains the incoming LID route.
+## Owner eval from another private chat — 29 December 2026
+
+- Root cause: handleMessage discarded every outgoing fromMe message except validated Ebot self-chat and group mute controls. Therefore owner `=>` eval typed from the connected bot account in a one-to-one chat with another person never reached owner authorization or the evaluator.
+- Added a narrow exception for outgoing private controls: only `=>` eval, `$` owner CLI, or a registered ownerOnly command can pass, and only when the connected account's resolved PN is recognized by app.isOwner. Ordinary outgoing messages and outgoing group messages remain ignored.
+- For an accepted outbound owner control, canonical sender identity is set to the connected account's PN while chatId remains the original recipient remoteJid. This keeps owner authorization separate from message routing and sends results back to the intended private chat.
+- Eval quote resolution now uses the peer PN as m.quoted.sender for a quoted message in an outbound private chat when WhatsApp supplies no participant PN/LID field.
+- Added regression coverage for owner eval from the bot account into another private chat, including owner PN, recipient chat routing, and quoted peer sender. CI run for latest test commit is pending; do not treat the new regression as passed until run #1006 completes.
