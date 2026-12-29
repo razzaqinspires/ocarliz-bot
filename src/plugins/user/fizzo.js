@@ -234,7 +234,7 @@ function formatFizzoList(data, items, page, pageCount) {
     'Halaman: ' + page + '/' + pageCount,
     'ID bab tersedia: ' + items.length,
     '',
-    'Pilih salah satu judul pada daftar interaktif untuk membuka tombol CTA Copy.',
+    'Pilih judul untuk membuka menu aksi baca, menampilkan Book ID, dan menyalin Chapter ID.',
     'Setiap baris memuat Chapter ID yang dikembalikan oleh Fizzo.'
   ].join('\n');
 }
@@ -355,7 +355,8 @@ export default {
         copyValueButton('Copy Chapter ID', 'copy_fizzo_chapter_id', record.chapterId),
         copyValueButton('Copy Book ID', 'copy_fizzo_book_id', record.bookId)
       ],
-      quickReplies: []
+      quickReplies: [],
+      urlButtons: []
     });
     const renderAndReply = async (message, payload = {}) => {
       let image = null;
