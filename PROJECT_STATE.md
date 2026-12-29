@@ -293,8 +293,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `PROJECT_STATE.md`
 
 ### Verification
-- GitHub Actions and Termux runtime tests are pending for this change.
-- Required checks: `npm run check` and `npm test`.
-- Runtime verification must confirm that `$ ls`, `=> m.quoted`, and `.menu` sent from the connected bot account to a private recipient each produce a reply in that same recipient chat.
+- GitHub Actions CI run #1032 on commit `7d04ecfcf03029d6103caf06162bb830ae67db9c` completed successfully.
+- CI passed `npm ci`, `npm run check`, `npm test`, Python source compilation, and OCARLIZ Engine Python foundation tests.
+- The regression test exercises `$ ls`, `=> m.quoted`, and `.menu` from the connected bot account to a private recipient and verifies that responses return to that same recipient chat.
+- Termux runtime verification remains pending; confirm the three commands against the live WhatsApp session.
 - Group-originated `fromMe` messages remain excluded from this private-chat owner-control path.
 
