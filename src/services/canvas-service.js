@@ -464,7 +464,10 @@ export class CanvasService {
     draw(mode === 'catalog' ? 'FIZZO BOOK CATALOG · DISCOVERY' : mode === 'copy' ? 'CHAPTER ID READY' : mode === 'action' ? 'CHAPTER ACTION CENTER' : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY', 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
     draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
     draw(mode === 'catalog' ? 'PUBLIC FIZZO SHARE LINKS · SEARCH INDEX' : 'BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
-    draw('PAGE ' + page + ' / ' + pageCount, 1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 130);
+    draw(mode === 'catalog'
+      ? 'PAGE ' + page + (payload.hasNext ? ' · MORE RESULTS' : ' · LAST PAGE')
+      : 'PAGE ' + page + ' / ' + pageCount,
+    1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 170);
     items.forEach((item, index) => {
       const y = 225 + index * 90;
       const itemLabel = mode === 'catalog'
