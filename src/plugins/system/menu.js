@@ -231,6 +231,8 @@ export default {
         })
       }]
     };
-    await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess });
+    await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess,
+      urlButtons: [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }]
+    });
   }
 };
