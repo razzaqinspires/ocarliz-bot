@@ -77,26 +77,6 @@ test('group sender identity prefers participant PN over participant LID', () => 
 });
 
 
-test('group sender identity prefers participant PN over participant LID', () => {
-  const message = {
-    key: {
-      remoteJid: '120363012345678901@g.us',
-      participant: '123456789012345@lid',
-      participantAlt: '6281234567890@s.whatsapp.net',
-      id: 'group-lid-message',
-      fromMe: false
-    },
-    message: { conversation: '.profile' },
-    messageTimestamp: 100
-  };
-
-  const result = serializeMessage(message, { prefixes: ['.'] });
-  assert.equal(result.chatId, '120363012345678901@g.us');
-  assert.equal(result.senderId, '6281234567890@s.whatsapp.net');
-  assert.equal(result.senderPn, '6281234567890@s.whatsapp.net');
-  assert.equal(result.senderLid, '123456789012345@lid');
-});
-
 
 test('LID-only private sender is not assigned as a canonical sender ID', () => {
   const message = {
