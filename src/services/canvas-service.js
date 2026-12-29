@@ -6,6 +6,9 @@ import { formatBytes } from '../utils/text.js';
 import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileSkin, listProfileFonts as getProfileFonts, normalizeProfileFont as normalizeFont } from './profile-card-renderer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
+const QUEST_BACKGROUND = path.join(ROOT, 'quest', 'quest-journal-shell.svg');
+const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
+let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
 const FONT_REGULAR = path.join(ROOT, 'fonts', 'OcarlizSans-Regular.ttf');
@@ -81,6 +84,204 @@ export class CanvasService {
     });
     label(footer,48,height-24,'13px OcarlizSans, sans-serif','#8eacc8',1500);
     ctx.restore();
+    return canvas.toBuffer('image/png');
+  }
+
+  async questJournal(payload = {}) {
+    const width = 1600;
+    const height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    try {
+      const background = await loadImage(QUEST_BACKGROUND);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#06152c');
+      gradient.addColorStop(1, '#111a3d');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    let elements = null;
+    try {
+      questElementSheetPromise ||= loadImage(QUEST_ELEMENTS);
+      elements = await questElementSheetPromise;
+    } catch {
+      questElementSheetPromise = null;
+    }
+
+    const palette = {
+      fire: '#ff9b68', water: '#63dfff', earth: '#9cdda1', wind: '#a9eeee',
+      lightning: '#ffe27a', ice: '#a8e4ff', light: '#ffedb1', shadow: '#c4a4ff'
+    };
+    const elementIndex = { fire:0, water:1, earth:2, wind:3, lightning:4, ice:5, light:6, shadow:7 };
+    const categoryElement = {
+      activity:'lightning', knowledge:'light', community:'earth', exploration:'wind',
+      game:'fire', collection:'ice', mastery:'shadow', quest:'water'
+    };
+    const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+    const percentage = (progress, goal) => Number(goal) > 0 ? clamp((Number(progress) || 0) / Number(goal) * 100) : 0;
+
+    const fit = (value, font, maxWidth) => {
+      let text = String(value ?? '—').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (text.length > 1 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2).trimEnd() + '…';
+      return text;
+    };
+    const drawText = (value, x, y, options = {}) => {
+      const font = options.font || '16px OcarlizSans, Arial, sans-serif';
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = options.color || '#f0f6ff';
+      ctx.textAlign = options.align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      if (options.shadow) { ctx.shadowColor = options.shadow; ctx.shadowBlur = 8; }
+      ctx.fillText(fit(value, font, options.maxWidth || 1000), x, y);
+      ctx.restore();
+    };
+    const wrapText = (value, font, maxWidth, maxLines = 2) => {
+      ctx.font = font;
+      const words = String(value || '').replace(/[\r\n]+/g, ' ').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      for (const word of words) {
+        const candidate = line ? line + ' ' + word : word;
+        if (ctx.measureText(candidate).width <= maxWidth) line = candidate;
+        else {
+          if (line) lines.push(line);
+          line = word;
+          if (lines.length >= maxLines) break;
+        }
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+        lines[maxLines - 1] = fit(lines[maxLines - 1] + '…', font, maxWidth);
+      }
+      return lines;
+    };
+    const drawBar = (x, y, barWidth, value, color, barHeight = 8) => {
+      const amount = clamp(value) / 100;
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(x, y, barWidth, barHeight, barHeight / 2);
+      ctx.fillStyle = 'rgba(220,237,255,.16)'; ctx.fill();
+      if (amount > 0) {
+        const gradient = ctx.createLinearGradient(x, y, x + barWidth, y);
+        gradient.addColorStop(0, color); gradient.addColorStop(1, '#f0fbff');
+        ctx.beginPath(); ctx.roundRect(x, y, Math.max(barHeight, barWidth * amount), barHeight, barHeight / 2);
+        ctx.fillStyle = gradient; ctx.fill();
+      }
+      ctx.restore();
+    };
+    const drawElement = (element, x, y, size = 42) => {
+      const selected = elementIndex[element] === undefined ? 'water' : element;
+      if (elements) {
+        ctx.drawImage(elements, elementIndex[selected] * 96, 0, 96, 96, x, y, size, size);
+        return;
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x + size/2, y + size/2, size/2 - 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6,25,52,.9)'; ctx.fill();
+      ctx.strokeStyle = palette[selected]; ctx.lineWidth = 2; ctx.stroke();
+      drawText(selected[0].toUpperCase(), x + size/2, y + size*.69, {
+        font:'bold 21px OcarlizSans, Arial, sans-serif', color:palette[selected], align:'center'
+      });
+      ctx.restore();
+    };
+
+    drawText('OCARLIZ BOT · PLAYER ADVENTURE SYSTEM', 800, 101, {
+      font:'bold 14px OcarlizSans, Arial, sans-serif', color:'#8fe2ff', align:'center', maxWidth:1050
+    });
+    drawText('QUEST JOURNAL', 800, 145, {
+      font:'bold 43px OcarlizSans, Arial, sans-serif', color:'#ffffff', align:'center',
+      maxWidth:1100, shadow:'rgba(61,183,255,.52)'
+    });
+    drawText(String(payload.name || 'Player') + ' · ' + String(payload.timezone || 'Asia/Jakarta') + ' · LIVE PLAYER RECORD', 800, 174, {
+      font:'14px OcarlizSans, Arial, sans-serif', color:'#b8d6ee', align:'center', maxWidth:1200
+    });
+
+    const dailySummary = payload.dailySummary || {};
+    const weeklySummary = payload.weeklySummary || {};
+    const chain = payload.workChain || {};
+    const allTime = payload.allTime || {};
+    const unlockedCount = Number(payload.unlockedAchievementCount) || 0;
+    const totalCount = Number(payload.totalAchievementCount) || 0;
+    const metricItems = [
+      {label:'DAILY QUESTS',value:(Number(dailySummary.completed)||0)+'/'+(Number(dailySummary.total)||0),color:'#6cddfa'},
+      {label:'WEEKLY QUESTS',value:(Number(weeklySummary.completed)||0)+'/'+(Number(weeklySummary.total)||0),color:'#c1a7ff'},
+      {label:'ACHIEVEMENTS',value:unlockedCount+'/'+totalCount,color:'#f5d79e'},
+      {label:'WORK CHAIN',value:(Array.isArray(chain.steps)?chain.steps.length:0)+'/4',color:'#83e3c2'},
+      {label:'COMMUNITY',value:(Number(allTime.groupContributions)||0).toLocaleString('id-ID'),color:'#9ed4ff'}
+    ];
+    [215,520,824,1128,1433].forEach((center,index)=>{
+      const item=metricItems[index];
+      drawText(item.label,center,250,{font:'bold 11px OcarlizSans, Arial, sans-serif',color:'#a9cbe5',align:'center',maxWidth:230});
+      drawText(item.value,center,282,{font:'bold 25px OcarlizSans, Arial, sans-serif',color:item.color,align:'center',maxWidth:230,shadow:'rgba(59,167,255,.42)'});
+    });
+
+    const drawMissionPanel = (panelX,panelWidth,heading,period,accent)=>{
+      drawText(heading,panelX+panelWidth/2,360,{font:'bold 19px OcarlizSans, Arial, sans-serif',color:accent,align:'center',maxWidth:panelWidth-80});
+      drawText('PERIOD · '+String(period?.key||'CURRENT').toUpperCase(),panelX+panelWidth/2,383,{font:'11px OcarlizSans, Arial, sans-serif',color:'#a9c9e3',align:'center',maxWidth:panelWidth-60});
+      const quests=Array.isArray(period?.quests)?period.quests.slice(0,3):[];
+      if(!quests.length){drawText('Belum ada misi untuk periode ini.',panelX+28,472,{font:'15px OcarlizSans, Arial, sans-serif',color:'#d1e1ef',maxWidth:panelWidth-56});return;}
+      quests.forEach((item,index)=>{
+        const top=393+index*128;
+        const element=categoryElement[String(item.category||'quest').toLowerCase()]||'water';
+        const color=palette[element];
+        const goal=Math.max(0,Number(item.goal)||0);
+        const progress=Math.min(goal,Math.max(0,Number(item.progress)||0));
+        const percent=percentage(progress,goal);
+        const left=panelX+26;
+        const textX=left+58;
+        const textWidth=panelWidth-106;
+        if(index>0){ctx.save();ctx.strokeStyle='rgba(171,210,239,.18)';ctx.beginPath();ctx.moveTo(panelX+24,top-9);ctx.lineTo(panelX+panelWidth-24,top-9);ctx.stroke();ctx.restore();}
+        drawElement(element,left,top+6,42);
+        drawText((item.completedAt?'✓ ':'◇ ')+item.title,textX,top+23,{font:'bold 16px OcarlizSans, Arial, sans-serif',color:item.completedAt?'#9af0c5':'#f5f9ff',maxWidth:textWidth});
+        drawText(String(item.category||'quest').toUpperCase()+' · '+String(item.difficulty||'NORMAL').toUpperCase(),textX,top+43,{font:'10px OcarlizSans, Arial, sans-serif',color,maxWidth:textWidth});
+        wrapText(item.description||'Selesaikan target misi ini.','12px OcarlizSans, Arial, sans-serif',textWidth,2).forEach((line,lineIndex)=>drawText(line,textX,top+61+lineIndex*14,{font:'12px OcarlizSans, Arial, sans-serif',color:'#c5d9e9',maxWidth:textWidth}));
+        drawBar(textX,top+91,textWidth-12,percent,color,7);
+        drawText(progress+' / '+goal+' · '+(item.completedAt?'COMPLETED':Math.round(percent)+'%'),textX,top+111,{font:'10px OcarlizSans, Arial, sans-serif',color:'#e4eff9',maxWidth:textWidth});
+      });
+    };
+    drawMissionPanel(42,520,'DAILY QUESTS',payload.daily,'#70def2');
+    drawMissionPanel(577,500,'WEEKLY QUESTS',payload.weekly,'#c2a5ff');
+
+    const panelX=1090;
+    const panelWidth=500;
+    drawText('ACHIEVEMENT TRACKER',panelX+panelWidth/2,360,{font:'bold 19px OcarlizSans, Arial, sans-serif',color:'#f1d49d',align:'center',maxWidth:panelWidth-64});
+    drawText('UNLOCKED · '+unlockedCount+' / '+totalCount,panelX+panelWidth/2,383,{font:'11px OcarlizSans, Arial, sans-serif',color:'#c6d8e9',align:'center',maxWidth:panelWidth-80});
+    const achievements=Array.isArray(payload.achievementProgress)?payload.achievementProgress.slice(0,3):[];
+    if(!achievements.length)drawText('Semua milestone telah terbuka.',panelX+30,455,{font:'14px OcarlizSans, Arial, sans-serif',color:'#d6e2ef',maxWidth:panelWidth-60});
+    achievements.forEach((item,index)=>{
+      const top=395+index*88;
+      const element=categoryElement[String(item.category||'quest').toLowerCase()]||'light';
+      const color=String(item.rarity).toUpperCase()==='LEGENDARY'?'#ffe0a1':palette[element]||'#d3c5ff';
+      const textX=panelX+76;
+      const textWidth=panelWidth-110;
+      drawElement(element,panelX+26,top+6,38);
+      drawText(item.title||'Milestone',textX,top+21,{font:'bold 14px OcarlizSans, Arial, sans-serif',color:'#f5f8ff',maxWidth:textWidth});
+      drawText(String(item.rarity||'COMMON').toUpperCase()+' · '+(item.progress||0)+'/'+(item.goal||0),textX,top+39,{font:'10px OcarlizSans, Arial, sans-serif',color,maxWidth:textWidth});
+      const description=wrapText(item.description||'','10px OcarlizSans, Arial, sans-serif',textWidth,1)[0]||'';
+      if(description)drawText(description,textX,top+52,{font:'10px OcarlizSans, Arial, sans-serif',color:'#c2d5e6',maxWidth:textWidth});
+      drawBar(textX,top+61,textWidth-12,percentage(item.progress,item.goal),color,6);
+    });
+
+    const chainTop=676;
+    ctx.save();ctx.strokeStyle='rgba(216,190,142,.38)';ctx.beginPath();ctx.moveTo(panelX+24,chainTop-7);ctx.lineTo(panelX+panelWidth-24,chainTop-7);ctx.stroke();ctx.restore();
+    drawText('WORK CHAIN · '+(Array.isArray(chain.steps)?chain.steps.length:0)+' / 4',panelX+28,chainTop+16,{font:'bold 14px OcarlizSans, Arial, sans-serif',color:'#f5dfb0',maxWidth:panelWidth-56});
+    const stepNames=['COMMAND','AI','GAME','CLAIM'];
+    const completedSteps=new Set(Array.isArray(chain.steps)?chain.steps.map(step=>String(step).toLowerCase()):[]);
+    stepNames.forEach((name,index)=>{
+      const x=panelX+27+index*109;
+      const done=completedSteps.has(name.toLowerCase());
+      ctx.save();ctx.beginPath();ctx.roundRect(x,chainTop+28,98,28,9);ctx.fillStyle=done?'rgba(48,139,119,.45)':'rgba(8,30,58,.86)';ctx.fill();ctx.strokeStyle=done?'rgba(112,236,194,.72)':'rgba(173,211,240,.28)';ctx.stroke();ctx.restore();
+      drawText((done?'✓ ':'')+name,x+49,chainTop+47,{font:'bold 10px OcarlizSans, Arial, sans-serif',color:done?'#a1efcb':'#bfd5e9',align:'center',maxWidth:92});
+    });
+    drawBar(panelX+28,chainTop+68,panelWidth-56,Number(chain.percent)||0,'#68d8ed',7);
+    drawText('NEXT · '+String(chain.nextStep||'command').toUpperCase(),panelX+28,chainTop+92,{font:'10px OcarlizSans, Arial, sans-serif',color:'#c7dded',maxWidth:panelWidth-56});
+
+    drawText('OCARLIZ BOT · QUEST JOURNAL · LIVE PROGRESSION SNAPSHOT',800,866,{font:'bold 12px OcarlizSans, Arial, sans-serif',color:'#e2edf7',align:'center',maxWidth:1100});
+    drawText('MISSIONS / ACHIEVEMENTS / REWARDS / COMMUNITY',800,887,{font:'10px OcarlizSans, Arial, sans-serif',color:'#b3cce1',align:'center',maxWidth:900});
     return canvas.toBuffer('image/png');
   }
 

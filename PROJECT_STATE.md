@@ -344,3 +344,35 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #52510930031 for implementation commit `10e2cf4eec1ff5364778537e0abb77290035647c` completed **success**. `npm ci` passed; `npm run check` reported 118/118 JavaScript files; `npm test` passed 257 root tests and 150 embedded NEXORA Engine tests (407 total); Python source compilation passed; Python foundation tests ran 9 tests with 8 passed and 1 skipped because the optional PyTorch extra is not installed.
 - The first CI attempt (#52510670798) failed at `npm run check` due to an over-escaped branch-regex delimiter. The branch validation was rewritten to validate components independently and the log limit was simplified to a decimal digit class before the successful run.
 - Termux WhatsApp runtime verification remains pending.
+
+
+## Quest Journal image dashboard and bookmark list correction — 29 December 2026
+
+### Root cause
+- The .quest native single_select list contained 11 rows. The list ceiling is 10, allowing the interactive message body/footer to appear while the list control itself was not rendered by the client.
+- The Quest overview did not call CanvasService and did not pass an image to ctx.reply; no dashboard PNG was generated or sent.
+- The shared native-flow text fallback omitted section labels, row descriptions, and the branded footer.
+
+### Implemented
+- Reduced the navigation to exactly 10 dotted choices in three bookmark-labelled sections. The redundant .quest overview row is omitted because the user is already viewing the overview; help, catalogs, rewards, statistics, achievement, work chain, and group leaderboard remain included.
+- The visible control is titled 🔖 QUEST MENU. Each row includes a detailed description and retains its dotted command ID.
+- Added a text-free fantasy RPG SVG shell and an eight-element SVG sprite sheet. CanvasService.questJournal composes them with live player data and progress bars into a 1600 × 900 PNG.
+- The overview now sends the generated PNG as a standard image message, followed by a separate native-flow list message. This keeps image delivery independent of native-flow image support.
+- Improved shared list fallback text to retain the bookmark title, section headings, row descriptions, dotted IDs, and footer.
+- Existing text summaries remain available when Canvas rendering is unavailable. QuestEngine data, storage, and progression calculations are unchanged.
+
+### Changed files
+- assets/quest/quest-journal-shell.svg
+- assets/quest/elements.svg
+- assets/quest/README.md
+- src/services/canvas-service.js
+- src/plugins/user/quest.js
+- src/core/command-context.js
+- test/quest-command.test.js
+- test/quest-journal-canvas.test.js
+- test/quest-menu-fallback.test.js
+- PROJECT_STATE.md
+
+### Verification
+- Added regression tests for exact list size, bookmark title/sections, row descriptions, image/menu delivery sequence, Canvas PNG dimensions, SVG dimensions, and readable fallback text.
+- GitHub Actions verification is pending. Android WhatsApp rendering and live Termux runtime delivery remain unverified until the user pulls and tests the change.

@@ -154,14 +154,23 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     if (button.name === 'single_select') {
       try {
         const params = JSON.parse(button.buttonParamsJson);
+        if (params.title) fallbackLines.push('🔖 ' + params.title);
         for (const section of params.sections || []) {
-          for (const item of section.rows || []) fallbackLines.push('› ' + item.title + ': ' + item.id);
+          if (section.title) fallbackLines.push('▸ ' + section.title);
+          for (const item of section.rows || []) {
+            fallbackLines.push('› ' + item.title
+              + (item.description ? '\n  ' + item.description : '')
+              + (item.id ? '\n  ID: ' + item.id : ''));
+          }
         }
-      } catch {}
+      } catch (error) {
+        app.logger.warn({ err: error }, 'Native-flow list could not be formatted for text fallback');
+      }
     }
   }
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
   for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
+  if (options.footer) fallbackLines.push(String(options.footer));
   const fallbackText = fallbackLines.join('\n\n');
   const content = options.image && !highQualityImageSent && !textOnlyFallback
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
