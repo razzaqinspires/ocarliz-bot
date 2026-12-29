@@ -184,6 +184,30 @@ export class MessageHandler {
       return;
     }
 
+    // Give the owner a private, non-secret diagnostic when the Ebot self-chat
+    // is locked in PUBLIC mode. Never echo or log the submitted recovery value.
+    const isTrustedSelfChat = isTrustedEbotSelfChat(serialized);
+    if (isTrustedSelfChat && access.mode === 'public' && access.ebotEnabled === false) {
+      const recoveryConfigured = Boolean(String(this.app.config.ebotRecoveryCode || '').trim());
+      this.app.logger?.warn?.({
+        component: 'access-mode',
+        mode: access.mode,
+        recoveryConfigured,
+        recoveryMatched: false,
+        textLength: String(serialized.text || '').length
+      }, 'Ebot self-chat is locked; recovery code was not accepted');
+      if (serialized.text) {
+        await sock.sendMessage(serialized.chatId, {
+          text: recoveryConfigured
+            ? 'Ebot masih dinonaktifkan dalam mode PUBLIC. Kode pemulihan tidak cocok dengan OCARLIZ_EBOT_RECOVERY_CODE di .env. Periksa konfigurasi lokal; nilai rahasia tidak ditampilkan.'
+            : 'Ebot masih dinonaktifkan dalam mode PUBLIC. OCARLIZ_EBOT_RECOVERY_CODE belum diatur di .env. Atur kode rahasia lokal, restart bot, lalu kirim kode itu melalui self-chat Ebot.'
+        }, { quoted: message }).catch(error => {
+          this.app.logger?.warn?.({ err: error }, 'Could not send Ebot recovery diagnostic');
+        });
+      }
+      return;
+    }
+
     // Group metadata and contact identity must be captured even when access-mode
     // later rejects the message. Interactive commands must not wait on contact IO.
     let group = null;
