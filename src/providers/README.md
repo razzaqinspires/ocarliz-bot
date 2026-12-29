@@ -88,6 +88,15 @@ export default {
 - Health/cooldown disimpan di JSON database \`feature-provider-state\`.
 - \`.providers\` (owner-only) menampilkan active/intake/health, \`.providers reload\` memindai folder, dan \`.providers reset <id>\` menghapus health provider aktif yang baru diperbaiki.
 
-## Intake Fizzo Novel — Rin imup
+## Active provider: Fizzo Novel — Rin imup
 
-Metadata dari tim telah dicatat di \`fizzo-novel/rin-imup/provider.json\`. Endpoint kode yang disediakan tidak dapat diambil dari lingkungan integrasi ini dan README belum tersedia sebagai file yang dapat diaudit. Provider tetap \`pending-review\`, tanpa entry JavaScript executable. \`watermarkPolicy: preserve\` dicatat; pelestarian watermark belum dapat diverifikasi sampai script dan README asli diperiksa.
+- Provider ID: fizzo-novel-rin-imup
+- Feature key: fizzo.novel.catalog
+- Version tag: v1
+- Source/team: Rin imup; https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m
+- Base: https://www.fizzo.org
+- Public actions: .fizzo detail <book_id/link share> and .fizzo chapters <book_id/link share> [--limit 1-23].
+- The adapter converts the supplied CommonJS sample into the repository's ESM provider contract and uses Node.js Fetch; no Axios/Cheerio dependency was added.
+- The original creator hash was checked and resolves to Rin imup. The adapter retains the creator/source attribution.
+- Only public book metadata and up to 23 preview chapter titles are returned. It does not fetch chapter body text, sign into a Fizzo account, modify covers, or remove/alter any watermark.
+- The original code endpoint/API could not be reached from the development environment, so live upstream response compatibility still requires a device-side smoke test. The provider is approved based on source review and local mock-based regression tests, not a claim of live API success.

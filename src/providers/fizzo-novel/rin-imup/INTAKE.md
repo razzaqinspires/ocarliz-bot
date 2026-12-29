@@ -1,13 +1,27 @@
 # Fizzo Novel — Team Rin imup
 
-- Creator/team: Rin imup
-- Base: https://www.fizzo.org
-- Supplied code endpoint: https://apiii-xrina.my.id/gist/Ymmaaiyx
-- Watermark requirement: preserve; do not remove or replace.
-- README: required but not available as an inspectable file.
+## Intake review completed
 
-## Intake status
+- Creator: Rin imup
+- Base URL: https://www.fizzo.org
+- Source attribution: https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m
+- Supplied module: CommonJS sample pasted by the project owner in the OCARLIZ development conversation.
+- Watermark requirement: preserve. This module does not modify covers or remove watermarks.
+- Review result: adapted into the OCARLIZ ESM Feature Provider contract.
 
-Pending review. The supplied endpoint could not be retrieved from this environment, so the script and README have not been inspected. No executable \`index.js\` has been created and this provider is not active.
+## Source review findings
 
-Provide the actual JavaScript source and README before approval. Review imports, network destinations, credentials, output paths, file limits, error mapping, watermark logic, and usage terms. Adapt to the provider contract, calculate its SHA-256 digest, then explicitly approve the manifest.
+- The supplied code uses the public Fizzo share metadata endpoint /i18n_novel/book/land_page_info/v:version/, with book_id and aid=4171.
+- The source uses Axios, imports Cheerio without using it, and exposes detail and chapters actions. The OCARLIZ adapter uses native Fetch and no new dependency.
+- The obfuscated creator check was decoded and its checksum verified. The creator value is Rin imup.
+- Only public book metadata and preview chapter titles are returned. Chapter body content is not retrieved.
+- Share URL input is restricted to HTTPS fizzo.org / www.fizzo.org hosts, and book IDs remain strings to preserve all digits.
+- Retry, timeout, response-size, HTTP status, malformed JSON, and cancellation handling were added.
+
+## Activation
+
+Approved as provider fizzo-novel-rin-imup, feature fizzo.novel.catalog, version 1.0.0, tag v1. The manifest pins the entry file with SHA-256 integrity. Only approved+enabled modules are loaded by FeatureProviderEngine.
+
+## Remaining verification
+
+The development environment could not reach the Fizzo upstream endpoint. Local regression tests use mocked responses and cover parsing, data mapping, 23-title cap, retry-after handling, network failure, malformed JSON, and command routing. Actual upstream response compatibility must still be checked through Termux using a valid public share link.

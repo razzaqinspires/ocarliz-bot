@@ -461,3 +461,34 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - The first CI run #52534324917 passed npm ci, npm run check, and 270/271 root tests. The sole failure was the watcher regression test: it wrote a new provider folder before Chokidar emitted its initial ready event.
 - Updated the regression test to wait for the watcher ready event before creating the provider folder. Application watcher code was not weakened or delayed; this makes the test deterministic and verifies monitoring after initialization.
 - Fresh CI verification is pending for this test correction.
+
+
+## Fizzo Novel public catalog provider — 29 December 2026
+
+### Implemented
+- Promoted the previously pending Fizzo Novel / Rin imup intake to an approved ESM provider after reviewing the source pasted by the project owner.
+- Added provider service src/services/fizzo-novel-service.js, provider adapter src/providers/fizzo-novel/rin-imup/index.js, and public plugin command src/plugins/user/fizzo.js.
+- Added .fizzo detail <book_id/link share> for public title, author, synopsis, cover URL, language, categories, preview count, and share URL.
+- Added .fizzo chapters <book_id/link share> [--limit 1-23] for public preview chapter titles and item IDs. The maximum is 23 titles; chapter body text is not retrieved or returned.
+- Preserved the source attribution and creator identity. The obfuscated creator hash was decoded and verified as Rin imup.
+- Converted the source from CommonJS/Axios to the repository's ESM provider contract and built-in Node.js Fetch. Removed the source's unused Cheerio import; no new dependencies or lockfile changes were made.
+- Preserved cover URLs as metadata. No image processing, watermark removal, login, cookies, API key, or private session is involved.
+- Added bounded fetch timeout, network retry, limited Retry-After retry, response-size limit, Fizzo URL validation, strict book-ID validation, malformed JSON handling, and typed upstream errors for Feature Provider Engine health/cooldown.
+- Updated the Fizzo manifest to approved+enabled and SHA-256 pinned; documented commands, endpoint, source review, watermark policy, and runtime verification boundary.
+
+### Files changed
+- src/services/fizzo-novel-service.js
+- src/providers/fizzo-novel/rin-imup/index.js
+- src/providers/fizzo-novel/rin-imup/provider.json
+- src/providers/fizzo-novel/rin-imup/README.md
+- src/providers/fizzo-novel/rin-imup/INTAKE.md
+- src/plugins/user/fizzo.js
+- src/providers/README.md
+- test/fizzo-novel-service.test.js
+- test/fizzo-command.test.js
+- PROJECT_STATE.md
+
+### Verification
+- Added mocked-API tests for exact creator/source attribution, numeric and share-URL ID parsing, public detail mapping, 23-chapter cap, Retry-After, upstream not-found, malformed JSON, bounded network retry, provider checksum, and .fizzo command formatting/routing.
+- npm ci, npm run check, npm test, and GitHub Actions for the implementation commit are pending.
+- Live Fizzo upstream endpoint access could not be verified from the development environment. Termux smoke testing with a valid public Fizzo share link remains pending; CI will only prove the mocked/local behavior, not current availability of Fizzo's public website endpoint.
