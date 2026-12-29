@@ -216,3 +216,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `npm ci`, `npm run check`, and `npm test` all passed.
 - CI does not run Instagram login, media download, queue production mutation, or publication.
 - The user's existing Termux checkout has not yet pulled this repair. Next action: fetch/fast-forward the branch, run `npm run nexora:setup` to add only missing source files, then run `npm test` again. Confirm the selected engine path contains the copied session without displaying its contents.
+
+
+## Owner eval and PN/LID identity hardening — 29 December 2026
+
+- Owner JavaScript eval output is now sent through one plain-text WhatsApp message. The previous 3,500-character chunk loop and interactive-message wrapper are removed from successful eval results; send failures are logged without automatic resend to avoid duplicate delivery.
+- Outbound self-chat echo suppression now keys by the returned WhatsApp message ID rather than the exact chat JID, so PN/LID routing aliases cannot cause a bot reply to be processed again as a fresh owner command. The send wrappers associate the message ID with its pre-send echo reservation.
+- Sender identity resolution prefers `@s.whatsapp.net` from `participantPn`, `participantAlt`, `remoteJidPn`, or `remoteJidAlt`, while preserving the original `remoteJid` as the transport target. The bot identity resolver prefers the PN exposed through `sock.user.id` or `sock.user.phoneNumber` and retains LID as an alias.
+- If a sender is initially available only as a LID, message handling now attempts the stored LID-to-PN mapping and Baileys' cached mapping before owner authorization. Existing LID-keyed user profiles are copied to the PN key when needed; the legacy record is retained.
+- Added regression coverage for PN-first sender resolution, bot self-chat alias detection, cross-alias echo suppression, single-message full eval output, and legacy LID profile migration.
+- GitHub source updates are committed to `fix/nexora-local-engine-bootstrap`. GitHub Actions and Termux runtime verification are pending; do not treat the changes as runtime-verified until both are checked.
