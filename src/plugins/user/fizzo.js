@@ -155,12 +155,16 @@ function helpText(prefix = '.', topic = '') {
     '*FIZZO NOVEL · PUBLIC CATALOG*',
     usage,
     '',
-    'Tanpa flag: detail novel.',
-    '--chapters: daftar judul bab preview.',
-    '--list: daftar interaktif judul dan ID bab dengan CTA Copy.',
-    '--limit: batas 1 sampai 23 judul jika mode chapters aktif.',
+    'Tanpa input: cari novel publik yang share page-nya terindeks.',
+    'Keyword: cari judul atau tema novel pada indeks web publik.',
+    'Book ID/link: buka detail novel, CTA Copy Book ID, dan shortcut Daftar Bab.',
+    '--list: daftar judul bab dan Chapter ID dengan CTA Copy.',
+    '--chapters: preview teks judul bab.',
+    '--page: pindah halaman hasil pencarian atau Fizzo List.',
+    '--limit: batas 1 sampai 23 bab pada mode chapter.',
     '',
-    'Gunakan .fizzo help input, .fizzo help chapters, atau .fizzo help source.'
+    'Hasil pencarian hanya link share Fizzo publik yang terindeks, bukan katalog internal lengkap.',
+    'Gunakan .fizzo help input, .fizzo help list, atau .fizzo help source.'
   ].join('\n');
 }
 
@@ -339,7 +343,7 @@ export function extractFizzoBookCandidates(results = []) {
         const url = new URL(raw);
         const host = url.hostname.toLowerCase();
         const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
-        if (!['fizzo.org', 'www.fizzo.org'].includes(host)
+        if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(host)
           || url.pathname !== '/page/share/'
           || !/^[0-9]{10,30}$/.test(id)) continue;
         bookId = id;
