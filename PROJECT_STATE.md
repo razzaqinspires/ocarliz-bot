@@ -341,4 +341,6 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI run for the first implementation commit `a948f5ee9a4e343b33121a137598e48a41e939fe` failed at `npm run check` because the newly added branch regex contained an over-escaped slash and was syntactically invalid. The job log confirmed the failure at `src/services/owner-cli.js:95`; later jobs were skipped.
 - Corrected branch validation to validate each path component separately, avoiding escaped-slash regex syntax.
 - Corrected the bounded log-count matcher to accept decimal digits from 1 through 20.
-- A fresh CI run for the corrected branch commit is required before marking this task verified.
+- GitHub Actions run #52510930031 for implementation commit `10e2cf4eec1ff5364778537e0abb77290035647c` completed **success**. `npm ci` passed; `npm run check` reported 118/118 JavaScript files; `npm test` passed 257 root tests and 150 embedded NEXORA Engine tests (407 total); Python source compilation passed; Python foundation tests ran 9 tests with 8 passed and 1 skipped because the optional PyTorch extra is not installed.
+- The first CI attempt (#52510670798) failed at `npm run check` due to an over-escaped branch-regex delimiter. The branch validation was rewritten to validate components independently and the log limit was simplified to a decimal digit class before the successful run.
+- Termux WhatsApp runtime verification remains pending.
