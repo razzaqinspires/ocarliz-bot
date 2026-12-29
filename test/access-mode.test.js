@@ -109,31 +109,6 @@ test('Ebot self-chat recognizes PN/LID aliases and uses PN as bot identity', () 
 });
 
 
-test('Ebot self-chat recognizes PN/LID aliases and uses PN as bot identity', () => {
-  const sock = {
-    user: {
-      id: '123456789012345@lid',
-      phoneNumber: '6281234567890',
-      lid: '123456789012345@lid'
-    }
-  };
-  const outgoingSelfChat = {
-    key: {
-      fromMe: true,
-      remoteJid: '6281234567890@s.whatsapp.net',
-      remoteJidAlt: '123456789012345@lid'
-    }
-  };
-
-  assert.equal(isEbotSelfMessage(outgoingSelfChat, sock), true);
-  assert.deepEqual(resolveBotIdentity(sock), {
-    senderId: '6281234567890@s.whatsapp.net',
-    senderLid: '123456789012345@lid',
-    senderPn: '6281234567890@s.whatsapp.net',
-    senderAlternate: '123456789012345@lid'
-  });
-});
-
 
 test('bot identity never returns LID as canonical sender when PN is unavailable', () => {
   assert.deepEqual(resolveBotIdentity({
