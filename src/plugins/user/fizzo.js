@@ -1,4 +1,5 @@
 import { FizzoNovelError, parseFizzoBookId } from '../../services/fizzo-novel-service.js';
+import { googleSearch } from '../../services/google-search.js';
 
 const MAX_LIMIT = 23;
 const FOOTER = 'OCARLIZ BOT · FIZZO NOVEL · RIN IMUP';
@@ -11,6 +12,7 @@ export function parseFizzoCommandArgs(args = []) {
   let limit = MAX_LIMIT;
   let hasLimit = false;
   let list = false;
+  let catalog = tokens.length === 0 || ['list', 'search'].includes(String(tokens[0] || '').toLowerCase()) || ['--page', '--page='].some(flag => String(tokens[0] || '').startsWith(flag));
   let copyId = '';
   let openId = '';
   let page = 1;
@@ -24,6 +26,9 @@ export function parseFizzoCommandArgs(args = []) {
       help = true;
       helpTopic = String(tokens[1] || '').toLowerCase();
       tokens.splice(0, Math.min(2, tokens.length));
+    } else if (first === 'list' || first === 'search') {
+      catalog = true;
+      tokens.shift();
     } else if (first === 'detail') {
       legacyAction = true;
       tokens.shift();
@@ -57,7 +62,8 @@ export function parseFizzoCommandArgs(args = []) {
       const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
       if (raw === undefined || !/^\d+$/.test(String(raw))) { error = 'Nilai --page harus berupa angka positif.'; break; }
       page = Number(raw); hasPage = true;
-      if (page < 1 || page > 4) { error = 'Halaman Fizzo List tersedia dari 1 sampai 4.'; break; }
+      const maxPage = catalog ? 20 : 4;
+      if (page < 1 || page > maxPage) { error = catalog ? 'Halaman katalog tersedia dari 1 sampai 20.' : 'Halaman Fizzo List tersedia dari 1 sampai 4.'; break; }
       continue;
     }
     if (token === '--limit' || token.startsWith('--limit=')) {
@@ -83,7 +89,8 @@ export function parseFizzoCommandArgs(args = []) {
 
   if (help && positional.length) error = 'Mode bantuan tidak menerima ID novel.';
   if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters atau --list.';
-  if (hasPage && !list) error = '--page hanya digunakan bersama --list.';
+  if (positional.length && !catalog && !/^\d{10,30}$/.test(positional[0]) && !/^https?:\/\//i.test(positional[0])) catalog = true;
+  if (hasPage && !list && !catalog) error = '--page hanya digunakan bersama katalog atau --list.';
   if (copyId && (list || action === 'chapters' || hasLimit || hasPage || openId)) error = '--copy tidak dapat digabung dengan mode daftar, buka, atau batas preview.';
   if (openId && (list || action === 'chapters' || hasLimit || hasPage || copyId)) error = '--open hanya digunakan bersama Book ID dan satu Chapter ID.';
   if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
@@ -92,13 +99,13 @@ export function parseFizzoCommandArgs(args = []) {
   }
 
   return {
-    action, input: positional.join(' ').trim(), limit, list, copyId, openId, page,
+    action, input: positional.join(' ').trim(), limit, list, catalog, copyId, openId, page,
     help, helpTopic, error, legacyAction
   };
 }
 
 function helpText(prefix = '.', topic = '') {
-  const usage = prefix + 'fizzo <book_id/link> [--list|--chapters] [--limit 1-23] [--page n]';
+  const usage = prefix + 'fizzo [keyword|book_id/link] [--page n] [--list|--chapters] [--limit 1-23]';
   if (topic === 'chapters') {
     return [
       '*FIZZO NOVEL · CHAPTER PREVIEW*',
@@ -134,8 +141,8 @@ function helpText(prefix = '.', topic = '') {
       '*FIZZO NOVEL · INPUT GUIDE*',
       usage,
       '',
-      'Masukkan ID angka atau link share dari fizzo.org.',
-      'Tanpa flag, bot menampilkan detail novel.',
+      'Masukkan kata kunci/judul untuk mencari link share Fizzo yang terindeks, atau masukkan Book ID/link share.',
+      'Tanpa input, bot menampilkan pencarian novel populer yang terindeks.',
       'Dengan --chapters, bot menampilkan judul bab preview. Dengan --list, bot menampilkan judul dan ID bab interaktif.',
     'Kirim .fizzo <chapter_id> untuk membuka aksi bab yang sudah dipilih dari Fizzo List.'
     ].join('\n');
@@ -306,6 +313,80 @@ function validStoredChapter(record, chapterId, now = Date.now()) {
   }
 }
 
+
+function extractFizzoBookCandidates(results = []) {
+  const found = [];
+  const seen = new Set();
+  const sharePattern = /https?:\/\/(?:www\.)?fizzo\.org\/page\/share\/(?:[^\s<>"')\]]*)?/gi;
+  for (const result of results) {
+    const sources = [result.url, result.snippet, result.description].filter(Boolean);
+    const urls = [];
+    for (const source of sources) {
+      for (const match of String(source).matchAll(sharePattern)) {
+        const candidate = match[0].replace(/[.,;!?]+$/, '');
+        urls.push(candidate);
+      }
+      if (String(source).includes('bid=')) urls.push(String(source));
+    }
+    let bookId = '';
+    let shareUrl = '';
+    for (const raw of urls) {
+      try {
+        const url = new URL(raw);
+        const host = url.hostname.toLowerCase();
+        const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
+        if (!['fizzo.org', 'www.fizzo.org'].includes(host)
+          || url.pathname !== '/page/share/'
+          || !/^[0-9]{10,30}$/.test(id)) continue;
+        bookId = id;
+        shareUrl = 'https://www.fizzo.org/page/share/?bid=' + id;
+        break;
+      } catch {}
+    }
+    if (!bookId || seen.has(bookId)) continue;
+    seen.add(bookId);
+    found.push({
+      bookId,
+      shareUrl,
+      title: String(result.title || 'Novel Fizzo').replace(/[\r\n]+/g, ' ').slice(0, 100),
+      description: String(result.snippet || result.description || '').replace(/[\r\n]+/g, ' ').slice(0, 140)
+    });
+  }
+  return found;
+}
+
+function fizzoCatalogButton(items, page, hasNext, query = '') {
+  const rows = items.map((item, index) => ({
+    header: 'BOOK ' + String((page - 1) * 6 + index + 1).padStart(2, '0') + ' · PUBLIC SHARE LINK',
+    title: String(item.title || 'Novel Fizzo').slice(0, 72),
+    description: 'BOOK ID: ' + item.bookId + (item.description ? ' · ' + item.description : ''),
+    id: '.fizzo ' + item.bookId
+  }));
+  if (page > 1) rows.push({
+    header: 'NAVIGATION · PREVIOUS PAGE',
+    title: '← Halaman sebelumnya',
+    description: 'Kembali ke halaman ' + (page - 1) + '.',
+    id: '.fizzo ' + (query || 'list') + ' --page ' + (page - 1)
+  });
+  if (hasNext) rows.push({
+    header: 'NAVIGATION · NEXT PAGE',
+    title: 'Halaman berikutnya →',
+    description: 'Lanjutkan pencarian pada halaman ' + (page + 1) + '.',
+    id: '.fizzo ' + (query || 'list') + ' --page ' + (page + 1)
+  });
+  return {
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: 'Fizzo Book Catalog · Pilih Novel',
+      sections: [{
+        title: '01 · PUBLIC BOOK ID DIRECTORY',
+        highlight_label: 'SEARCH RESULTS · PAGE ' + page,
+        rows
+      }]
+    })
+  };
+}
+
 function chapterCopyButton(itemId) {
   return { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: 'Copy Chapter ID', id: 'copy_fizzo_chapter_id', copy_code: itemId }) };
 }
@@ -333,8 +414,8 @@ export default {
   aliases: ['fizzonovel'],
   category: 'SEARCH',
   commandCategories: { fizzo: 'SEARCH' },
-  usage: '<book_id/link> [--list|--chapters] [--limit 1-23] [--page n]',
-  description: 'Katalog publik Fizzo: detail novel dan judul bab preview dengan landscape card, button list, dan Fizzo Studio.',
+  usage: '[keyword|book_id/link] [--page n] [--list|--chapters] [--limit 1-23]',
+  description: 'Cari link share dan Book ID Fizzo yang terindeks, buka detail novel, dan jelajahi daftar bab dengan paginasi.',
   capabilities: ['network', 'render'],
   complexity: 3,
   cooldown: 10,
@@ -439,16 +520,75 @@ export default {
       if (stored) await chapterIndex.delete(parsed.input);
     }
 
-    if (!parsed.input) {
-      return renderAndReply([
-        '*FIZZO NOVEL · PUBLIC CATALOG*',
-        'Creator: Rin imup',
-        'Pilih panduan dari daftar interaktif, atau kirim ID/link novel untuk membuka katalog.',
-        '',
-        'Format: .fizzo <book_id/link> [--chapters] [--limit 1-23]',
-        '',
-        'Satu command utama · dua mode data publik · watermark preserved.'
-      ].join('\n'), { mode: 'catalog' });
+    if (parsed.catalog || !parsed.input) {
+      const query = parsed.input.trim();
+      const searchQuery = 'site:www.fizzo.org/page/share/ ' + (query || 'novel populer Indonesia');
+      try {
+        await ctx.react('🔎');
+        const search = ctx.app.googleSearch || googleSearch;
+        const found = await search(searchQuery, {
+          mode: 'web',
+          provider: 'auto',
+          limit: 20,
+          page: parsed.page,
+          timeoutMs: 12_000
+        });
+        const candidates = extractFizzoBookCandidates(found.results || []);
+        const pageItems = candidates.slice(0, 6);
+        const hasNext = Boolean(found.meta?.hasNextPage && candidates.length > 0);
+        const message = pageItems.length
+          ? [
+            '*FIZZO NOVEL · BOOK DISCOVERY*',
+            'Kata kunci: ' + (query || 'Novel populer Indonesia'),
+            'Halaman: ' + parsed.page,
+            'Book ID ditemukan: ' + pageItems.length,
+            '',
+            'Setiap baris menampilkan judul dan Book ID dari halaman share Fizzo yang terindeks.',
+            'Pilih novel untuk membuka detail, menyalin Book ID, atau masuk ke daftar bab.'
+          ].join('\n')
+          : [
+            '*FIZZO NOVEL · BOOK DISCOVERY*',
+            'Kata kunci: ' + (query || 'Novel populer Indonesia'),
+            '',
+            'Belum ditemukan halaman share Fizzo yang memuat Book ID valid pada hasil indeks web ini.',
+            'Coba kata kunci lain atau kirim Book ID/link share Fizzo secara langsung.',
+            'Catatan: ini pencarian indeks web publik, bukan katalog internal lengkap Fizzo.'
+          ].join('\n');
+        return renderAndReply(message, {
+          cardMode: 'list',
+          mode: 'catalog',
+          title: query || 'FIZZO BOOK DISCOVERY',
+          items: pageItems.map((item, index) => ({
+            no: (parsed.page - 1) * 6 + index + 1,
+            title: item.title,
+            itemId: item.bookId
+          })),
+          page: parsed.page,
+          pageCount: hasNext ? parsed.page + 1 : parsed.page,
+          nativeButtons: pageItems.length
+            ? [fizzoCatalogButton(pageItems, parsed.page, hasNext, query)]
+            : [menuButton()],
+          quickReplies: [
+            { text: 'Cari Novel Fizzo', id: '.fizzo' },
+            ...(query ? [{ text: 'Cari Kata Kunci', id: '.fizzo ' + query }] : [])
+          ],
+          urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+        });
+      } catch (error) {
+        ctx.app.logger.warn({ err: error, page: parsed.page }, 'Fizzo public web discovery failed');
+        return renderAndReply([
+          '*FIZZO NOVEL · DISCOVERY UNAVAILABLE*',
+          'Pencarian link share publik sedang tidak tersedia.',
+          'Kirim Book ID/link share untuk membuka detail secara langsung.',
+          'Sumber: https://www.fizzo.org/'
+        ].join('\n'), {
+          mode: 'error',
+          title: 'DISCOVERY UNAVAILABLE',
+          nativeButtons: [menuButton()],
+          quickReplies: [{ text: 'Coba lagi', id: '.fizzo' }],
+          urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+        });
+      }
     }
 
     const providers = ctx.app.featureProviders;
@@ -519,12 +659,26 @@ export default {
           category: item.category || null
         }))
       }, 'Fizzo Novel command completed');
+      if (parsed.action === 'detail') {
+        return renderAndReply(message, {
+          mode: parsed.action,
+          title: data.title,
+          author: data.author,
+          category: data.category,
+          chapterCount: data.totalChaptersPreview,
+          synopsis: data.synopsis,
+          bookId: data.bookId,
+          nativeButtons: [copyValueButton('Copy Book ID', 'copy_fizzo_book_id', data.bookId)],
+          quickReplies: [{ text: 'Daftar Bab', id: '.fizzo ' + data.bookId + ' --list' }],
+          urlButtons: [{ text: 'Buka di Fizzo', url: data.url }]
+        });
+      }
       return renderAndReply(message, {
         mode: parsed.action,
         title: data.title,
         author: data.author,
         category: data.category,
-        chapterCount: parsed.action === 'chapters' ? data.total : data.totalChaptersPreview,
+        chapterCount: data.total,
         synopsis: data.synopsis,
         bookId: data.bookId,
         limit: parsed.limit
