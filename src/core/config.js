@@ -100,6 +100,8 @@ export const config = freeze({
   timezone: raw.timezone,
   deployment: freeze({ isVercel }),
   pairingNumber,
+  // Secret recovery code is supplied only through local environment/private config.
+  ebotRecoveryCode: String(process.env.OCARLIZ_EBOT_RECOVERY_CODE ?? privateSettings.ebotRecoveryCode ?? '').trim(),
   sessionIds: freeze([...new Set(raw.sessionIds.map(value => value.trim()).filter(Boolean))]),
   authDir: resolve(raw.authDir),
   host: raw.host,
