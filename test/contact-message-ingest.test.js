@@ -64,7 +64,7 @@ test('group metadata and member identity are indexed before the access-mode gate
 
   assert.deepEqual(ensuredGroups, [groupId]);
   assert.equal(captured.length, 1);
-  assert.equal(captured[0].identity.id, '123456789012345@lid');
+  assert.equal(captured[0].identity.id, '6282222222222@s.whatsapp.net');
   assert.equal(captured[0].identity.phoneNumber, '6282222222222@s.whatsapp.net');
   assert.equal(captured[0].options.source, 'group');
   assert.equal(captured[0].options.groupId, groupId);
