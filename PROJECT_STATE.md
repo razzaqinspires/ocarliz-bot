@@ -490,5 +490,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - Added mocked-API tests for exact creator/source attribution, numeric and share-URL ID parsing, public detail mapping, 23-chapter cap, Retry-After, upstream not-found, malformed JSON, bounded network retry, provider checksum, and .fizzo command formatting/routing.
-- npm ci, npm run check, npm test, and GitHub Actions for the implementation commit are pending.
+- GitHub Actions run #52538477035 on implementation commit `4d698562b6018f274ee65c6d4977f2c2dc2cf8a9` completed **success**. `npm ci` passed; `npm run check` passed 124/124 JavaScript files; `npm test` passed 285/285 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- Fizzo regression tests use mocked Fetch responses and verify ID preservation, public metadata mapping, the 23-title limit, Retry-After retry, typed upstream failures, provider manifest integrity, and WhatsApp command routing. This is not proof of current live Fizzo API availability.
+- Live upstream access from the development environment could not be established. Termux smoke test with a valid Fizzo share link remains pending.
 - Live Fizzo upstream endpoint access could not be verified from the development environment. Termux smoke testing with a valid public Fizzo share link remains pending; CI will only prove the mocked/local behavior, not current availability of Fizzo's public website endpoint.
