@@ -862,26 +862,29 @@ export class MessageHandler {
     // A quoted participant may contain only a LID even though a PN mapping
     // exists. Resolve it before exposing m.quoted.sender/key.participant to
     // owner commands; keep the LID only when WhatsApp exposes no PN mapping.
-    if (rawQuotedParticipant?.endsWith('@lid')) {
+    const quotedSenderLid = rawQuotedParticipant?.endsWith('@lid')
+      ? rawQuotedParticipant
+      : (String(quotedSender || '').endsWith('@lid') ? quotedSender : null);
+    if (quotedSenderLid) {
       let mappedQuotedPn = null;
       try {
-        const mapping = this.app.databases.get('jid-mappings')?.get?.(rawQuotedParticipant);
+        const mapping = this.app.databases.get('jid-mappings')?.get?.(quotedSenderLid);
         mappedQuotedPn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
       } catch (error) {
-        this.app.logger?.debug?.({ err: error, quotedLid: rawQuotedParticipant }, 'Cached quoted LID-to-PN lookup failed');
+        this.app.logger?.debug?.({ err: error, quotedLid: quotedSenderLid }, 'Cached quoted LID-to-PN lookup failed');
       }
       if (!mappedQuotedPn && typeof sock.signalRepository?.lidMapping?.getPNForLID === 'function') {
         try {
           mappedQuotedPn = normalizePhoneJid(
-            await sock.signalRepository.lidMapping.getPNForLID(rawQuotedParticipant)
+            await sock.signalRepository.lidMapping.getPNForLID(quotedSenderLid)
           );
         } catch (error) {
-          this.app.logger?.debug?.({ err: error, quotedLid: rawQuotedParticipant }, 'Baileys quoted LID-to-PN lookup failed');
+          this.app.logger?.debug?.({ err: error, quotedLid: quotedSenderLid }, 'Baileys quoted LID-to-PN lookup failed');
         }
       }
       if (mappedQuotedPn) {
-        if (quotedSender === rawQuotedParticipant) quotedSender = mappedQuotedPn;
-        quotedParticipant = mappedQuotedPn;
+        if (quotedSender === quotedSenderLid) quotedSender = mappedQuotedPn;
+        if (rawQuotedParticipant === quotedSenderLid) quotedParticipant = mappedQuotedPn;
       }
     }
 
