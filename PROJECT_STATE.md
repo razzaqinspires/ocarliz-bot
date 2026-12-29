@@ -336,3 +336,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification
 - GitHub Actions verification is pending for the implementation commit.
 - Termux WhatsApp CLI execution remains pending; CI does not prove the linked WhatsApp command parser or installed Git/Node environment works on the user's device.
+
+### Owner CLI validation follow-up
+- CI run for the first implementation commit `a948f5ee9a4e343b33121a137598e48a41e939fe` failed at `npm run check` because the newly added branch regex contained an over-escaped slash and was syntactically invalid. The job log confirmed the failure at `src/services/owner-cli.js:95`; later jobs were skipped.
+- Corrected branch validation to validate each path component separately, avoiding escaped-slash regex syntax.
+- Corrected the bounded log-count matcher to accept decimal digits from 1 through 20.
+- A fresh CI run for the corrected branch commit is required before marking this task verified.

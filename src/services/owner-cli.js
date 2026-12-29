@@ -168,7 +168,7 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
       const limit = args[2];
       const remoteRef = args[3];
       const branch = remoteRef.startsWith('origin/') ? remoteRef.slice('origin/'.length) : '';
-      const safeLimit = /^-[1-9]\\d?$/.test(limit) && Number(limit.slice(1)) <= 20;
+      const safeLimit = /^-[1-9][0-9]?$/.test(limit) && Number(limit.slice(1)) <= 20;
       if (!safeLimit || !isSafeGitBranch(branch)) {
         return { error: 'Format Git log ditolak. Gunakan git log --oneline -1 sampai -20 origin/<branch>.' };
       }
