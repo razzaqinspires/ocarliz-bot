@@ -85,6 +85,7 @@ export class WebServer {
     server.use((req, res, next) => this.#rateLimit(req, res, next));
     server.use((req, res, next) => this.#protectQuickTunnel(req, res, next));
     server.use(express.json({ limit: '32kb' }));
+    server.get('/fizzo', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'fizzo.html')));
     server.use('/assets', express.static(ASSETS_DIR, { maxAge: '7d', immutable: true, fallthrough: false, dotfiles: 'deny', index: false }));
     server.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h', dotfiles: 'deny', index: 'index.html' }));
 

@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { CanvasService } from '../src/services/canvas-service.js';
+
+test('Fizzo landscape command card renders a 1600x900 PNG from SVG artwork', async () => {
+  const canvas = new CanvasService();
+  const image = await canvas.fizzoNovelCard({
+    mode: 'detail', title: 'Novel Test', author: 'Penulis', category: 'Fantasi',
+    chapterCount: 23, bookId: '7334240270306753786',
+    synopsis: 'Sinopsis publik untuk menguji render landscape card.'
+  });
+  assert.ok(Buffer.isBuffer(image));
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 1600);
+  assert.equal(image.readUInt32BE(20), 900);
+});
+
+test('Fizzo SVG shell and elemental icon atlas define landscape assets', async () => {
+  const shell = await readFile('assets/fizzo/fizzo-card-shell.svg', 'utf8');
+  const icons = await readFile('assets/fizzo/fizzo-elements.svg', 'utf8');
+  assert.match(shell, /width="1600" height="900"/);
+  assert.match(shell, /FIZZO NOVEL/);
+  assert.match(icons, /width="640" height="128"/);
+  assert.equal((icons.match(/<g transform=/g) || []).length, 5);
+});

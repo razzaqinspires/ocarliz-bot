@@ -494,3 +494,39 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Fizzo regression tests use mocked Fetch responses and verify ID preservation, public metadata mapping, the 23-title limit, Retry-After retry, typed upstream failures, provider manifest integrity, and WhatsApp command routing. This is not proof of current live Fizzo API availability.
 - Live upstream access from the development environment could not be established. Termux smoke test with a valid Fizzo share link remains pending.
 - Live Fizzo upstream endpoint access could not be verified from the development environment. Termux smoke testing with a valid public Fizzo share link remains pending; CI will only prove the mocked/local behavior, not current availability of Fizzo's public website endpoint.
+
+
+## Fizzo unified command, landscape card, and command directory reconstruction — 29 December 2026
+
+### Implemented
+- Reconstructed Fizzo into one canonical command: .fizzo <book_id/link> [--chapters] [--limit 1-23]. Default mode shows public novel detail; --chapters selects public chapter-title preview. Legacy .fizzo detail and .fizzo chapters remain accepted for compatibility but are not exposed as separate menu entries.
+- Bare .fizzo now returns one combined feature overview with a landscape Canvas PNG, native-flow single_select, populated section highlight_label values, quick reply, website URL button, and footer.
+- Detail, chapter-preview, and provider-error responses also receive dynamic landscape PNG cards via CanvasService.fizzoNovelCard().
+- Added dedicated Fizzo vector shell and icon atlas under assets/fizzo/, with SVG motifs for book, chapter, author, category, and source. Canvas renders runtime cards as 1600 × 900 PNG.
+- Added a responsive Fizzo Studio page at /fizzo, with public share-link validation, one-command builder, copy action, chapter preview controls, and official source links. The website does not call the Fizzo upstream endpoint from the visitor browser.
+- Reconstructed .menu directory behavior: one plugin equals one canonical menu entry. menuCommands and usage/query arguments are not expanded into separate entries. All native list sections now have non-empty highlight_label values; rows use dotted canonical command IDs and descriptions.
+- Updated Fizzo README, intake record, provider README, regression tests, and project state.
+
+### Files changed
+- src/plugins/system/menu.js
+- src/plugins/user/fizzo.js
+- src/services/canvas-service.js
+- src/web/web-server.js
+- src/web/public/fizzo.html
+- src/web/public/fizzo.css
+- src/web/public/fizzo.js
+- assets/fizzo/fizzo-card-shell.svg
+- assets/fizzo/fizzo-elements.svg
+- src/providers/README.md
+- src/providers/fizzo-novel/rin-imup/README.md
+- src/providers/fizzo-novel/rin-imup/INTAKE.md
+- test/menu-plugin.test.js
+- test/fizzo-command.test.js
+- test/fizzo-canvas.test.js
+- test/fizzo-web.test.js
+- PROJECT_STATE.md
+
+### Verification
+- Regression tests cover canonical-only menu entries, row IDs and descriptions, non-empty section highlight labels, combined image/menu delivery, quick reply and website CTA, one-command Fizzo parsing, Canvas PNG dimensions, SVG materials, and static Fizzo Studio wiring.
+- npm ci, npm run check, npm test, and GitHub Actions for the implementation commit are pending.
+- Live Fizzo upstream access and Android WhatsApp native-flow/image rendering remain pending Termux smoke tests.

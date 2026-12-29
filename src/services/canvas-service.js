@@ -8,6 +8,8 @@ import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileS
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
 const QUEST_BACKGROUND = path.join(ROOT, 'quest', 'quest-journal-shell.svg');
 const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
+const FIZZO_CARD_SHELL = path.join(ROOT, 'fizzo', 'fizzo-card-shell.svg');
+const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
 let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
@@ -282,6 +284,146 @@ export class CanvasService {
 
     drawText('OCARLIZ BOT · QUEST JOURNAL · LIVE PROGRESSION SNAPSHOT',800,866,{font:'bold 12px OcarlizSans, Arial, sans-serif',color:'#e2edf7',align:'center',maxWidth:1100});
     drawText('MISSIONS / ACHIEVEMENTS / REWARDS / COMMUNITY',800,887,{font:'10px OcarlizSans, Arial, sans-serif',color:'#b3cce1',align:'center',maxWidth:900});
+    return canvas.toBuffer('image/png');
+  }
+
+  async fizzoNovelCard(payload = {}) {
+    const width = 1600;
+    const height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+
+    try {
+      const background = await loadImage(FIZZO_CARD_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch (error) {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#061327');
+      gradient.addColorStop(.58, '#091a34');
+      gradient.addColorStop(1, '#1b132d');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = '#cda96a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(18, 18, width - 36, height - 36);
+    }
+
+    let icons = null;
+    try { icons = await loadImage(FIZZO_ELEMENTS); } catch {}
+    const drawIcon = (index, x, y, size = 38) => {
+      if (!icons) return;
+      ctx.drawImage(icons, index * 128, 0, 128, 128, x, y, size, size);
+    };
+    const panel = (x, y, w, h, radius = 20, fill = 'rgba(3,12,28,.78)', stroke = 'rgba(213,174,108,.34)') => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    };
+    const fit = (value, font, maxWidth) => {
+      let text = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (text.length > 1 && ctx.measureText(text).width > maxWidth) {
+        text = text.slice(0, -2).trimEnd() + '…';
+      }
+      return text;
+    };
+    const draw = (value, x, y, font, color = '#f7f0e5', maxWidth = 700) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(fit(value, font, maxWidth), x, y);
+      ctx.restore();
+    };
+    const wrap = (value, font, maxWidth, maxLines = 2) => {
+      ctx.font = font;
+      const words = String(value || '').replace(/[\r\n]+/g, ' ').split(/\s+/).filter(Boolean);
+      const output = [];
+      let line = '';
+      for (const word of words) {
+        const next = line ? line + ' ' + word : word;
+        if (ctx.measureText(next).width <= maxWidth) line = next;
+        else {
+          if (line) output.push(line);
+          line = word;
+          if (output.length >= maxLines) break;
+        }
+      }
+      if (line && output.length < maxLines) output.push(line);
+      if (output.length === maxLines && words.join(' ').length > output.join(' ').length) {
+        output[maxLines - 1] = fit(output[maxLines - 1] + '…', font, maxWidth);
+      }
+      return output;
+    };
+
+    const mode = String(payload.mode || 'catalog').toLowerCase();
+    const title = String(payload.title || (mode === 'catalog' ? 'Explore the public novel catalog' : 'Fizzo Novel')).trim();
+    const author = String(payload.author || '').trim();
+    const category = String(payload.category || '').trim();
+    const bookId = String(payload.bookId || '').trim();
+    const synopsis = String(payload.synopsis || '').trim();
+    const chapterCount = payload.chapterCount === null || payload.chapterCount === undefined
+      ? null : Math.max(0, Number(payload.chapterCount) || 0);
+    const limit = Math.max(1, Math.min(23, Number(payload.limit) || 23));
+
+    // The right-side information panel is a Canvas layer over the generated SVG shell.
+    panel(758, 330, 770, 420, 24, 'rgba(3,11,26,.79)', 'rgba(211,171,103,.45)');
+    ctx.fillStyle = '#d7b273';
+    ctx.font = 'bold 16px OcarlizSans, Arial, sans-serif';
+    ctx.fillText(mode === 'chapters' ? 'CHAPTER PREVIEW' : mode === 'detail' ? 'PUBLIC BOOK DETAIL' : mode === 'error' ? 'PROVIDER STATUS' : 'FEATURE OVERVIEW', 804, 382);
+
+    draw(title, 804, 438, 'bold 37px OcarlizSans, Arial, sans-serif', '#fff6e8', 680);
+    if (author) {
+      drawIcon(2, 804, 466, 34);
+      draw('AUTHOR  /  ' + author, 852, 491, 'bold 17px OcarlizSans, Arial, sans-serif', '#e5c995', 620);
+    } else {
+      draw('Creator integration · Rin imup', 804, 491, '17px OcarlizSans, Arial, sans-serif', '#c9b38e', 660);
+    }
+
+    const firstMetricY = author ? 548 : 536;
+    const metricItems = [
+      { icon: 0, label: 'BOOK ID', value: bookId ? bookId : 'Paste a public Fizzo ID or share link' },
+      { icon: 3, label: 'CATEGORY', value: category || 'Public novel metadata' },
+      { icon: 1, label: mode === 'chapters' ? 'PREVIEW TITLES' : 'CHAPTER PREVIEW', value: chapterCount === null ? (mode === 'catalog' ? 'Detail + chapter preview' : 'Not available') : String(chapterCount) + ' titles available' }
+    ];
+    metricItems.forEach((item, index) => {
+      const y = firstMetricY + index * 58;
+      drawIcon(item.icon, 804, y - 28, 30);
+      draw(item.label, 848, y - 8, 'bold 11px OcarlizSans, Arial, sans-serif', '#b28b52', 150);
+      draw(item.value, 1004, y - 8, '16px OcarlizSans, Arial, sans-serif', '#f0e5d2', 480);
+    });
+
+    const description = synopsis || (mode === 'catalog'
+      ? 'Open a public Fizzo share link to see novel details, categories, and chapter-title previews.'
+      : mode === 'chapters'
+        ? 'Preview titles only. Full chapter text is not fetched by this integration.'
+        : mode === 'error'
+          ? 'The upstream provider did not return usable public catalog data.'
+          : 'Public catalog metadata supplied by Fizzo.');
+    const synopsisLines = wrap(description, '14px OcarlizSans, Arial, sans-serif', 670, 2);
+    synopsisLines.forEach((line, index) => draw(line, 804, 704 + index * 23, '14px OcarlizSans, Arial, sans-serif', '#c9d2dc', 670));
+
+    panel(802, 782, 682, 56, 14, 'rgba(129,83,37,.25)', 'rgba(225,189,126,.4)');
+    draw('.fizzo <book_id/link> [--chapters] [--limit 1-23]', 826, 817,
+      'bold 17px OcarlizSans, Arial, sans-serif', '#f3d8a9', 635);
+
+    try {
+      const logo = await loadImage(LOGO);
+      ctx.drawImage(logo, 1450, 54, 88, 88);
+    } catch {}
+
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  RIN IMUP', 804, 868,
+      'bold 13px OcarlizSans, Arial, sans-serif', '#bba47d', 700);
+    draw('PUBLIC METADATA ONLY  ·  WATERMARK PRESERVED  ·  MAX 23 PREVIEW TITLES', 804, 889,
+      '11px OcarlizSans, Arial, sans-serif', '#9ba8b8', 700);
+
     return canvas.toBuffer('image/png');
   }
 

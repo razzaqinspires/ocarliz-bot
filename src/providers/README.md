@@ -95,7 +95,7 @@ export default {
 - Version tag: v1
 - Source/team: Rin imup; https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m
 - Base: https://www.fizzo.org
-- Public actions: .fizzo detail <book_id/link share> and .fizzo chapters <book_id/link share> [--limit 1-23].
+- One canonical command: .fizzo <book_id/link> [--chapters] [--limit 1-23]. Without flags it displays novel detail; --chapters selects chapter-title preview.
 - The adapter converts the supplied CommonJS sample into the repository's ESM provider contract and uses Node.js Fetch; no Axios/Cheerio dependency was added.
 - The original creator hash was checked and resolves to Rin imup. The adapter retains the creator/source attribution.
 - Only public book metadata and up to 23 preview chapter titles are returned. It does not fetch chapter body text, sign into a Fizzo account, modify covers, or remove/alter any watermark.

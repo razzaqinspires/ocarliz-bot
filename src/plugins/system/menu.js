@@ -92,12 +92,8 @@ export default {
     // Only canonical plugin commands are shown. Executable aliases remain usable but hidden from the menu.
     for (const plugin of plugins) {
       addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, plugin.adminOnly);
-      for (const subcommand of plugin.menuCommands || []) {
-        const commandPath = String(subcommand || '').trim().toLowerCase();
-        if (/^[a-z0-9_-]+(?: [a-z0-9_-]+)*$/.test(commandPath)) {
-          addEntry(plugin.name + ' ' + commandPath, plugin.category, plugin.ownerOnly, plugin.adminOnly);
-        }
-      }
+      // One plugin is one command-directory entry. Runtime arguments and
+      // sub-actions remain part of that command, not separate menu entries.
     }
 
     const grouped = new Map();
@@ -202,14 +198,36 @@ export default {
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
           title: 'Player Center',
-          sections: [{
-            title: 'Informasi penting',
-            rows: [
-              { title: 'Store', description: 'Beli profile skin menggunakan koin', id: '.store' },
-              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.upgrade' },
-              { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: '.loadout' }
-            ]
-          }]
+          sections: [
+            {
+              title: '01 · PLAYER CENTER',
+              highlight_label: 'CORE',
+              rows: [
+                { header: 'ACCOUNT · PROFILE', title: '.profile', description: 'Lihat identitas, rank, XP, energy, dan statistik akun.', id: '.profile' },
+                { header: 'SYSTEM · STATUS', title: '.status', description: 'Periksa status akun, resource, dan koneksi layanan.', id: '.status' },
+                { header: 'STORE · MARKET', title: '.store', description: 'Jelajahi katalog skin dan item yang tersedia.', id: '.store' },
+                { header: 'LOADOUT · EQUIPMENT', title: '.loadout', description: 'Kelola dan pasang skin yang sudah dimiliki.', id: '.loadout' }
+              ]
+            },
+            {
+              title: '02 · DISCOVERY & PROGRESSION',
+              highlight_label: 'POPULAR',
+              rows: [
+                { header: 'QUEST · MISSIONS', title: '.quest', description: 'Buka Quest Journal, misi, achievement, dan reward.', id: '.quest' },
+                { header: 'NOVEL · FICTION CATALOG', title: '.fizzo', description: 'Jelajahi detail novel dan chapter preview Fizzo.', id: '.fizzo' },
+                { header: 'YOUTUBE · SEARCH', title: '.ytsearch', description: 'Cari video YouTube dan pilih aksi media.', id: '.ytsearch' },
+                { header: 'WEB · SEARCH', title: '.gsearch', description: 'Cari informasi web dengan sumber dan ringkasan.', id: '.gsearch' }
+              ]
+            },
+            {
+              title: '03 · NAVIGATION & HELP',
+              highlight_label: 'QUICK GUIDE',
+              rows: [
+                { header: 'HELP · COMMAND GUIDE', title: '.help', description: 'Baca cara penggunaan dan detail command.', id: '.help' },
+                { header: 'SYSTEM · COMMAND DIRECTORY', title: '.menu', description: 'Muat ulang direktori command utama OCARLIZ.', id: '.menu' }
+              ]
+            }
+          ]
         })
       }]
     };
