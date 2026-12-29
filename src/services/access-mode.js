@@ -14,7 +14,7 @@ export function resolveBotIdentity(sock) {
   const candidates = [sock?.user?.id, sock?.user?.phoneNumber, sock?.user?.lid].map(asJid).filter(Boolean);
   const pn = candidates.find(value => value.endsWith('@s.whatsapp.net')) || null;
   const lid = candidates.find(value => value.endsWith('@lid')) || null;
-  return { senderId: pn || lid || '', senderLid: lid, senderPn: pn, senderAlternate: lid || pn };
+  return { senderId: pn || '', senderLid: lid, senderPn: pn, senderAlternate: lid || pn };
 }
 
 export function isEbotSelfMessage(message, sock) {
