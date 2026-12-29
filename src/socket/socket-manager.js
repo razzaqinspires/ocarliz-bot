@@ -157,7 +157,7 @@ export class SocketManager {
       const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try {
         const sent = await rawSendMessage(jid, content, options);
-        if (isSelfChat) this.messageHandler.rememberBotMessageId(jid, sent?.key?.id);
+        if (isSelfChat) this.messageHandler.rememberBotMessageId(jid, sent?.key?.id, echoKey);
         return sent;
       } catch (error) {
         this.messageHandler.forgetBotOutput(echoKey);
@@ -172,7 +172,7 @@ export class SocketManager {
         const sent = await rawRelayMessage(jid, content, options);
         if (isSelfChat) {
           const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
-          this.messageHandler.rememberBotMessageId(jid, messageId);
+          this.messageHandler.rememberBotMessageId(jid, messageId, echoKey);
         }
         return sent;
       } catch (error) {
