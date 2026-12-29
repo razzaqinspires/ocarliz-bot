@@ -120,8 +120,8 @@ test('owner eval sent from the bot account to another private chat executes as o
   const app = {
     config: { prefix: '.', prefixes: ['.'], publicBaseUrl: '' },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
-    isOwner(senderId, senderPn) {
-      return [senderId, senderPn].includes(ownerPn);
+    isOwner() {
+      return false;
     },
     contacts: { async upsert() {} },
     databases: {
