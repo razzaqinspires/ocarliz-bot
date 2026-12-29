@@ -9,10 +9,12 @@ function asJid(value) {
 }
 
 export function resolveBotIdentity(sock) {
-  const candidates = [sock?.user?.lid, sock?.user?.id, sock?.user?.phoneNumber].map(asJid).filter(Boolean);
-  const lid = candidates.find(value => value.endsWith('@lid')) || null;
+  // sock.user.id may itself be a LID in Baileys v7. Prefer any phone-number
+  // identity exposed by id/phoneNumber, while retaining the LID as an alias.
+  const candidates = [sock?.user?.id, sock?.user?.phoneNumber, sock?.user?.lid].map(asJid).filter(Boolean);
   const pn = candidates.find(value => value.endsWith('@s.whatsapp.net')) || null;
-  return { senderId: lid || pn || '', senderLid: lid, senderPn: pn, senderAlternate: pn || lid };
+  const lid = candidates.find(value => value.endsWith('@lid')) || null;
+  return { senderId: pn || lid || '', senderLid: lid, senderPn: pn, senderAlternate: lid || pn };
 }
 
 export function isEbotSelfMessage(message, sock) {
@@ -20,13 +22,15 @@ export function isEbotSelfMessage(message, sock) {
   // it may be an outbound bot reply to any user. Only messages addressed to
   // one of this socket's own PN/LID identities qualify as self-chat input.
   if (!message?.key?.fromMe) return false;
-  const chatJid = asJid(message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt);
-  if (!chatJid || isGroupJid(chatJid)) return false;
+  const chatJids = [message.key.remoteJid, message.key.remoteJidPn, message.key.remoteJidAlt]
+    .map(asJid)
+    .filter(value => value && !isGroupJid(value));
+  if (!chatJids.length) return false;
 
-  const ownJids = [sock?.user?.id, sock?.user?.lid, sock?.user?.phoneNumber]
+  const ownJids = [sock?.user?.id, sock?.user?.phoneNumber, sock?.user?.lid]
     .map(asJid)
     .filter(Boolean);
-  return ownJids.includes(chatJid);
+  return chatJids.some(chatJid => ownJids.includes(chatJid));
 }
 
 // A validated private self-chat message is sent by the connected WhatsApp account itself.
