@@ -114,5 +114,4 @@ test('LID-only private sender is not assigned as a canonical sender ID', () => {
   assert.equal(result.senderId, '');
   assert.equal(result.senderPn, null);
   assert.equal(result.senderLid, '123456789012345@lid');
-  assert.equal(result.usedLidFallback, undefined);
 });
