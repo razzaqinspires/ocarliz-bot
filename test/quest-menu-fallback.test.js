@@ -10,7 +10,7 @@ class DB {
   async set(key, value) { this.records.set(key, structuredClone(value)); }
 }
 
-test('Quest native-flow failure prints bookmark title, section, row descriptions, IDs and footer', async () => {
+test('Quest native-flow failure prints menu title, highlight labels, row descriptions, IDs and footer', async () => {
   const questState = new DB();
   const users = new DB({ u1: { name: 'Player One' } });
   const engine = new QuestEngine({
@@ -42,9 +42,9 @@ test('Quest native-flow failure prints bookmark title, section, row descriptions
   });
 
   assert.equal(delivered.jid, 'u1@s.whatsapp.net');
-  assert.ok(delivered.payload.text.includes('🔖 QUEST MENU'));
-  assert.match(delivered.payload.text, /🔖 01 · QUEST & MISSIONS/);
+  assert.ok(delivered.payload.text.includes('Buka Quest Journal'));
+  assert.match(delivered.payload.text, /01 · QUEST & MISSIONS · Aktif/);
   assert.match(delivered.payload.text, /Buka tiga misi harian/);
   assert.ok(delivered.payload.text.includes('ID: .quest daily'));
-  assert.ok(delivered.payload.text.includes('OCARLIZ QUEST JOURNAL · MISSIONS / PROGRESSION'));
+  assert.ok(delivered.payload.text.includes('OCARLIZ BOT · QUEST JOURNAL'));
 });

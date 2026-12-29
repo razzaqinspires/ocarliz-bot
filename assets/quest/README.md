@@ -24,4 +24,4 @@ The cells are Fire, Water, Earth, Wind, Lightning, Ice, Light, and Shadow. The C
 
 ## WhatsApp delivery
 
-The .quest overview sends two messages: a generated 1600 × 900 PNG dashboard and a branded native-flow single-select list labelled 🔖 QUEST MENU. The list contains ten dotted commands. If native-flow is rejected, the shared sender produces a plain-text fallback with section headings, descriptions, IDs, and footer.
+The .quest overview sends one combined native-flow message. The 1600 × 900 PNG is embedded in the interactive header, the live Quest Journal summary is the body, the footer identifies OCARLIZ BOT, and a single_select button opens ten dotted commands. Each section uses highlight_label, and each row has a header, description, and dotted command ID. If native-flow is rejected, the shared sender produces a readable plain-text fallback including section highlight labels, descriptions, IDs, and footer.

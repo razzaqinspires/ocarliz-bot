@@ -154,9 +154,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     if (button.name === 'single_select') {
       try {
         const params = JSON.parse(button.buttonParamsJson);
-        if (params.title) fallbackLines.push(params.title.startsWith('🔖') ? params.title : '🔖 ' + params.title);
+        if (params.title) fallbackLines.push(params.title);
         for (const section of params.sections || []) {
-          if (section.title) fallbackLines.push('▸ ' + section.title);
+          if (section.title) fallbackLines.push('▸ ' + section.title + (section.highlight_label ? ' · ' + section.highlight_label : ''));
           for (const item of section.rows || []) {
             fallbackLines.push('› ' + item.title
               + (item.description ? '\n  ' + item.description : '')

@@ -386,3 +386,31 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - A fresh CI run is required before marking this change verified.
 
 - Follow-up CI #52520369175 passed syntax checking but one new fallback test assertion expected a literal backslash before the dotted command ID. Actual fallback correctly emitted "ID: .quest daily". Replaced the regex with a direct literal string assertion; no application source change was required.
+
+
+## Quest Journal unified interactive image + highlight labels — 29 December 2026
+
+### Requested behavior
+- Combine the Quest Journal dashboard image, complete live text summary, footer, and native-flow menu into one WhatsApp message.
+- Use the actual section-level `highlight_label` field inside the `single_select` payload. Do not represent the label as a decorative bookmark prefix in titles or footers.
+
+### Implemented
+- The overview now calls `ctx.reply` exactly once with both `image` and `nativeButtons`. The established `sendCommandMessage` helper uploads the PNG and places `imageMessage` in the same InteractiveMessage header while preserving the full Quest Journal body and native-flow list.
+- Added section labels: `Aktif`, `Progress`, and `Komunitas` using the `highlight_label` property, matching the supplied Baileys example.
+- Added per-row `header` labels while retaining the dotted command as both visible title and ID.
+- Changed the list title to `Buka Quest Journal` and restored a neutral footer `OCARLIZ BOT · QUEST JOURNAL`; removed the misleading bookmark decoration.
+- Updated text fallback to show each section's `highlight_label` alongside its title.
+- No QuestEngine state, rewards, database schema, command routing, or access rules were changed.
+
+### Changed files
+- `src/plugins/user/quest.js`
+- `src/core/command-context.js`
+- `test/quest-command.test.js`
+- `test/quest-menu-fallback.test.js`
+- `assets/quest/README.md`
+- `PROJECT_STATE.md`
+
+### Verification
+- Regression coverage checks one overview reply containing image + summary + footer + the 10-row single_select menu, all three `highlight_label` values, row headers, dotted IDs, and fallback retention of the section labels.
+- GitHub Actions verification is pending for this unified-message change.
+- The previously passing CI applies to the earlier two-message implementation; it does not verify this correction. Live Android WhatsApp rendering remains pending.
