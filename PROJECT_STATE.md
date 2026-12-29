@@ -252,3 +252,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Increased bounded stdout/stderr capture from 12,000 to 65,536 characters per stream so normal test-suite output is less likely to lose its beginning. Output remains bounded to protect process memory.
 - Added regression tests for single-message delivery, percentage fallback, recursive splitting, Unicode integrity, no retry on ambiguous errors, and long process-output retention.
 - Local Termux and GitHub Actions verification for this update are pending.
+
+## Ebot recovery notifications moved to official WhatsApp Channel — 29 December 2026
+
+- Recovery trigger remains the existing validated private Ebot self-chat control `_<m.s>`; human messages and group messages cannot invoke it.
+- Recovery success and persistence-failure notices now post to OCARLIZ-BOT OFFICIAL, JID `120363434509710428@newsletter`, instead of replying to the private self-chat.
+- Before posting, the notifier resolves the destination with `sock.newsletterMetadata('jid', channelJid)` and verifies both the returned JID and exact channel name. The post is plain text through `sock.sendMessage(channelJid, { text })`; no quote or private-chat fallback is attached.
+- Access-mode persistence and Channel notification delivery are separate. A Channel posting error is logged but cannot turn an already-saved recovery into a false "recovery failed" notification. A persistence exception sends a neutral failure notice to the Channel.
+- Baileys official Channels documentation describes `@newsletter` JIDs, metadata lookup by JID, and posting via `sock.sendMessage`. Issue #2687 was marked Done; a maintainer stated channel text/media/thumbnail/reply support was fixed in stages through v7.2.3.
+- The repository currently pins `@whiskeysockets/baileys@7.2.3`, so this change uses the API already available and does not change dependency versions or session state. Latest release at implementation time is v7.3.1, a separate security update; dependency upgrade is kept out of this focused notification change.
+- Added tests for success/failure Channel posts, exact channel identity verification, no private-chat notification, and isolation between persistence and post delivery. CI and runtime Channel-admin posting verification are pending.
