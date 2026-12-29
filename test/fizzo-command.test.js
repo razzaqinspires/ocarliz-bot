@@ -20,7 +20,7 @@ function context(args, providerResult) {
           };
         }
       },
-      canvas: { async fizzoNovelCard(payload) { logged.push(['image', payload]); return Buffer.from('fizzo-landscape-png'); } },
+      canvas: { async fizzoNovelCard(payload) { logged.push(['image', payload]); return Buffer.from('fizzo-landscape-png'); }, async fizzoNovelListCard(payload) { logged.push(['list-image', payload]); return Buffer.from('fizzo-list-landscape-png'); } },
       logger: { info(...values) { logged.push(values); }, warn(...values) { logged.push(values); } }
     },
     async react() {},
@@ -117,4 +117,59 @@ test('.fizzo provider failure returns an error card instead of claiming success'
   assert.match(target.sent[0].message, /Fizzo upstream unavailable/);
   assert.ok(Buffer.isBuffer(target.sent[0].options.image));
   assert.equal(target.logged.find(item => item[0] === 'image')[1].mode, 'error');
+});
+
+ 
+test('Fizzo List displays chapter IDs in a paginated single-select list with a complete highlight label', async () => {
+  const items = Array.from({ length: 8 }, (_, index) => ({ no: index + 1, title: 'Bab ' + (index + 1), itemId: 'chapter-' + (index + 1) }));
+  const target = context([BOOK_ID, '--list'], input => ({
+    ok: true, status: 200, data: {
+      bookId: input.bookId, title: 'Novel Fizzo', author: 'Rin', total: items.length,
+      availablePreview: items.length, items, url: 'https://www.fizzo.org/page/share/?bid=' + BOOK_ID, note: 'ID bab preview.'
+    }
+  }));
+  await fizzoPlugin.execute(target.ctx);
+  const response = target.sent[0];
+  assert.match(response.message, /FIZZO LIST/);
+  assert.match(response.message, new RegExp(BOOK_ID));
+  const listButton = response.options.nativeButtons.find(button => button.name === 'single_select');
+  assert.ok(listButton);
+  const params = JSON.parse(listButton.buttonParamsJson);
+  assert.equal(params.title, 'Fizzo List · Pilih Chapter ID');
+  assert.equal(params.sections[0].highlight_label, 'PAGE 1/2 · COPY ID');
+  assert.equal(params.sections[0].rows.length, 7);
+  assert.ok(params.sections[0].rows[0].description.includes('ID: chapter-1'));
+  assert.equal(params.sections[0].rows[0].id, '.fizzo ' + BOOK_ID + ' --copy chapter-1');
+  assert.equal(params.sections[0].rows.at(-1).id, '.fizzo ' + BOOK_ID + ' --list --limit 23 --page 2');
+  assert.ok(Buffer.isBuffer(response.options.image));
+  assert.equal(target.logged.find(item => item[0] === 'list-image')[1].items.length, 6);
+});
+
+test('selecting a Fizzo List row returns CTA Copy for the exact chapter ID without another provider request', async () => {
+  const target = context([BOOK_ID, '--copy', 'chapter-7'], () => { throw new Error('Copy action must not call upstream provider.'); });
+  await fizzoPlugin.execute(target.ctx);
+  const response = target.sent[0];
+  assert.match(response.message, /Chapter ID: chapter-7/);
+  const copy = response.options.nativeButtons.find(button => button.name === 'cta_copy');
+  assert.ok(copy);
+  const params = JSON.parse(copy.buttonParamsJson);
+  assert.equal(params.display_text, 'Copy Chapter ID');
+  assert.equal(params.copy_code, 'chapter-7');
+  assert.equal(response.options.quickReplies[0].id, '.fizzo ' + BOOK_ID + ' --list');
+  assert.ok(Buffer.isBuffer(response.options.image));
+  assert.equal(target.logged.find(item => item[0] === 'list-image')[1].mode, 'copy');
+});
+
+test('Fizzo List parser validates pagination, list-only page flag and copy ID syntax', async () => {
+  assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '2']), {
+    action: 'chapters', input: BOOK_ID, limit: 23, list: true, copyId: '', page: 2,
+    help: false, helpTopic: '', error: null, legacyAction: false
+  });
+  assert.equal(parseFizzoCommandArgs([BOOK_ID, '--copy', 'chapter-7']).copyId, 'chapter-7');
+  assert.match(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '5']).error, /1 sampai 4/);
+  assert.match(parseFizzoCommandArgs([BOOK_ID, '--copy', '../secret']).error, /tidak valid/);
+  assert.match(parseFizzoCommandArgs([BOOK_ID, '--page', '2']).error, /hanya digunakan/);
+  const help = context(['help', 'list'], () => { throw new Error('Help must not call provider.'); });
+  await fizzoPlugin.execute(help.ctx);
+  assert.match(help.sent[0].message, /CTA Copy/);
 });

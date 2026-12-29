@@ -594,3 +594,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Fizzo List initial CI finding
 - GitHub Actions run #52549625372 on implementation commit `4a805f0d778f93309773539214b93c59319e80c3` passed `npm ci` and `npm run check`, then reported two test assertion failures because the pre-existing Fizzo overview test still expected four menu rows after the Fizzo List help row increased the menu to five. The implementation's new Fizzo List/CTA Copy tests and CTA Copy text-fallback test passed. Updated the stale menu row-count assertion; fresh CI verification is pending.
+
+- Follow-up CI run #52550008711 on correction commit `38f603046e293c5f33a25026a8445fa7f8cb358a` passed npm ci, npm run check (125/125), npm test (292/292 root tests and 150/150 NEXORA tests), Python source validation, and foundation tests (8 passed, 1 skipped). A subsequent test review found the new Fizzo List command-path tests had not been included in the first test blob; they are now added explicitly before final verification.
