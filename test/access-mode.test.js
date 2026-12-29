@@ -133,3 +133,18 @@ test('Ebot self-chat recognizes PN/LID aliases and uses PN as bot identity', () 
     senderAlternate: '123456789012345@lid'
   });
 });
+
+
+test('bot identity never returns LID as canonical sender when PN is unavailable', () => {
+  assert.deepEqual(resolveBotIdentity({
+    user: {
+      id: '123456789012345@lid',
+      lid: '123456789012345@lid'
+    }
+  }), {
+    senderId: '',
+    senderLid: '123456789012345@lid',
+    senderPn: null,
+    senderAlternate: '123456789012345@lid'
+  });
+});
