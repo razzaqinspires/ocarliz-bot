@@ -451,7 +451,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - Regression tests cover approved-only loading, Fizzo quarantine, rate-limit fallback/cooldown, version isolation, invalid-input stop behavior, hash mismatch, folder watcher discovery, and downloader parsing.
-- npm run check, npm test, and GitHub Actions verification are pending for this implementation commit.
+- GitHub Actions run #52534615563 on correction commit `43d37e8734f3033e16ef30a965c92a155f41a45e` completed **success**. `npm ci` passed; `npm run check` passed 121/121 JavaScript files; `npm test` passed 271/271 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- The preceding run #52534324917 passed `npm ci` and `npm run check` but failed one provider watcher test because the test created the fixture before Chokidar's initial `ready` event. The test now waits for `ready` before creating the folder; no production watcher behavior was changed.
+- Runtime verification on Termux/WhatsApp remains pending. The built-in YouTube yt-dlp provider is v1 only; cross-team fallback will have an alternative only after another provider is reviewed, adapted, hash-pinned, and approved.
 - Termux/WhatsApp runtime verification remains pending. Fizzo activation waits for the actual source and README to be reviewed.
 
 
