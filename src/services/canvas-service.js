@@ -459,7 +459,7 @@ export class CanvasService {
     const items = Array.isArray(payload.items) ? payload.items.slice(0, 6) : [];
     const page = Math.max(1, Number(payload.page) || 1);
     const pageCount = Math.max(1, Number(payload.pageCount) || 1);
-    draw(mode === 'copy' ? 'CHAPTER ID READY' : 'FIZZO LIST · CHAPTER ID DIRECTORY', 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
+    draw(mode === 'copy' ? 'CHAPTER ID READY' : mode === 'action' ? 'CHAPTER ACTION CENTER' : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY', 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
     draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
     draw('BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
     draw('PAGE ' + page + ' / ' + pageCount, 1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 130);
@@ -468,7 +468,7 @@ export class CanvasService {
       draw('CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter'), 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
       draw('ID  ' + String(item.itemId || ''), 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
     });
-    draw(mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : 'SELECT A ROW IN WHATSAPP TO OPEN THE CTA COPY BUTTON', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
+    draw(mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : mode === 'action' ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID' : mode === 'open' ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO' : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
     draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  RIN IMUP  ·  PUBLIC PREVIEW IDS', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
     return canvas.toBuffer('image/png');
   }
