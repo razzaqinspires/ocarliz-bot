@@ -34,6 +34,23 @@ function setup() {
   return { engine, app };
 }
 
+function assertQuestListButton(response) {
+  const buttons = response?.options?.nativeButtons;
+  assert.ok(Array.isArray(buttons), 'Quest response must expose nativeButtons');
+  const listButton = buttons.find(button => button.name === 'single_select');
+  assert.ok(listButton, 'Quest response must include a single_select button');
+  const params = JSON.parse(listButton.buttonParamsJson);
+  assert.equal(params.title, 'Pilih Menu Quest');
+  assert.ok(Array.isArray(params.sections) && params.sections.length >= 2);
+  const rows = params.sections.flatMap(section => section.rows || []);
+  assert.ok(rows.length >= 10);
+  for (const row of rows) {
+    assert.ok(row.title.startsWith('.'), 'Button label must start with a dot: ' + row.title);
+    assert.equal(row.id, row.title, 'Button ID must match its dotted command label');
+  }
+  return rows.map(row => row.id);
+}
+
 function context(app, args, group = null) {
   let response = null;
   return {
@@ -65,7 +82,7 @@ test('quest daily, weekly and chain views render structured information', async 
     const target = context(app, args);
     await questPlugin.execute(target.ctx);
     assert.match(target.readResponse().message, new RegExp(expected));
-    assert.ok(Array.isArray(target.readResponse().options.quickReplies));
+    assertQuestListButton(target.readResponse());
   }
 });
 
@@ -81,6 +98,14 @@ test('quest catalog and help commands expose their supported subcommands', async
   await questPlugin.execute(help.ctx);
   assert.match(help.readResponse().message, /\.quest rewards/);
   assert.match(help.readResponse().message, /\.quest group/);
+  const commandIds = assertQuestListButton(help.readResponse());
+  for (const command of [
+    '.quest', '.quest daily', '.quest weekly', '.quest achievements',
+    '.quest chain', '.quest rewards', '.quest stats', '.quest group',
+    '.quest catalog daily', '.quest catalog weekly', '.quest help'
+  ]) {
+    assert.ok(commandIds.includes(command), 'Missing quest menu command: ' + command);
+  }
 });
 
 test('quest group view is restricted to groups and shows weekly leaderboard', async () => {
@@ -95,9 +120,11 @@ test('quest group view is restricted to groups and shows weekly leaderboard', as
   const privateChat = context(app, ['group']);
   await questPlugin.execute(privateChat.ctx);
   assert.match(privateChat.readResponse().message, /hanya tersedia di dalam grup/);
+  assertQuestListButton(privateChat.readResponse());
 
   const groupChat = context(app, ['group'], {});
   await questPlugin.execute(groupChat.ctx);
   assert.match(groupChat.readResponse().message, /COMMUNITY CONTRIBUTION BOARD/);
   assert.match(groupChat.readResponse().message, /Player One/);
+  assertQuestListButton(groupChat.readResponse());
 });
