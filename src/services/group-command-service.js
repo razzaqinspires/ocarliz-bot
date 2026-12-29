@@ -298,7 +298,11 @@ export async function runTagAllV2(ctx) {
 export async function runTagAllV3(ctx) {
   if (!ctx.isAdmin) return ctx.reply('Perintah ini memerlukan admin grup atau owner bot.');
   const resolved = resolveGroupTargets(ctx, { requireMembers: true, includeQuoted: false });
-  if (resolved.error) return ctx.reply('Format: .tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2\nMaksimal ' + MAX_DM_TARGETS + ' penerima. Setiap pesan dikirim melalui DM terpisah.');
+  if (resolved.error) return ctx.reply([
+    'Format: .tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2',
+    'Maksimal ' + MAX_DM_TARGETS + ' penerima. Setiap pesan dikirim melalui DM terpisah.',
+    'Validasi target: ' + resolved.error
+  ].join('\n'));
   if (resolved.targets.length > MAX_DM_TARGETS) return ctx.reply('Maksimal ' + MAX_DM_TARGETS + ' penerima untuk satu sesi DM.');
   const segments = String(ctx.query || '').split(';').map(value => value.trim()).filter(Boolean);
   if (segments.length !== resolved.targets.length) {
