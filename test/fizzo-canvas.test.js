@@ -45,3 +45,16 @@ test('Fizzo List SVG shell contains six chapter rows and copy icon artwork', asy
   assert.match(shell, /id="copy"/);
   assert.match(shell, /stroke="url\(#gold\)"/);
 });
+
+
+test('Fizzo List Canvas labels the selected chapter action center', async () => {
+  const canvas = new CanvasService();
+  const image = await canvas.fizzoNovelListCard({
+    mode: 'action', title: 'Novel Fizzo', bookId: '7334240270306753786',
+    items: [{ no: 7, title: 'Bab Tujuh', itemId: '7334243451098280698' }]
+  });
+  assert.ok(Buffer.isBuffer(image));
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 1600);
+  assert.equal(image.readUInt32BE(20), 900);
+});
