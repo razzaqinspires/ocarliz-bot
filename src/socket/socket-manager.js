@@ -149,15 +149,16 @@ export class SocketManager {
     });
     sock.__ocarlizSessionId = sessionId;
 
-    // Register outbound text before delivery so SELF-chat echoes cannot be
-    // mistaken for fresh owner prompts or commands.
+    // Track every message sent by this socket, not only self-chat messages.
+    // Baileys may emit the outbound message again with fromMe=true; its message
+    // ID must be consumed before the owner-command path sees that echo.
     const rawSendMessage = sock.sendMessage.bind(sock);
     sock.sendMessage = async (jid, content, options) => {
       const isSelfChat = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock);
       const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try {
         const sent = await rawSendMessage(jid, content, options);
-        if (isSelfChat) this.messageHandler.rememberBotMessageId(jid, sent?.key?.id, echoKey);
+        this.messageHandler.rememberBotMessageId(jid, sent?.key?.id, echoKey);
         return sent;
       } catch (error) {
         this.messageHandler.forgetBotOutput(echoKey);
@@ -170,10 +171,8 @@ export class SocketManager {
       const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try {
         const sent = await rawRelayMessage(jid, content, options);
-        if (isSelfChat) {
-          const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
-          this.messageHandler.rememberBotMessageId(jid, messageId, echoKey);
-        }
+        const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
+        this.messageHandler.rememberBotMessageId(jid, messageId, echoKey);
         return sent;
       } catch (error) {
         this.messageHandler.forgetBotOutput(echoKey);
