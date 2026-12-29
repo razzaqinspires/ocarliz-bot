@@ -1,4 +1,4 @@
-import { isGroupJid, resolveMessageIdentity, jidNumber } from './jid.js';
+import { isGroupJid, resolveMessageIdentity, jidNumber, isPnJid, normalizeJid } from './jid.js';
 
 function unwrap(message) {
   let current = message || {};
@@ -59,7 +59,17 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
   const quotedType = quotedContent
     ? Object.keys(quotedContent).find(key => key.endsWith('Message') && key !== 'messageContextInfo') || 'conversation'
     : null;
-  const quotedSender = context.participant || context.remoteJid || (!isGroup ? identity.chatId : null);
+  const quotedSenderCandidates = [
+    context.participantPn,
+    context.participantAlt,
+    context.participant,
+    context.remoteJidPn,
+    context.remoteJidAlt,
+    context.remoteJid
+  ].filter(Boolean).map(normalizeJid);
+  const quotedSender = quotedSenderCandidates.find(isPnJid)
+    || quotedSenderCandidates[0]
+    || (!isGroup ? identity.senderPn || identity.senderId : null);
   const quoted = quotedRaw ? {
     text: extractText({ message: quotedRaw }),
     stanzaId: context.stanzaId || null,
