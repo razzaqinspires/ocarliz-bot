@@ -874,7 +874,10 @@ export class MessageHandler {
       rawContext.remoteJidAlt,
       rawContext.remoteJid
     ].filter(Boolean);
-    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean) || null;
+    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean)
+      || (!serialized.isGroup
+        ? normalizePhoneJid(serialized.isOwnerOutboundControl ? serialized.chatId : (serialized.senderPn || serialized.senderId))
+        : null);
     let quotedParticipant = normalizePhoneJid(rawQuotedParticipant);
 
     // A quoted participant may contain only a LID even though a PN mapping
