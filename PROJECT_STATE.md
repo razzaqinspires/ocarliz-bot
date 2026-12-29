@@ -551,3 +551,11 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Aligned the Fizzo Studio URL resolver with CommandContext.publicUrl, matching the established YouTube Search website URL pattern. This ensures the feature CTA uses the active public base URL supplied by the web/runtime context, even when no separate app-level publicBaseUrl config exists.
 - Updated the Fizzo command regression fixture to exercise ctx.publicUrl specifically.
 - Fresh CI verification is pending for this narrow integration correction.
+
+
+
+### Final Fizzo public URL context verification
+- GitHub Actions run #52545707698 on commit baf020877a546814b6ba5d36f4ff292db89b9507 completed SUCCESS after aligning Fizzo Studio URL resolution with CommandContext.publicUrl.
+- npm ci passed; npm run check passed 125/125 JavaScript files; npm test passed 289/289 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- No failed tests were reported. The Fizzo web-button regression fixture now validates the URL from ctx.publicUrl.
+- Live Termux/WhatsApp image/list rendering and actual Fizzo upstream compatibility remain deployment-side checks.
