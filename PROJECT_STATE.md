@@ -453,3 +453,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Regression tests cover approved-only loading, Fizzo quarantine, rate-limit fallback/cooldown, version isolation, invalid-input stop behavior, hash mismatch, folder watcher discovery, and downloader parsing.
 - npm run check, npm test, and GitHub Actions verification are pending for this implementation commit.
 - Termux/WhatsApp runtime verification remains pending. Fizzo activation waits for the actual source and README to be reviewed.
+
+
+### Feature Provider Engine CI follow-up
+- The first CI run #52534324917 passed npm ci, npm run check, and 270/271 root tests. The sole failure was the watcher regression test: it wrote a new provider folder before Chokidar emitted its initial ready event.
+- Updated the regression test to wait for the watcher ready event before creating the provider folder. Application watcher code was not weakened or delayed; this makes the test deterministic and verifies monitoring after initialization.
+- Fresh CI verification is pending for this test correction.

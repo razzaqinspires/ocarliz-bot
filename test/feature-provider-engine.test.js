@@ -144,6 +144,7 @@ test('folder watcher discovers an approved provider written after startup', asyn
   const { directory, engine } = await fixture(t);
   await engine.loadAll();
   engine.startWatcher();
+  await new Promise(resolve => engine.watcher.once('ready', resolve));
   await addProvider(directory, { id: 'live-provider', body: " return { live: true };" });
   await waitFor(async () => (await engine.getStatus()).active.some(item => item.id === 'live-provider'));
   assert.equal((await engine.execute('media.download', {})).result.live, true);
