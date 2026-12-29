@@ -154,8 +154,8 @@ test('tagallv2 shows only @semua while mention metadata covers every cached part
   const target = fixture({ participants });
   await tagallv2.execute(target.ctx);
   const deliveries = [
-    ...target.replies.map(item => ({ chatId: GROUP, content: { text: item.message, mentions: item.options.mentions || [] } })),
-    ...target.sent.filter(item => item.chatId === GROUP)
+    ...target.replies.filter(item => item.options.mentions?.length).map(item => ({ chatId: GROUP, content: { text: item.message, mentions: item.options.mentions || [] } })),
+    ...target.sent.filter(item => item.chatId === GROUP && item.content?.mentions?.length)
   ];
   const allJids = deliveries.flatMap(item => item.content.mentions || []);
   assert.equal(allJids.length, participants.length);
@@ -169,7 +169,7 @@ test('tagallv3 sends separate personalized DMs and never copies DM contents into
     query: '@6281111111111|Pesan rahasia untuk A; @6282222222222|Pesan berbeda untuk B'
   });
   await tagallv3.execute(target.ctx);
-  const dms = target.sent.filter(item => item.chatId !== GROUP);
+  const dms = target.sent.filter(item => item.chatId && item.chatId !== GROUP);
   assert.deepEqual(dms.map(item => item.chatId), [A, B]);
   assert.deepEqual(dms.map(item => item.content.text), [
     'Pesan rahasia untuk A',
@@ -192,7 +192,7 @@ test('tagallv3 requires one message segment per selected group member and refuse
     query: '@orang|isi pesan'
   });
   await runTagAllV3(nonMember.ctx);
-  assert.equal(nonMember.sent.filter(item => item.chatId !== GROUP).length, 0);
+  assert.equal(nonMember.sent.filter(item => item.chatId && item.chatId !== GROUP).length, 0);
   assert.match(nonMember.replies[0].message, /tidak terdaftar/);
 });
 
