@@ -638,3 +638,56 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #52557302260 on corrected implementation commit `88b9af14ccbb26cbb2d4f407d3db73f3287ef8da` completed **success**. `npm ci` passed; `npm run check` passed 125/125 JavaScript files; `npm test` passed 297/297 root tests and 150/150 NEXORA tests; OCARLIZ Engine Python source validation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
 - Regression coverage includes bare Chapter ID lookup, persistence of Book ID and chapter title, selected-chapter action list and complete highlight label, both CTA Copy values, official Fizzo share URL, quick reply to Fizzo List, Canvas PNG dimensions, and the `.menu` LUMORA URL CTA.
 - Android WhatsApp rendering, clipboard operation, live Fizzo share-page handoff, and Termux runtime behavior remain pending device verification; CI uses mocked provider data.
+
+
+## Fizzo public Book ID discovery and Group Operations suite — 29 December 2026
+
+### Fizzo discovery: root cause and behavior
+- Previous behavior: bare .fizzo returned a help/catalog guide, and .fizzo list was parsed as an invalid Book ID. The approved Rin imup provider exposes a single-book metadata endpoint; it does not expose a global book-search endpoint.
+- Added public web-index discovery through the existing Google/DDG/Bing search service. Bare .fizzo searches for indexed Fizzo share pages; .fizzo <keyword> scopes discovery. Results are accepted only when the URL is HTTPS, host is fizzo.org or www.fizzo.org, path is /page/share/, and bid/book_id is a 10–30 digit numeric ID.
+- The catalogue shows up to six title + Book ID rows per page. Its single_select section has a populated highlight_label, and next/previous rows preserve the search query and page number.
+- Selecting a Book ID runs .fizzo <book_id> detail. The detail card exposes CTA Copy for the exact Book ID, a Daftar Bab quick reply, and the official share URL. Existing .fizzo <book_id> --list / .fizzo <chapter_id> behavior remains connected to the persistent chapter index.
+- The discovery result set is limited to Fizzo share pages indexed by public web search. It is not a complete Fizzo internal catalogue and does not claim access to private or unindexed Fizzo books. Chapter body text still is not returned by the approved team endpoint; reading is handed off to the official Fizzo share/app page.
+- Fizzo landscape Canvas now labels catalogue pages as PAGE n · MORE RESULTS / LAST PAGE rather than guessing a total page count.
+
+### Group command suite
+- Added canonical group-only/admin-only plugins: .add, .kick, .promote, .demote, .revoke, .tagallv2, and .tagallv3. Updated existing .tagall to render a landscape command card and send participant mentions in bounded batches.
+- Added src/services/group-command-service.js for shared mention/reply target resolution, PN/LID alias matching via the existing jid-mappings database, group membership validation, Bot-admin verification, participant update status handling, cached group participant updates, invite rotation, mention batches, and private DM fan-out.
+- Membership changes require the caller to pass the existing adminOnly permission gate and OCARLIZ BOT itself to be a group admin. Target identities are validated with the existing safe JID helpers; role/removal commands require the targets to be active group members. Membership mutations are limited to 10 targets per operation.
+- .revoke calls the Baileys group invite revoke operation and supplies a CTA Copy for the returned replacement invite link when available.
+- .tagallv2 shows a single visible @semua marker while passing the explicit participant JID list as mention metadata. Large groups are divided into mention batches of at most 100. This is not a platform-level special @everyone feature; actual notification display still requires Android/WhatsApp runtime validation.
+- .tagallv3 uses the explicit syntax .tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2. It sends one separate DM per selected group member, caps one operation at 10 recipients, enforces a short delay between sends, and posts only aggregate delivery counts back to the group. No private DM body or recipient list is echoed into the group message or logs.
+- Important privacy boundary: WhatsApp group messages cannot be selectively hidden from individual members. Per-recipient private content is therefore delivered as separate one-to-one messages, not as a purported hidden group message.
+- Added landscape SVG shell and icon atlas under assets/group-tools/, CanvasService.groupCommandCard() for 1600 × 900 PNG output, and the /group-tools public guide route/page.
+
+### Changed files
+- src/plugins/user/fizzo.js
+- src/services/canvas-service.js
+- test/fizzo-command.test.js
+- test/fizzo-web.test.js
+- src/providers/README.md
+- src/providers/fizzo-novel/rin-imup/README.md
+- src/services/group-command-service.js
+- src/plugins/group/add.js
+- src/plugins/group/kick.js
+- src/plugins/group/promote.js
+- src/plugins/group/demote.js
+- src/plugins/group/revoke.js
+- src/plugins/group/tagall.js
+- src/plugins/group/tagallv2.js
+- src/plugins/group/tagallv3.js
+- assets/group-tools/group-tools-shell.svg
+- assets/group-tools/group-tools-elements.svg
+- src/web/web-server.js
+- src/web/public/group-tools.html
+- src/web/public/group-tools.css
+- src/web/public/group-tools.js
+- test/group-command.test.js
+- test/group-tools-canvas.test.js
+- test/group-tools-web.test.js
+- PROJECT_STATE.md
+
+### Verification
+- GitHub Actions run #52566232471 on commit 4f5a063841d5f693bef11b0e8e63e02ee4f2c348 completed SUCCESS: npm ci passed; npm run check passed 134/134 JavaScript files; npm test passed 311/311 root tests; NEXORA tests passed 150/150; OCARLIZ Engine Python source validation passed; Python foundation tests passed 8 with 1 optional PyTorch-dependent test skipped.
+- That passing CI covers the feature suite before the final Fizzo HTTPS/pagination-label regression additions. A fresh full CI run for the latest final HEAD is pending.
+- Live Google/DDG/Bing discovery of Fizzo share pages, Android WhatsApp native buttons/PNG, member changes, @semua rendering, clipboard CTA, private DM delivery, and group web route on Termux remain runtime/device verification tasks.
