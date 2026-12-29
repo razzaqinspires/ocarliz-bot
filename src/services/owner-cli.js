@@ -90,11 +90,13 @@ export async function stopOwnerCliProcesses({ graceMs = 2500, killImpl } = {}) {
 }
 
 function isSafeGitBranch(branch) {
-  if (typeof branch !== 'string' || !branch) return false;
+  if (typeof branch !== 'string' || !branch || branch.includes('..')) return false;
   const parts = branch.split('/');
-  return /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/.test(branch)
-    && !branch.includes('..')
-    && parts.every(part => !part.endsWith('.') && !part.endsWith('.lock'));
+  return parts.every(part =>
+    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part)
+    && !part.endsWith('.')
+    && !part.endsWith('.lock')
+  );
 }
 
 export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir() } = {}) {

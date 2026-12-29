@@ -171,7 +171,7 @@ test('owner CLI accepts the complete fetch, remote-log, fast-forward pull and te
     'git pull --ff-only origin ' + targetBranch,
     'npm run check',
     'npm test'
-  ].join('\\n'), { root, home });
+  ].join('\n'), { root, home });
 
   assert.equal(parsed.error, undefined);
   assert.deepEqual(parsed.steps.map(step => step.type), ['cd', 'run', 'run', 'run', 'run', 'run']);
@@ -199,7 +199,7 @@ test('owner CLI executes fetch, remote history, pull and tests sequentially in t
     child.stderr = new PassThrough();
     child.kill = () => {};
     process.nextTick(() => {
-      child.stdout.end(outputs[calls.length - 1] + '\\n');
+      child.stdout.end(outputs[calls.length - 1]);
       child.stderr.end();
       child.emit('close', 0, null);
     });
@@ -214,7 +214,7 @@ test('owner CLI executes fetch, remote history, pull and tests sequentially in t
     'git pull --ff-only origin ' + targetBranch,
     'npm run check',
     'npm test'
-  ].join('\\n'), { root, home, spawnImpl });
+  ].join('\n'), { root, home, spawnImpl });
 
   assert.equal(result.ok, true);
   assert.equal(result.restartRequested, false);
@@ -226,9 +226,9 @@ test('owner CLI executes fetch, remote history, pull and tests sequentially in t
     ['npm', ['test']]
   ]);
   assert.ok(calls.every(call => call.cwd === root && call.shell === false));
-  assert.match(result.text, /From https:\\/\\/github\\.com\\/razzaqinspires\\/ocarliz-bot/);
-  assert.match(result.text, /Syntax check passed/);
-  assert.match(result.text, /Test suite passed/);
+  assert.ok(result.text.includes('From https://github.com/razzaqinspires/ocarliz-bot'));
+  assert.ok(result.text.includes('Syntax check passed'));
+  assert.ok(result.text.includes('Test suite passed'));
 });
 
 test('owner CLI restricts fetch to origin and remote logs to bounded validated refs', () => {
