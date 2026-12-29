@@ -20,6 +20,9 @@ test('menu displays canonical command names but never displays executable aliase
       databases: {
         get(name) {
           if (name === 'owner-config') return { get: () => ({}) };
+          if (name === 'users') return {
+            get: () => ({ xp: 12, energy: 98, points: 3, warnings: 0 })
+          };
           if (name === 'economy') return { get: () => ({ coins: 12 }) };
           throw new Error('Unexpected database: ' + name);
         }
