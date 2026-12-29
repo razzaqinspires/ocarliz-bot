@@ -291,11 +291,19 @@ function chapterActionButton(record) {
 }
 
 function validStoredChapter(record, chapterId, now = Date.now()) {
-  return Boolean(record && record.chapterId === chapterId
-    && /^[A-Za-z0-9_-]{1,80}$/.test(String(record.chapterId || ''))
-    && /^\\d{10,30}$/.test(String(record.bookId || ''))
-    && Number(record.expiresAt) > now
-    && /^https:\\/\\/www\\.fizzo\\.org\\/page\\/share\\//.test(String(record.shareUrl || '')));
+  if (!record || record.chapterId !== chapterId
+    || !/^[A-Za-z0-9_-]{1,80}$/.test(String(record.chapterId || ''))
+    || !/^[0-9]{10,30}$/.test(String(record.bookId || ''))
+    || Number(record.expiresAt) <= now) return false;
+
+  try {
+    const share = new URL(String(record.shareUrl || ''));
+    return share.protocol === 'https:'
+      && share.hostname.toLowerCase() === 'www.fizzo.org'
+      && share.pathname === '/page/share/';
+  } catch {
+    return false;
+  }
 }
 
 function chapterCopyButton(itemId) {
