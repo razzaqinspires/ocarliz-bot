@@ -5,6 +5,7 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
+import { sendTextWithAdaptiveSplit } from '../utils/whatsapp-text-delivery.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, resolveBotIdentity } from '../services/access-mode.js';
 import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
@@ -811,16 +812,30 @@ export class MessageHandler {
         await sock.sendMessage(serialized.chatId, { text: progressText });
       }
     });
-    const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
-    for (let index = 0; index < chunks.length; index++) {
-      await sendCommandMessage({
-        app: this.app,
+    try {
+      const delivery = await sendTextWithAdaptiveSplit({
         sock,
         chatId: serialized.chatId,
-        message: index === 0 ? message : null,
-        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-        text: chunks[index],
-        options: { cta: false }
+        text: result.text || 'Owner CLI selesai.',
+        message
+      });
+      this.app.logger.info({
+        component: 'owner-cli',
+        outputLength: String(result.text || '').length,
+        deliveredMessages: delivery.sentMessages,
+        split: delivery.split
+      }, 'Owner CLI result delivered');
+    } catch (error) {
+      this.app.logger.error({
+        component: 'owner-cli',
+        chatId: serialized.chatId,
+        outputLength: String(result.text || '').length,
+        err: error
+      }, 'Owner CLI result delivery failed');
+      await sock.sendMessage(serialized.chatId, {
+        text: 'Output Owner CLI gagal dikirim. Periksa log runtime untuk detail pengiriman.'
+      }).catch(notificationError => {
+        this.app.logger.error({ err: notificationError }, 'Owner CLI delivery failure notification could not be sent');
       });
     }
 
