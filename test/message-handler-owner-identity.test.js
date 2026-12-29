@@ -158,5 +158,6 @@ test('owner eval sent from the bot account to another private chat executes as o
   assert.equal(sent.length, 1);
   assert.equal(sent[0].chatId, recipientPn);
   assert.match(sent[0].content.text, new RegExp(recipientPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(sent[0].content.text, new RegExp(ownerPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(sent[0].content.text, new RegExp(ownerPn.replace(/[.*+?^${}()|[\]\\]/g, '\\  assert.match(sent[0].content.text, new RegExp(ownerPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));')));
+  assert.ok(sent[0].content.text.includes('"quotedSender":"' + recipientPn + '"'));
 });
