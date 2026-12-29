@@ -11,6 +11,8 @@ const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
 const FIZZO_CARD_SHELL = path.join(ROOT, 'fizzo', 'fizzo-card-shell.svg');
 const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
 const FIZZO_LIST_SHELL = path.join(ROOT, 'fizzo', 'fizzo-list-shell.svg');
+const GROUP_TOOLS_SHELL = path.join(ROOT, 'group-tools', 'group-tools-shell.svg');
+const GROUP_TOOLS_ELEMENTS = path.join(ROOT, 'group-tools', 'group-tools-elements.svg');
 let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
@@ -1095,6 +1097,79 @@ export class CanvasService {
       });
     });
 
+    return canvas.toBuffer('image/png');
+  }
+
+  async groupCommandCard({ mode = 'info', title = 'GROUP OPERATIONS', groupName = 'WhatsApp Group', memberCount = 0, detail = '' } = {}) {
+    const width = 1600, height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    try {
+      const background = await loadImage(GROUP_TOOLS_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#071526');
+      gradient.addColorStop(1, '#151b34');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
+    try {
+      const icons = await loadImage(GROUP_TOOLS_ELEMENTS);
+      ctx.drawImage(icons, 1000, 255, 460, 82);
+    } catch {
+      // The vector icon atlas is optional; the main SVG shell remains usable.
+    }
+    const clean = value => String(value ?? '').replace(/[\\r\\n]+/g, ' ').trim();
+    const fit = (value, font, maxWidth) => {
+      let output = clean(value);
+      ctx.font = font;
+      while (output.length > 1 && ctx.measureText(output).width > maxWidth) {
+        output = output.slice(0, -2).trimEnd() + '…';
+      }
+      return output;
+    };
+    const draw = (value, x, y, font, color, maxWidth = 1100) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(0,0,0,.4)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(fit(value, font, maxWidth), x, y);
+      ctx.restore();
+    };
+    const palette = mode === 'error' || mode === 'warning'
+      ? '#fbbf75'
+      : mode === 'success'
+        ? '#5eead4'
+        : '#7dd3fc';
+    draw('OCARLIZ BOT  /  GROUP MANAGEMENT', 116, 132,
+      'bold 22px OcarlizSans, Arial, sans-serif', '#5eead4', 760);
+    draw(String(title).toUpperCase(), 116, 285,
+      'bold 52px OcarlizSans, Arial, sans-serif', '#f5fbff', 820);
+    draw('GROUP  ·  ' + clean(groupName), 116, 350,
+      'bold 23px OcarlizSans, Arial, sans-serif', '#d8eafa', 780);
+    draw('PARTICIPANTS  ·  ' + Number(memberCount || 0).toLocaleString('id-ID'),
+      116, 398, 'bold 19px OcarlizSans, Arial, sans-serif', '#8fb5cf', 760);
+    ctx.save();
+    ctx.fillStyle = palette;
+    ctx.globalAlpha = .14;
+    ctx.beginPath();
+    ctx.roundRect(116, 455, 710, 86, 18);
+    ctx.fill();
+    ctx.strokeStyle = palette;
+    ctx.globalAlpha = .55;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    draw(clean(detail || mode).toUpperCase(), 148, 510,
+      'bold 22px OcarlizSans, Arial, sans-serif', palette, 650);
+    draw('MEMBERSHIP  ·  ADMIN ROLES  ·  INVITE SECURITY  ·  PRIVATE DELIVERY',
+      116, 626, 'bold 17px OcarlizSans, Arial, sans-serif', '#b7d1e4', 1190);
+    draw('Use the highlighted WhatsApp action list to open the supported group commands.',
+      116, 672, '17px OcarlizSans, Arial, sans-serif', '#88a9c2', 1190);
+    draw('OCARLIZ BOT  ·  GROUP OPERATIONS  ·  ACTIONS REQUIRE VERIFIED GROUP PERMISSIONS',
+      116, 820, 'bold 15px OcarlizSans, Arial, sans-serif', '#a9c9dc', 1360);
     return canvas.toBuffer('image/png');
   }
 
