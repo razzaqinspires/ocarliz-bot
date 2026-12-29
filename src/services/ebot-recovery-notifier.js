@@ -13,7 +13,7 @@ const RECOVERY_MESSAGES = Object.freeze({
   failure: [
     'OCARLIZ EBOT RECOVERY GAGAL',
     '',
-    'Pemulihan akses tidak berhasil disimpan.',
+    'Perubahan mode tidak dapat dipastikan tersimpan.',
     'Periksa log runtime dan database owner-config sebelum mencoba kembali.'
   ].join('\n')
 });
