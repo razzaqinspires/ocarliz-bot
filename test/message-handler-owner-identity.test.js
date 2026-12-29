@@ -142,7 +142,15 @@ test('owner eval sent from the bot account to another private chat executes as o
       fromMe: true
     },
     pushName: 'Owner',
-    message: { extendedTextMessage: { text: '=> JSON.stringify({ chat: m.chat, sender: m.sender }) } }
+    message: {
+      extendedTextMessage: {
+        text: '=> JSON.stringify({ chat: m.chat, sender: m.sender, quotedSender: m.quoted?.sender })',
+        contextInfo: {
+          stanzaId: 'peer-quoted-message',
+          quotedMessage: { conversation: 'Pesan pengguna yang dikutip' }
+        }
+      }
+    }
   };
 
   await handler.handleMessage(sock, message);
