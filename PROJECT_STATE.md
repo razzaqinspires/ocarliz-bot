@@ -334,7 +334,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `PROJECT_STATE.md`
 
 ### Verification
-- GitHub Actions verification is pending for the implementation commit.
+- GitHub Actions run #52510930031 on implementation commit `10e2cf4eec1ff5364778537e0abb77290035647c` completed **success**. The run passed `npm ci`, `npm run check` (118/118 JavaScript files), `npm test` (257 root tests and 150 NEXORA Engine tests), Python source compilation, and Python foundation tests (8 passed, 1 skipped because optional PyTorch is not installed).
 - Termux WhatsApp CLI execution remains pending; CI does not prove the linked WhatsApp command parser or installed Git/Node environment works on the user's device.
 
 ### Owner CLI validation follow-up
@@ -375,7 +375,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - Added regression tests for exact list size, bookmark title/sections, row descriptions, image/menu delivery sequence, Canvas PNG dimensions, SVG dimensions, and readable fallback text.
-- GitHub Actions verification is pending. Android WhatsApp rendering and live Termux runtime delivery remain unverified until the user pulls and tests the change.
+- GitHub Actions run #52520890605 on implementation commit `9b37cdde6ae0a23eb9b61e025682c412cec4b3f4` completed **success**. The run passed `npm ci`, `npm run check` (118/118 JavaScript files), `npm test` (261/261 root tests and 150/150 NEXORA Engine tests), Python source compilation, and Python foundation tests (8 passed, 1 skipped because optional PyTorch is not installed).
+- Earlier CI attempts #52520116027 and #52520369175 exposed only test-authoring errors in the new fallback test (regex syntax, then an over-escaped expected ID); both were corrected before the successful run. The latest test also confirms the fallback prints one bookmark marker rather than duplicating it.
+- Android WhatsApp image delivery, native list rendering, and live Termux runtime remain unverified until the user pulls and tests the branch.
 
 
 ### Quest Journal CI correction
