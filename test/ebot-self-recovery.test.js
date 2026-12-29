@@ -55,7 +55,10 @@ test('validated Ebot recovery restores SELF mode and re-enables Ebot from PUBLIC
   assert.equal(state.getAccessMode().mode, 'self');
   assert.equal(state.getAccessMode().ebotEnabled, true);
   assert.equal(state.writes.length, 1);
-  assert.equal(state.replies.length, 0);
+  assert.equal(state.replies.length, 1);
+  assert.match(state.replies[0].content.text, /RECOVERY BERHASIL/);
+  assert.match(state.replies[0].content.text, /Mode: SELF/);
+  assert.match(state.replies[0].content.text, /Akses Ebot: AKTIF/);
 });
 
 test('ordinary Ebot self-chat messages remain blocked while mode is PUBLIC', async () => {
