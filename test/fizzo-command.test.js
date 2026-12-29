@@ -112,6 +112,7 @@ test('.fizzo keyword search supports next-page navigation and validates only pub
   assert.deepEqual(extractFizzoBookCandidates([
     { title: 'Bad host', url: 'https://evil.example/page/share/?bid=' + bookId },
     { title: 'Bad path', url: 'https://www.fizzo.org/article/' + bookId },
+    { title: 'Insecure share', url: 'http://www.fizzo.org/page/share/?bid=' + bookId },
     { title: 'Good share', url: 'https://www.fizzo.org/page/share/?bid=' + bookId }
   ]).map(item => item.bookId), [bookId]);
 });
