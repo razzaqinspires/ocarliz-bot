@@ -10,29 +10,38 @@ let shareUrl = '';
 
 function normalizeInput(value) {
   const text = String(value || '').trim();
-  if (/^\d{10,30}$/.test(text)) {
+  if (/^\\d{10,30}$/.test(text)) {
     const url = new URL('https://www.fizzo.org/page/share/');
     url.searchParams.set('bid', text);
-    return { id: text, share: url.toString() };
+    return { kind: 'book', id: text, share: url.toString() };
   }
-  let url;
-  try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'https://' + text); }
-  catch { throw new Error('Masukkan ID angka atau URL share Fizzo yang valid.'); }
-  if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(url.hostname.toLowerCase())) {
-    throw new Error('URL harus berasal dari https://www.fizzo.org.');
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /(?:^|\s)(?:www\.)?fizzo\.org\b/i.test(text)) {
+    let url;
+    try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'https://' + text); }
+    catch { throw new Error('Masukkan URL Fizzo yang valid.'); }
+    if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(url.hostname.toLowerCase())) {
+      throw new Error('URL harus berasal dari https://www.fizzo.org.');
+    }
+    const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
+    if (!/^\\d{10,30}$/.test(id)) throw new Error('Link share tidak memuat Book ID yang valid.');
+    return { kind: 'book', id, share: url.toString() };
   }
-  const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
-  if (!/^\d{10,30}$/.test(id)) throw new Error('Link share tidak memuat book ID yang valid.');
-  return { id, share: url.toString() };
+  if (text.length < 2 || text.length > 120) throw new Error('Kata kunci pencarian harus berisi 2–120 karakter.');
+  return { kind: 'search', query: text };
 }
 function updatePreview() {
   errorBox.textContent = '';
   shareUrl = '';
   openButton.disabled = true;
   const text = input.value.trim();
-  if (!text) { preview.textContent = '.fizzo <book_id/link>'; return null; }
+  if (!text) { preview.textContent = '.fizzo'; return null; }
   try {
     const parsed = normalizeInput(text);
+    if (parsed.kind === 'search') {
+      if (chapters.checked) throw new Error('Masukkan Book ID atau link share untuk membuka daftar bab.');
+      preview.textContent = '.fizzo ' + parsed.query;
+      return preview.textContent;
+    }
     shareUrl = parsed.share;
     const args = ['.fizzo', parsed.id];
     if (chapters.checked) {
@@ -45,7 +54,7 @@ function updatePreview() {
     return command;
   } catch (error) {
     errorBox.textContent = error.message;
-    preview.textContent = '.fizzo <book_id/link>';
+    preview.textContent = '.fizzo';
     return null;
   }
 }
