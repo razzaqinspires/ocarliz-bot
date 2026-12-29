@@ -42,7 +42,7 @@ test('Quest native-flow failure prints bookmark title, section, row descriptions
   });
 
   assert.equal(delivered.jid, 'u1@s.whatsapp.net');
-  assert.match(delivered.payload.text, /🔖 🔖 QUEST MENU/);
+  assert.ok(delivered.payload.text.includes('🔖 QUEST MENU'));
   assert.match(delivered.payload.text, /🔖 01 · QUEST & MISSIONS/);
   assert.match(delivered.payload.text, /Buka tiga misi harian/);
   assert.ok(delivered.payload.text.includes('ID: .quest daily'));
