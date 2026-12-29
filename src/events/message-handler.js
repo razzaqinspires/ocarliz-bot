@@ -21,6 +21,15 @@ function editDistance(a, b) {
   return matrix[a.length][b.length];
 }
 
+function normalizePhoneJid(value) {
+  if (typeof value !== 'string') return null;
+  const input = value.trim().replace(/:\\d+@/, '@');
+  if (input.endsWith('@s.whatsapp.net')) return input;
+  if (input.includes('@')) return null;
+  const digits = input.replace(/\\D/g, '');
+  return /^\\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
+}
+
 export class MessageHandler {
   constructor(app) {
     this.app = app;
@@ -47,14 +56,19 @@ export class MessageHandler {
     return key;
   }
   forgetBotOutput(key) { if (key) this.outboundEchoes.delete(key); }
-  rememberBotMessageId(chatId, messageId) {
+  rememberBotMessageId(chatId, messageId, echoKey = null) {
     if (!chatId || !messageId) return null;
-    const key = String(chatId) + '|#|' + String(messageId);
+    // WhatsApp can echo an outbound message under its PN or LID alias. Message
+    // IDs are unique per account, so suppression must not depend on chatJID.
+    const key = String(messageId);
     const now = Date.now();
-    this.outboundMessageIds.set(key, now + 2 * 60 * 1000);
+    this.outboundMessageIds.set(key, {
+      expiry: now + 2 * 60 * 1000,
+      echoKey: echoKey || null
+    });
     if (this.outboundMessageIds.size > 10000) {
-      for (const [entryKey, expiry] of this.outboundMessageIds) {
-        if (expiry <= now || this.outboundMessageIds.size > 9000) this.outboundMessageIds.delete(entryKey);
+      for (const [entryKey, record] of this.outboundMessageIds) {
+        if ((record?.expiry || 0) <= now || this.outboundMessageIds.size > 9000) this.outboundMessageIds.delete(entryKey);
         else break;
       }
     }
@@ -68,14 +82,13 @@ export class MessageHandler {
     const text = extractText(message);
     const messageId = message.key.id;
     if (messageId) {
-      const idKey = String(chatId) + '|#|' + String(messageId);
-      const expiry = this.outboundMessageIds.get(idKey);
-      if (expiry) {
-        this.outboundMessageIds.delete(idKey);
+      const record = this.outboundMessageIds.get(String(messageId));
+      if (record) {
+        this.outboundMessageIds.delete(String(messageId));
+        const expiry = typeof record === 'number' ? record : record.expiry;
         if (expiry > now) {
-          // Also consume the pre-send text reservation so a later user message
-          // with identical text is not mistaken for the same outbound echo.
-          if (text) this.#consumeBotOutputText(chatId, text, now);
+          if (record?.echoKey) this.outboundEchoes.delete(record.echoKey);
+          else if (text) this.#consumeBotOutputText(chatId, text, now);
           return true;
         }
       }
@@ -140,6 +153,33 @@ export class MessageHandler {
       serialized.senderLid = botIdentity.senderLid || serialized.senderLid;
       serialized.senderAlternate = botIdentity.senderAlternate || serialized.senderAlternate;
     }
+    // A private message may be routed through a LID even when its PN is already
+    // known to Baileys or has been cached from an earlier contact/mapping event.
+    const senderLid = serialized.senderLid
+      || (String(serialized.senderId || '').endsWith('@lid') ? serialized.senderId : null);
+    if (senderLid && !serialized.senderPn) {
+      let mappedPn = null;
+      try {
+        const mapping = this.app.databases.get('jid-mappings')?.get?.(senderLid);
+        mappedPn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
+      } catch (error) {
+        this.app.logger?.debug?.({ err: error, senderLid }, 'Cached LID-to-PN lookup failed');
+      }
+      if (!mappedPn && typeof sock.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+          mappedPn = normalizePhoneJid(await sock.signalRepository.lidMapping.getPNForLID(senderLid));
+        } catch (error) {
+          this.app.logger?.debug?.({ err: error, senderLid }, 'Baileys LID-to-PN lookup failed');
+        }
+      }
+      if (mappedPn) {
+        serialized.senderPn = mappedPn;
+        serialized.senderId = mappedPn;
+        serialized.senderAlternate = senderLid;
+        serialized.senderPnNumber = mappedPn.slice(0, -'@s.whatsapp.net'.length);
+      }
+    }
+
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
     const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
     const isOwnerOperator = isOwner || isTrustedEbotSelfChat(serialized);
@@ -773,37 +813,58 @@ export class MessageHandler {
 
   async _runOwnerEval(sock, message, serialized, user, group, source) {
     if (source.length > 24000) {
-      return sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: 'Eval ditolak: batas kode 24.000 karakter.' });
+      return sendCommandMessage({
+        app: this.app,
+        sock,
+        chatId: serialized.chatId,
+        message,
+        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
+        text: 'Eval ditolak: batas kode 24.000 karakter.'
+      });
     }
 
     const rawContext = message.message?.extendedTextMessage?.contextInfo
       || message.message?.imageMessage?.contextInfo
       || message.message?.videoMessage?.contextInfo
+      || message.message?.documentMessage?.contextInfo
       || {};
     const quotedRaw = rawContext.quotedMessage
       ? {
-          key: { remoteJid: serialized.chatId, id: rawContext.stanzaId, participant: rawContext.participant },
+          key: {
+            remoteJid: serialized.chatId,
+            id: rawContext.stanzaId,
+            participant: rawContext.participantPn || rawContext.participantAlt || rawContext.participant
+          },
           message: rawContext.quotedMessage
         }
       : null;
+    const quotedSender = rawContext.participantPn
+      || rawContext.participantAlt
+      || rawContext.participant
+      || rawContext.remoteJidPn
+      || rawContext.remoteJidAlt
+      || rawContext.remoteJid
+      || serialized.senderPn
+      || serialized.senderId;
     const m = {
       ...message,
       chat: serialized.chatId,
-      sender: serialized.senderId,
+      sender: serialized.senderPn || serialized.senderId,
       pushName: serialized.pushName,
       text: serialized.text,
       quoted: quotedRaw ? {
         ...quotedRaw,
         id: rawContext.stanzaId,
-        sender: rawContext.participant,
+        sender: quotedSender,
         fakeObj: quotedRaw
       } : null,
-      reply: text => sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: String(text ?? '') })
+      reply: text => sock.sendMessage(serialized.chatId, { text: String(text ?? '') }, { quoted: message })
     };
 
     const require = createRequire(import.meta.url);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     const startedAt = Date.now();
+    let output;
     try {
       const execute = new AsyncFunction(
         'sock', 'conn', 'client', 'm', 'message', 'msg', 'app', 'global',
@@ -818,7 +879,6 @@ export class MessageHandler {
         user, group, true, source
       );
 
-      let output;
       if (result === undefined) output = 'Eval selesai. (undefined)';
       else if (typeof result === 'string') output = result;
       else if (Buffer.isBuffer(result)) output = `Buffer(${result.length} bytes)`;
@@ -828,37 +888,36 @@ export class MessageHandler {
       }
       if (!output) output = inspect(result, { depth: 4, colors: false });
       output = String(output);
-      const elapsed = Date.now() - startedAt;
-      const chunks = output.match(/[\s\S]{1,3500}/g) || ['Eval selesai.'];
-      for (let index = 0; index < chunks.length; index++) {
-        const evalText = (index === 0 ? '< EVAL OK · ' + elapsed + 'ms >\n' : '')
-          + chunks[index]
-          + (index === chunks.length - 1 ? '\n\n< /EVAL >' : '');
-        await sendCommandMessage({
-          app: this.app,
-          sock,
-          chatId: serialized.chatId,
-          message: index === 0 ? message : null,
-          commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-          text: evalText,
-          options: { cta: index === 0 }
-        });
-      }
-      this.app.logger.warn({ sender: serialized.senderId, durationMs: elapsed, sourceLength: source.length }, 'Owner JavaScript eval executed');
     } catch (error) {
       const elapsed = Date.now() - startedAt;
-      this.app.logger.error({ sender: serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
+      this.app.logger.error({ sender: serialized.senderPn || serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
       const details = `${error?.name || 'Error'}: ${error?.message || String(error)}`;
-      const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\n' + details + '\n\n'
-        + String(error?.stack || '').split('\n').slice(0, 5).join('\n');
-      await sendCommandMessage({
-        app: this.app,
-        sock,
-        chatId: serialized.chatId,
-        message,
-        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-        text: errorText
-      });
+      const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\\n' + details + '\\n\\n'
+        + String(error?.stack || '').split('\\n').slice(0, 5).join('\\n');
+      try {
+        await sock.sendMessage(serialized.chatId, { text: errorText }, { quoted: message });
+      } catch (sendError) {
+        this.app.logger.error({ err: sendError, chatId: serialized.chatId }, 'Owner JavaScript eval error notification failed');
+      }
+      return;
+    }
+
+    const elapsed = Date.now() - startedAt;
+    const evalText = '< EVAL OK · ' + elapsed + 'ms >\\n' + output + '\\n\\n< /EVAL >';
+    this.app.logger.warn({
+      sender: serialized.senderPn || serialized.senderId,
+      durationMs: elapsed,
+      sourceLength: source.length,
+      outputLength: output.length,
+      deliveryCount: 1
+    }, 'Owner JavaScript eval executed');
+
+    // Exactly one plain-text result message. No chunking or retry that can
+    // resend a result after an ambiguous WhatsApp transport failure.
+    try {
+      await sock.sendMessage(serialized.chatId, { text: evalText }, { quoted: message });
+    } catch (sendError) {
+      this.app.logger.error({ err: sendError, chatId: serialized.chatId, outputLength: output.length }, 'Owner JavaScript eval result delivery failed');
     }
   }
 }
