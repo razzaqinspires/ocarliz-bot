@@ -37,10 +37,8 @@ export async function sendEbotRecoveryNotification(sock, status) {
   if (!channel || channel.id !== OCARLIZ_OFFICIAL_CHANNEL_JID) {
     throw new Error('Official OCARLIZ Channel could not be verified by JID.');
   }
-  if (String(channel.name || '').trim() !== OCARLIZ_OFFICIAL_CHANNEL_NAME) {
-    throw new Error('Official OCARLIZ Channel name does not match the configured destination.');
-  }
-
+  // The newsletter JID is the stable destination identity. Channel display names
+  // may be renamed or normalized by WhatsApp, so they must not block delivery.
   return sock.sendMessage(OCARLIZ_OFFICIAL_CHANNEL_JID, {
     text: RECOVERY_MESSAGES[status]
   });
