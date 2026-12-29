@@ -838,24 +838,60 @@ export class MessageHandler {
       || message.message?.videoMessage?.contextInfo
       || message.message?.documentMessage?.contextInfo
       || {};
+    const rawQuotedParticipant = rawContext.participantPn
+      || rawContext.participantAlt
+      || rawContext.participant
+      || null;
+    const quotedIdentityCandidates = [
+      rawContext.participantPn,
+      rawContext.participantAlt,
+      rawContext.participant,
+      rawContext.remoteJidPn,
+      rawContext.remoteJidAlt,
+      rawContext.remoteJid
+    ].filter(Boolean);
+    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean)
+      || quotedIdentityCandidates[0]
+      || serialized.senderPn
+      || serialized.senderId;
+    let quotedParticipant = normalizePhoneJid(rawQuotedParticipant) || rawQuotedParticipant;
+
+    // A quoted participant may contain only a LID even though a PN mapping
+    // exists. Resolve it before exposing m.quoted.sender/key.participant to
+    // owner commands; keep the LID only when WhatsApp exposes no PN mapping.
+    if (rawQuotedParticipant?.endsWith('@lid')) {
+      let mappedQuotedPn = null;
+      try {
+        const mapping = this.app.databases.get('jid-mappings')?.get?.(rawQuotedParticipant);
+        mappedQuotedPn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
+      } catch (error) {
+        this.app.logger?.debug?.({ err: error, quotedLid: rawQuotedParticipant }, 'Cached quoted LID-to-PN lookup failed');
+      }
+      if (!mappedQuotedPn && typeof sock.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+          mappedQuotedPn = normalizePhoneJid(
+            await sock.signalRepository.lidMapping.getPNForLID(rawQuotedParticipant)
+          );
+        } catch (error) {
+          this.app.logger?.debug?.({ err: error, quotedLid: rawQuotedParticipant }, 'Baileys quoted LID-to-PN lookup failed');
+        }
+      }
+      if (mappedQuotedPn) {
+        if (quotedSender === rawQuotedParticipant) quotedSender = mappedQuotedPn;
+        quotedParticipant = mappedQuotedPn;
+      }
+    }
+
     const quotedRaw = rawContext.quotedMessage
       ? {
           key: {
             remoteJid: serialized.chatId,
             id: rawContext.stanzaId,
-            participant: rawContext.participantPn || rawContext.participantAlt || rawContext.participant
+            participant: quotedParticipant
           },
           message: rawContext.quotedMessage
         }
       : null;
-    const quotedSender = rawContext.participantPn
-      || rawContext.participantAlt
-      || rawContext.participant
-      || rawContext.remoteJidPn
-      || rawContext.remoteJidAlt
-      || rawContext.remoteJid
-      || serialized.senderPn
-      || serialized.senderId;
     const m = {
       ...message,
       chat: serialized.chatId,
