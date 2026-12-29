@@ -376,3 +376,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification
 - Added regression tests for exact list size, bookmark title/sections, row descriptions, image/menu delivery sequence, Canvas PNG dimensions, SVG dimensions, and readable fallback text.
 - GitHub Actions verification is pending. Android WhatsApp rendering and live Termux runtime delivery remain unverified until the user pulls and tests the change.
+
+
+### Quest Journal CI correction
+- The first dashboard CI run #52520116027 passed `npm ci` and `npm run check`, but `npm test` stopped on a syntax error in the new fallback test's footer regex. The other 260 root tests passed.
+- Replaced the brittle slash regex with a direct string-inclusion assertion. No runtime implementation was changed for this test-only correction.
+- A fresh CI run is required before marking this change verified.

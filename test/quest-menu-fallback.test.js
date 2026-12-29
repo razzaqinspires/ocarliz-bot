@@ -46,5 +46,5 @@ test('Quest native-flow failure prints bookmark title, section, row descriptions
   assert.match(delivered.payload.text, /🔖 01 · QUEST & MISSIONS/);
   assert.match(delivered.payload.text, /Buka tiga misi harian/);
   assert.match(delivered.payload.text, /ID: \\.quest daily/);
-  assert.match(delivered.payload.text, /OCARLIZ QUEST JOURNAL · MISSIONS \\/ PROGRESSION/);
+  assert.ok(delivered.payload.text.includes('OCARLIZ QUEST JOURNAL · MISSIONS / PROGRESSION'));
 });
