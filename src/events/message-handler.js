@@ -174,7 +174,7 @@ export class MessageHandler {
             'Mode: SELF',
             'Akses Ebot: AKTIF',
             'Akses pengguna: Owner dan Ebot.'
-          ].join('\\n')
+          ].join('\n')
         }, { quoted: message });
       } catch (error) {
         this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not complete');
@@ -184,7 +184,7 @@ export class MessageHandler {
             '',
             'Perubahan mode tidak dapat dipastikan tersimpan.',
             'Periksa log runtime dan database owner-config sebelum mencoba kembali.'
-          ].join('\\n')
+          ].join('\n')
         }, { quoted: message }).catch(sendError => {
           this.app.logger?.error?.({ err: sendError }, 'Ebot recovery failure notification could not be sent');
         });
