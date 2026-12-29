@@ -151,7 +151,7 @@ export class MessageHandler {
     // PUBLIC mode deliberately blocks normal Ebot commands. This one exact
     // recovery code is handled before that gate, and only for a validated
     // private fromMe message addressed to this connected bot account.
-    if (isEbotSelfRecoveryMessage(serialized, serialized.text, this.app.config.ebotRecoveryCode)) {
+    if (isEbotSelfRecoveryMessage(serialized, serialized.text)) {
       const nextAccess = {
         ...access,
         mode: 'self',
@@ -166,44 +166,12 @@ export class MessageHandler {
           ebotEnabled: true,
           actor: 'validated-ebot-self-chat'
         }, 'Access mode restored to SELF by Ebot recovery control');
-        await sock.sendMessage(serialized.chatId, {
-          text: [
-            'OCARLIZ ACCESS MODE RECOVERED',
-            'Mode: SELF',
-            'Ebot: ACTIVE',
-            'Akses: hanya owner dan Ebot.',
-            'Akses pengguna umum: DITUTUP.'
-          ].join(String.fromCharCode(10))
-        }, { quoted: message });
+        // Recovery is intentionally silent; the control marker gets no reply.
       } catch (error) {
         this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not update access mode');
         await sock.sendMessage(serialized.chatId, {
           text: 'Pemulihan mode gagal disimpan. Periksa database owner-config dan coba kembali.'
         }, { quoted: message }).catch(() => {});
-      }
-      return;
-    }
-
-    // Give the owner a private, non-secret diagnostic when the Ebot self-chat
-    // is locked in PUBLIC mode. Never echo or log the submitted recovery value.
-    const isTrustedSelfChat = isTrustedEbotSelfChat(serialized);
-    if (isTrustedSelfChat && access.mode === 'public' && access.ebotEnabled === false) {
-      const recoveryConfigured = Boolean(String(this.app.config.ebotRecoveryCode || '').trim());
-      this.app.logger?.warn?.({
-        component: 'access-mode',
-        mode: access.mode,
-        recoveryConfigured,
-        recoveryMatched: false,
-        textLength: String(serialized.text || '').length
-      }, 'Ebot self-chat is locked; recovery code was not accepted');
-      if (serialized.text) {
-        await sock.sendMessage(serialized.chatId, {
-          text: recoveryConfigured
-            ? 'Ebot masih dinonaktifkan dalam mode PUBLIC. Kode pemulihan tidak cocok dengan OCARLIZ_EBOT_RECOVERY_CODE di .env. Periksa konfigurasi lokal; nilai rahasia tidak ditampilkan.'
-            : 'Ebot masih dinonaktifkan dalam mode PUBLIC. OCARLIZ_EBOT_RECOVERY_CODE belum diatur di .env. Atur kode rahasia lokal, restart bot, lalu kirim kode itu melalui self-chat Ebot.'
-        }, { quoted: message }).catch(error => {
-          this.app.logger?.warn?.({ err: error }, 'Could not send Ebot recovery diagnostic');
-        });
       }
       return;
     }
