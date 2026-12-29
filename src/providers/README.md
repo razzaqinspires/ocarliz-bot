@@ -95,7 +95,7 @@ export default {
 - Version tag: v1
 - Source/team: Rin imup; https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m
 - Base: https://www.fizzo.org
-- One canonical command: .fizzo <book_id/link> [--list|--chapters] [--limit 1-23] [--page n]. Without flags it displays novel detail; --chapters selects text preview; --list opens the paginated interactive Chapter ID directory. Selecting a row returns CTA Copy for the exact public itemId.
+- One canonical command: .fizzo <book_id/link> [--list|--chapters] [--limit 1-23] [--page n]. Without flags it displays novel detail; --chapters selects text preview; --list opens the paginated Chapter ID directory. Selecting a row sends .fizzo <chapter_id>, resolves its persistent Book ID context, and shows the read-action list plus CTA Copy buttons for both IDs. --open opens the official Fizzo share page.
 - The adapter converts the supplied CommonJS sample into the repository's ESM provider contract and uses Node.js Fetch; no Axios/Cheerio dependency was added.
 - The original creator hash was checked and resolves to Rin imup. The adapter retains the creator/source attribution.
 - Only public book metadata and up to 23 preview chapter titles are returned. It does not fetch chapter body text, sign into a Fizzo account, modify covers, or remove/alter any watermark.

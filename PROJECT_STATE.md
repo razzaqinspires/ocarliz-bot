@@ -607,3 +607,34 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Implementation and tests are recorded on branch `fix/nexora-local-engine-bootstrap`; the test-complete implementation commit is `7eadd794523e2a3e70b5977d19c8a48e0c8909a1`.
 - The Fizzo Studio builder now generates `--list`. The public feature route remains `/fizzo`; it does not expose a new command-directory entry.
 - The protocol document supplied to ChatGPT Project Sources was updated to v2.1 with explicit CTA Copy and text-fallback requirements. The repository source is still the canonical runtime implementation; the Project Sources document is a separate working protocol artifact.
+
+## Fizzo Chapter ID context resolver, reading actions, and Lumora catalog CTA — 29 December 2026
+
+### Root cause and behavior
+- Root cause: the previous Fizzo List selection used the Book ID in `.fizzo <book_id> --copy <chapter_id>`. When the copied Chapter ID was later sent alone as `.fizzo <chapter_id>`, it was treated as a Book ID and sent to the public novel-detail endpoint. Numeric Book IDs and Chapter IDs cannot be distinguished by shape alone.
+- Added the `fizzo-chapter-index` JSON database namespace. Fizzo List saves each public Chapter ID with its Book ID, novel title, chapter title/number, official share URL, update time, and 30-day expiry.
+- Fizzo List rows now dispatch the canonical `.fizzo <chapter_id>` action. The command resolves the mapping locally, so it does not issue a wrong upstream book-detail request.
+- The selected-chapter screen shows both Book ID and Chapter ID and offers CTA Copy for each. Its single-select action list contains `Baca di aplikasi Fizzo` and `Kembali ke Fizzo List`; all section `highlight_label` values are populated.
+- `--open <chapter_id>` validates the stored Book/Chapter pair and opens the official Fizzo novel share URL through a URL CTA, with a Fizzo List quick reply.
+- Reading-content boundary: the supplied Fizzo team API returns public novel metadata, chapter preview titles, and item IDs, not chapter body text. The open action therefore opens the official novel share page; the reader chooses the chapter inside the Fizzo app. Bot-side chapter text is not claimed or fabricated.
+- Updated the Fizzo List Canvas presentation for selected chapter/action and open-reading states.
+- Added the LUMORA WhatsApp catalog URL CTA to `.menu` using the exact catalog URL supplied by the owner. It is a URL CTA, not a fabricated `.lumora` quick-reply command; `.store` remains the separate OCARLIZ cosmetics store.
+
+### Files changed
+- `src/database/database-manager.js`
+- `src/plugins/user/fizzo.js`
+- `src/plugins/system/menu.js`
+- `src/services/canvas-service.js`
+- `test/fizzo-command.test.js`
+- `test/fizzo-novel-service.test.js`
+- `test/fizzo-canvas.test.js`
+- `test/menu-plugin.test.js`
+- `src/providers/fizzo-novel/rin-imup/README.md`
+- `src/providers/README.md`
+- `src/web/public/fizzo.html`
+- `PROJECT_STATE.md`
+
+### Verification
+- GitHub Actions run #52557302260 on corrected implementation commit `88b9af14ccbb26cbb2d4f407d3db73f3287ef8da` completed **success**. `npm ci` passed; `npm run check` passed 125/125 JavaScript files; `npm test` passed 297/297 root tests and 150/150 NEXORA tests; OCARLIZ Engine Python source validation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- Regression coverage includes bare Chapter ID lookup, persistence of Book ID and chapter title, selected-chapter action list and complete highlight label, both CTA Copy values, official Fizzo share URL, quick reply to Fizzo List, Canvas PNG dimensions, and the `.menu` LUMORA URL CTA.
+- Android WhatsApp rendering, clipboard operation, live Fizzo share-page handoff, and Termux runtime behavior remain pending device verification; CI uses mocked provider data.

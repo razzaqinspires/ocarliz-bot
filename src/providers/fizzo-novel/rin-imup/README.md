@@ -14,6 +14,8 @@
 .fizzo <book_id/link>
 .fizzo <book_id/link> --chapters [--limit 1-23]
 .fizzo <book_id/link> --list [--limit 1-23] [--page n]
+.fizzo <chapter_id>
+.fizzo <book_id> --open <chapter_id>
 .fizzo <book_id/link> --copy <chapter_id>
 ~~~
 
@@ -23,11 +25,14 @@ Bare .fizzo opens a landscape PNG feature card and a highlighted single_select g
 
 - Default mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL.
 - --chapters: plain-text chapter-title preview with public item IDs in the response metadata. At most the first 23 titles are exposed.
-- --list: interactive Fizzo List with up to 6 chapter rows per page. Each row displays its chapter item ID; selecting a row triggers a CTA Copy response for that exact ID. Use --page to navigate up to 4 pages.
-- --copy: internal row action. It returns a WhatsApp cta_copy button; it does not make an upstream request.
+- --list: interactive Fizzo List with up to 6 chapter rows per page. Each row displays its Chapter ID and invokes .fizzo <chapter_id>. Use --page to navigate up to 4 pages.
+- Each Chapter ID is mapped to its Book ID, novel title, chapter title/number, and official share URL in the persistent fizzo-chapter-index database for 30 days. A bare .fizzo <chapter_id> opens the selected-chapter action screen.
+- The action screen has a highlighted single-select menu for Baca di aplikasi Fizzo and Kembali ke Fizzo List, plus CTA Copy buttons for both Chapter ID and Book ID.
+- --open <chapter_id> opens the official Fizzo novel share URL and provides a Fizzo List quick reply. The reader then selects the chapter inside the official Fizzo app.
+- --copy is retained as a compatibility action for a Chapter ID already in the index.
 - --limit 10: caps the title preview when --chapters is set.
 
-This provider does not download or reproduce chapter body text. Full reading remains in the Fizzo app through the share link.
+This provider does not download or reproduce chapter body text. The supplied public endpoint returns book metadata, chapter titles, and item IDs only. Baca di aplikasi Fizzo opens the official novel share page; the reader selects the chapter in the Fizzo app. No unsupported chapter-content endpoint is assumed.
 
 ## Visual assets and web studio
 
