@@ -37,14 +37,85 @@ function formatPeriod(title, period, summary) {
   ];
 }
 
-function quickReplies() {
-  return [
-    { text: 'Daily', id: '.quest daily' },
-    { text: 'Weekly', id: '.quest weekly' },
-    { text: 'Achievement', id: '.quest achievements' },
-    { text: 'Work Chain', id: '.quest chain' },
-    { text: 'Rewards', id: '.quest rewards' }
-  ];
+function questListButton() {
+  return {
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: 'Pilih Menu Quest',
+      sections: [
+        {
+          title: '01 · QUEST & MISSIONS',
+          rows: [
+            {
+              title: '.quest',
+              description: 'Ringkasan quest, progression, dan status pemain.',
+              id: '.quest'
+            },
+            {
+              title: '.quest daily',
+              description: 'Lihat misi harian dan progress target.',
+              id: '.quest daily'
+            },
+            {
+              title: '.quest weekly',
+              description: 'Lihat misi mingguan dan progress target.',
+              id: '.quest weekly'
+            }
+          ]
+        },
+        {
+          title: '02 · PROGRESSION',
+          rows: [
+            {
+              title: '.quest achievements',
+              description: 'Achievement terbuka dan milestone berikutnya.',
+              id: '.quest achievements'
+            },
+            {
+              title: '.quest chain',
+              description: 'Pantau rangkaian Command, AI, Game, dan Claim.',
+              id: '.quest chain'
+            },
+            {
+              title: '.quest rewards',
+              description: 'Riwayat reward dan antrean pengiriman.',
+              id: '.quest rewards'
+            },
+            {
+              title: '.quest stats',
+              description: 'Statistik aktivitas dan pencapaian lifetime.',
+              id: '.quest stats'
+            }
+          ]
+        },
+        {
+          title: '03 · COMMUNITY & CATALOG',
+          rows: [
+            {
+              title: '.quest group',
+              description: 'Leaderboard kontribusi grup; jalankan di grup.',
+              id: '.quest group'
+            },
+            {
+              title: '.quest catalog daily',
+              description: 'Daftar kandidat misi harian.',
+              id: '.quest catalog daily'
+            },
+            {
+              title: '.quest catalog weekly',
+              description: 'Daftar kandidat misi mingguan.',
+              id: '.quest catalog weekly'
+            },
+            {
+              title: '.quest help',
+              description: 'Panduan lengkap penggunaan Quest Journal.',
+              id: '.quest help'
+            }
+          ]
+        }
+      ]
+    })
+  };
 }
 
 function rarityLabel(rarity) {
@@ -83,20 +154,20 @@ export default {
         '.quest catalog weekly — katalog kandidat misi mingguan',
         '',
         'Progress misi dihitung otomatis dari aktivitas yang tervalidasi. Reward dikirim otomatis saat target tercapai.'
-      ].join('\n'), { footer: 'OCARLIZ BOT · QUEST SYSTEM', quickReplies: quickReplies() });
+      ].join('\n'), { footer: 'OCARLIZ BOT · QUEST SYSTEM', nativeButtons: [questListButton()] });
     }
 
     if (['daily', 'harian'].includes(action)) {
       return ctx.reply(formatPeriod('DAILY QUESTS', overview.daily, overview.dailySummary).join('\n\n'), {
         footer: 'OCARLIZ BOT · DAILY OPERATIONS',
-        quickReplies: quickReplies()
+        nativeButtons: [questListButton()]
       });
     }
 
     if (['weekly', 'mingguan'].includes(action)) {
       return ctx.reply(formatPeriod('WEEKLY QUESTS', overview.weekly, overview.weeklySummary).join('\n\n'), {
         footer: 'OCARLIZ BOT · WEEKLY OPERATIONS',
-        quickReplies: quickReplies()
+        nativeButtons: [questListButton()]
       });
     }
 
@@ -121,7 +192,7 @@ export default {
           ? targets.map(item => '◇ *' + item.title + '* [' + rarityLabel(item.rarity) + '] — ' + item.progress + '/' + item.goal)
           : ['Seluruh achievement telah terbuka.'])
       ];
-      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · ACHIEVEMENT ARCHIVE', quickReplies: quickReplies() });
+      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · ACHIEVEMENT ARCHIVE', nativeButtons: [questListButton()] });
     }
 
     if (['chain', 'workchain', 'work-chain'].includes(action)) {
@@ -145,11 +216,14 @@ export default {
         'Total rangkaian selesai: ' + overview.allTime.workChains,
         'Bonus rangkaian maksimal satu kali per hari.'
       ];
-      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · WORK CHAIN', quickReplies: quickReplies() });
+      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · WORK CHAIN', nativeButtons: [questListButton()] });
     }
 
     if (['group', 'community'].includes(action)) {
-      if (!ctx.group) return ctx.reply('Leaderboard kontribusi hanya tersedia di dalam grup.');
+      if (!ctx.group) return ctx.reply('Leaderboard kontribusi hanya tersedia di dalam grup.', {
+        footer: 'OCARLIZ BOT · COMMUNITY SYSTEM',
+        nativeButtons: [questListButton()]
+      });
       const scope = ['daily', 'weekly', 'all', 'lifetime'].includes(subAction) ? subAction : 'weekly';
       const normalizedScope = scope === 'all' || scope === 'lifetime' ? 'allTime' : scope;
       const title = normalizedScope === 'daily' ? 'HARI INI' : normalizedScope === 'weekly' ? 'MINGGU INI' : 'LIFETIME';
@@ -174,7 +248,7 @@ export default {
         '',
         '*TOP CONTRIBUTORS*',
         ...ranking
-      ].join('\n'), { footer: 'OCARLIZ BOT · COMMUNITY SYSTEM', quickReplies: quickReplies() });
+      ].join('\n'), { footer: 'OCARLIZ BOT · COMMUNITY SYSTEM', nativeButtons: [questListButton()] });
     }
 
     if (['reward', 'rewards', 'history'].includes(action)) {
@@ -195,7 +269,7 @@ export default {
         '',
         'Reward tertunda akan dicoba kembali saat Quest Journal dibuka atau aktivitas quest berikutnya tercatat.'
       ];
-      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · REWARD LEDGER', quickReplies: quickReplies() });
+      return ctx.reply(lines.join('\n'), { footer: 'OCARLIZ BOT · REWARD LEDGER', nativeButtons: [questListButton()] });
     }
 
     if (['stats', 'statistics'].includes(action)) {
@@ -215,7 +289,7 @@ export default {
         'Perfect daily: ' + total.dailyPerfects,
         'Perfect weekly: ' + total.weeklyPerfects,
         'Work chain selesai: ' + total.workChains
-      ].join('\n'), { footer: 'OCARLIZ BOT · LIFETIME STATISTICS', quickReplies: quickReplies() });
+      ].join('\n'), { footer: 'OCARLIZ BOT · LIFETIME STATISTICS', nativeButtons: [questListButton()] });
     }
 
     if (['catalog', 'list'].includes(action)) {
@@ -227,7 +301,7 @@ export default {
         'Kandidat tersedia: ' + items.length + ' · dipilih aktif: 3',
         '',
         ...items.map((item, index) => (index + 1) + '. *' + item.title + '* — ' + item.goal + ' ' + item.metric + '\n   ' + item.difficulty + ' · ' + (CATEGORY_LABELS[item.category] || item.category.toUpperCase()) + '\n   ' + item.description)
-      ].join('\n'), { footer: 'OCARLIZ BOT · QUEST CATALOG', quickReplies: quickReplies() });
+      ].join('\n'), { footer: 'OCARLIZ BOT · QUEST CATALOG', nativeButtons: [questListButton()] });
     }
 
     const chain = overview.workChain;
@@ -271,7 +345,7 @@ export default {
 
     return ctx.reply(lines.join('\n'), {
       footer: 'OCARLIZ BOT · QUEST JOURNAL',
-      quickReplies: quickReplies()
+      nativeButtons: [questListButton()]
     });
   }
 };
