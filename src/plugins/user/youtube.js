@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import { YouTubeService } from '../../services/youtube-service.js';
+import path from 'node:path';
+import { YouTubeService, normalizeYouTubeUrl } from '../../services/youtube-service.js';
 
 const yt = new YouTubeService();
 
@@ -39,6 +40,65 @@ function parse(args = []) {
   }
   return { query: tokens.join(' ').trim(), quality, bitrate, limit, page };
 }
+export function parseDownloaderArgs(args = [], forcedType = null) {
+  const tokens = [];
+  let requestedType = null;
+  let quality = '720p';
+  let bitrate = '192k';
+  let versionTag = null;
+  let providerId = null;
+  let error = null;
+  for (let i = 0; i < args.length; i++) {
+    const token = String(args[i] || '');
+    const key = token.toLowerCase();
+    const version = key.match(/^--v([1-9][0-9]*)$/);
+    if (version) { versionTag = 'v' + version[1]; continue; }
+    if (['--provider', '--format', '--quality', '--bitrate'].includes(key)) {
+      const value = args[i + 1] === undefined ? '' : String(args[++i]).trim();
+      if (!value) { error = 'Nilai untuk ' + key + ' belum diberikan.'; break; }
+      if (key === '--provider') providerId = value.toLowerCase();
+      if (key === '--quality') quality = value;
+      if (key === '--bitrate') bitrate = value;
+      if (key === '--format') {
+        if (!['mp3', 'mp4'].includes(value.toLowerCase())) { error = 'Format harus mp3 atau mp4.'; break; }
+        requestedType = value.toLowerCase();
+      }
+      continue;
+    }
+    if (['--audio', '--mp3'].includes(key)) { requestedType = 'mp3'; continue; }
+    if (['--video', '--mp4'].includes(key)) { requestedType = 'mp4'; continue; }
+    if (key.startsWith('--')) { error = 'Opsi tidak dikenal: ' + token; break; }
+    tokens.push(token);
+  }
+  if (versionTag && providerId) error = 'Gunakan --v2 atau --provider <id>, bukan keduanya.';
+  if (providerId && !/^[a-z0-9][a-z0-9._-]{1,63}$/.test(providerId)) error = 'ID provider tidak valid.';
+  if (forcedType && requestedType && forcedType !== requestedType) {
+    error = 'Perintah ' + forcedType.toUpperCase() + ' tidak dapat digabung dengan format ' + requestedType.toUpperCase() + '.';
+  }
+  return { url: tokens.join(' ').trim(), type: forcedType || requestedType || 'mp4', quality, bitrate, versionTag, providerId, error };
+}
+
+const MAX_YOUTUBE_FILE_BYTES = 50 * 1024 * 1024;
+function validateYouTubeResult(result, outputDirectory) {
+  if (!result || typeof result.filePath !== 'string' || !path.isAbsolute(result.filePath)) {
+    throw new Error('Provider tidak mengembalikan filePath absolut yang valid.');
+  }
+  const resolved = path.resolve(result.filePath);
+  const relative = path.relative(outputDirectory, resolved);
+  if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    throw new Error('Provider mengembalikan file di luar folder unduhan YouTube.');
+  }
+  const stat = fs.lstatSync(resolved);
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0) {
+    throw new Error('Hasil provider harus berupa file reguler yang tidak kosong.');
+  }
+  if (stat.size > MAX_YOUTUBE_FILE_BYTES) {
+    fs.rmSync(resolved, { force: true });
+    throw new Error('File melampaui batas WhatsApp 50 MB.');
+  }
+  return stat;
+}
+
 function websiteSearchUrl(ctx, query, page, videoId = '') {
   const base = String(ctx.publicUrl || ctx.app.publicBaseUrl || '').replace(/\/+$/, '');
   if (!base) return null;
@@ -53,13 +113,13 @@ function websiteSearchUrl(ctx, query, page, videoId = '') {
 
 export default {
   name: 'ytsearch',
-  aliases: ['youtube', 'yt', 'ytmp3', 'ytmp4', 'ytinfo', 'ytstatus'],
+  aliases: ['youtube', 'yt', 'ytdl', 'ytmp3', 'ytmp4', 'ytinfo', 'ytstatus'],
   category: 'SEARCH',
   commandCategories: {
     ytsearch: 'SEARCH', youtube: 'SEARCH', yt: 'SEARCH',
-    ytmp3: 'DOWNLOADER', ytmp4: 'DOWNLOADER', ytinfo: 'DOWNLOADER', ytstatus: 'DOWNLOADER'
+    ytdl: 'DOWNLOADER', ytmp3: 'DOWNLOADER', ytmp4: 'DOWNLOADER', ytinfo: 'DOWNLOADER', ytstatus: 'DOWNLOADER'
   },
-  usage: '.ytsearch <kata kunci> [--page 1-20] | .ytinfo <url> | .ytmp3 <url> | .ytmp4 <url>',
+  usage: '.ytsearch <kata kunci> [--page 1-20] | .ytinfo <url> | .ytdl <url> [--audio|--video] [--v2] | .ytmp3 <url> | .ytmp4 <url>',
   description: 'Cari YouTube dengan metadata lengkap, thumbnail, carousel, dan halaman pencarian Ocarliz.',
   capabilities: ['network', 'media'],
   complexity: 3,
@@ -179,19 +239,45 @@ export default {
         ].join('\n'));
       }
 
-      if (!['ytmp3', 'ytmp4'].includes(command)) {
-        return ctx.reply('Perintah tidak dikenal. Gunakan .ytsearch, .ytinfo, .ytmp3, .ytmp4, atau .ytstatus.');
+      if (!['ytdl', 'ytmp3', 'ytmp4'].includes(command)) {
+        return ctx.reply('Perintah tidak dikenal. Gunakan .ytsearch, .ytinfo, .ytdl, .ytmp3, .ytmp4, atau .ytstatus.');
       }
-
-      const type = command === 'ytmp3' ? 'mp3' : 'mp4';
+      const forcedType = command === 'ytmp3' ? 'mp3' : command === 'ytmp4' ? 'mp4' : null;
+      const parsedDownload = parseDownloaderArgs(ctx.args, forcedType);
+      if (parsedDownload.error) return ctx.reply(parsedDownload.error);
+      if (!parsedDownload.url) {
+        return ctx.reply('Gunakan: .ytdl <URL YouTube> [--audio|--video] [--quality 720p] [--v2] atau .ytmp3/.ytmp4 <URL>.');
+      }
+      const safeUrl = normalizeYouTubeUrl(parsedDownload.url);
+      const outputDirectory = path.resolve(process.cwd(), 'data', 'downloads', 'youtube');
+      const providers = ctx.app.featureProviders;
+      if (!providers) return ctx.reply('Feature Provider Engine belum tersedia. Periksa startup bot.');
       await ctx.react('⏳');
-      await ctx.reply('Permintaan ' + type.toUpperCase() + ' diterima. Unduhan sedang diproses.');
-      const result = await yt.download(raw, { type, quality: parsed.quality, bitrate: parsed.bitrate });
+      await ctx.reply('Permintaan YouTube diterima. Provider sedang dipilih dan unduhan diproses.');
+      const execution = await providers.execute('youtube.download', {
+        url: safeUrl, type: parsedDownload.type, quality: parsedDownload.quality,
+        bitrate: parsedDownload.bitrate, outputDir: outputDirectory
+      }, {
+        versionTag: parsedDownload.versionTag,
+        providerId: parsedDownload.providerId,
+        validateResult: result => validateYouTubeResult(result, outputDirectory)
+      });
+      const result = execution.result;
       try {
-        const payload = type === 'mp3'
+        const stat = fs.statSync(result.filePath);
+        const providerLabel = execution.provider.name + ' · ' + execution.provider.team;
+        const payload = parsedDownload.type === 'mp3'
           ? { audio: fs.readFileSync(result.filePath), mimetype: 'audio/mpeg', fileName: 'YouTube-' + Date.now() + '.mp3' }
-          : { video: fs.readFileSync(result.filePath), mimetype: 'video/mp4', fileName: 'YouTube-' + Date.now() + '.mp4', caption: '*YOUTUBE VIDEO*\nUkuran: ' + formatSize(result.size) };
+          : {
+              video: fs.readFileSync(result.filePath), mimetype: 'video/mp4',
+              fileName: 'YouTube-' + Date.now() + '.mp4',
+              caption: '*YOUTUBE VIDEO*\\nUkuran: ' + formatSize(stat.size) + '\\nProvider: ' + providerLabel
+            };
         await ctx.sock.sendMessage(ctx.chatId, payload, { quoted: ctx.message });
+        ctx.app.logger.info({
+          feature: 'youtube.download', providerId: execution.provider.id,
+          attempts: execution.attempts.map(item => ({ providerId: item.providerId, status: item.status, category: item.category || null }))
+        }, 'YouTube download delivered');
         await ctx.react('✅');
       } finally {
         fs.rmSync(result.filePath, { force: true });

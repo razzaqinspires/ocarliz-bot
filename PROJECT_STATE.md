@@ -414,3 +414,42 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Regression coverage checks one overview reply containing image + summary + footer + the 10-row single_select menu, all three `highlight_label` values, row headers, dotted IDs, and fallback retention of the section labels.
 - GitHub Actions run #52525197608 on implementation commit `8b34d7fa00dff7402683efe46708f643479bf23d` completed **success**. `npm run check` passed 118/118 JavaScript files; `npm test` passed 261/261 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
 - The CI test validates one Quest overview reply carrying the image, full text summary, footer, and the 10-row single-select menu with all three `highlight_label` values. Live Android WhatsApp rendering and Termux execution remain pending user-device verification.
+
+
+
+## Feature Provider Engine and team module intake — 29 December 2026
+
+### Objective
+- Store feature modules from different teams in separate monitored folders.
+- Keep one public command per feature while allowing default priority selection and explicit version/provider selectors.
+- Automatically fall back when an upstream provider expires, rate-limits, runs out of quota, times out, or otherwise fails.
+
+### Implemented
+- Added FeatureProviderEngine with recursive provider.json discovery under src/providers, hot folder monitoring through existing chokidar, ESM provider loading, unique IDs, feature keys, team metadata, versions, version tags, priorities, and SHA-256 integrity.
+- Only approved+enabled providers are imported. Pending-review manifests are catalogued without importing or executing their code.
+- Execution supports bounded timeouts and AbortSignal. Rate limits use Retry-After when available; expired credentials, not-found, transient network/timeout, and upstream errors trigger cooldown and automatic fallback. Invalid user input does not fan out to other providers.
+- Provider health/cooldown is stored in a new feature-provider-state JSON database. Owner-only .providers lists active providers, intake queue, cooldown/health, reloads the registry, and resets health for a repaired provider.
+- Registered the existing yt-dlp adapter as YouTube v1. Added .ytdl while routing existing .ytmp3 and .ytmp4 through the same provider engine.
+- .ytdl --v2 <url> explicitly selects only versionTag v2; it does not silently fall back to v1. --provider <id> pins a provider.
+- Fizzo Novel / Rin imup intake metadata is recorded with watermarkPolicy preserve. The code endpoint could not be retrieved and README was not available for review, so Fizzo remains pending-review and has no executable entry file. Watermark preservation is recorded but not verified.
+
+### Security boundary
+- Provider code executes in the OCARLIZ BOT Node.js process. Approval and SHA-256 integrity detect unreviewed file changes but are not an OS-level sandbox. Only reviewed code should be approved; credentials stay in environment variables and must never be committed or logged.
+
+### Files changed
+- src/services/feature-provider-engine.js
+- src/core/application.js
+- src/database/database-manager.js
+- src/plugins/user/youtube.js
+- src/plugins/owner/providers.js
+- src/providers/README.md
+- src/providers/youtube/yt-dlp/provider.json and index.js
+- src/providers/fizzo-novel/rin-imup/provider.json and INTAKE.md
+- test/feature-provider-engine.test.js
+- test/youtube-command-routing.test.js
+- PROJECT_STATE.md
+
+### Verification
+- Regression tests cover approved-only loading, Fizzo quarantine, rate-limit fallback/cooldown, version isolation, invalid-input stop behavior, hash mismatch, folder watcher discovery, and downloader parsing.
+- npm run check, npm test, and GitHub Actions verification are pending for this implementation commit.
+- Termux/WhatsApp runtime verification remains pending. Fizzo activation waits for the actual source and README to be reviewed.

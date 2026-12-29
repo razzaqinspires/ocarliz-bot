@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "youtube-yt-dlp",
+  "feature": "youtube.download",
+  "name": "YouTube yt-dlp",
+  "team": "OCARLIZ Core",
+  "version": "1.0.0",
+  "versionTag": "v1",
+  "priority": 100,
+  "state": "approved",
+  "enabled": true,
+  "entry": "index.js",
+  "integrity": "sha256:ee643383f6e4823aef5ebf6a5ff82418e8315d4e69aad5773be46e73410ac3dd",
+  "timeoutMs": 960000
+}

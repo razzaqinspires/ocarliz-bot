@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "fizzo-novel-rin-imup",
+  "feature": "fizzo.novel.download",
+  "name": "Fizzo Novel",
+  "team": "Rin imup",
+  "version": "unreviewed",
+  "versionTag": "v1",
+  "priority": 100,
+  "state": "pending-review",
+  "enabled": false,
+  "baseUrl": "https://www.fizzo.org",
+  "sourceUrl": "https://apiii-xrina.my.id/gist/Ymmaaiyx",
+  "watermarkPolicy": "preserve",
+  "readmeRequired": true
+}

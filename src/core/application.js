@@ -28,6 +28,7 @@ import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
 import { NexoraInstagramService } from '../services/nexora-instagram-service.js';
+import { FeatureProviderEngine } from '../services/feature-provider-engine.js';
 import { rankForLevel as resolveRankForLevel } from '../systems/progression/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +49,7 @@ export class OcarlizApplication {
     this.workerPool = new WorkerPool({ size: config.workerCount, logger: loggerFor(logger, 'workers') });
     this.policyManager = null;
     this.registry = null;
+    this.featureProviders = null;
     this.hotReloader = null;
     this.web = null;
     this.socketManager = null;
@@ -90,6 +92,9 @@ export class OcarlizApplication {
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
     this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: loggerFor(this.logger, 'nexora') });
+    this.featureProviders = new FeatureProviderEngine({ directory: path.join(ROOT, 'providers'), databases: this.databases, logger: loggerFor(this.logger, 'feature-providers') });
+    await this.featureProviders.loadAll();
+    this.featureProviders.startWatcher();
     this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
     this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'plugins') });
@@ -116,6 +121,7 @@ export class OcarlizApplication {
       ['NEXORA Instagram service', () => this.nexoraInstagram?.close()],
       ['Cloudflare tunnel', () => this.cloudflareTunnel?.close()],
       ['WhatsApp socket manager', () => this.socketManager?.close()],
+      ['feature provider watcher', () => this.featureProviders?.close()],
       ['plugin hot reloader', () => this.hotReloader?.close()],
       ['web server', () => this.web?.close()],
       ['system diagnostics', () => this.diagnostics?.close()],
