@@ -71,4 +71,5 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
     assert.ok(row.header.length > 4);
   }
   assert.equal(sentOptions.footer, 'OCARLIZ BOT  •  COMMAND DIRECTORY');
+  assert.deepEqual(sentOptions.urlButtons, [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }]);
 });
