@@ -167,9 +167,9 @@ export class MessageHandler {
     );
 
     // Outgoing messages are normally ignored to prevent the bot from processing
-    // its own replies. Explicit owner controls are the only private-chat exception:
-    // authenticate the actor with the connected account's PN, but preserve the
-    // recipient's remoteJid as chatId so results return to the intended chat.
+    // its own replies. Explicit private fromMe commands are the only exception:
+    // use the connected account identity as actor and preserve remoteJid as the
+    // recipient chat so every result returns to the intended private conversation.
     if (message.key?.fromMe && !isEbot && !isEbotGroupControl && !outboundOwnerControl) return;
     if (outboundOwnerControl) {
       serialized.senderId = outboundBotActorId;
