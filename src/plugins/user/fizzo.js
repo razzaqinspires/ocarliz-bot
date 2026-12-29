@@ -90,6 +90,7 @@ export function parseFizzoCommandArgs(args = []) {
 
   if (help && positional.length) error = 'Mode bantuan tidak menerima ID novel.';
   if (legacyAction && !positional.length) error ||= 'Masukkan Book ID/link share. Contoh: .fizzo 7334240270306753786';
+  if ((list || action === 'chapters' || copyId || openId) && !positional.length) error ||= 'Masukkan Book ID/link share sebelum memilih mode bab.';
   if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters atau --list.';
   if (catalog && (list || action === 'chapters' || copyId || openId)) error = 'Mode katalog tidak dapat digabung dengan aksi bab.';
   if (['detail', 'chapters'].includes(tokens[0]?.toLowerCase()) && !positional.length) error ||= 'Masukkan Book ID/link share. Contoh: .fizzo 7334240270306753786';
