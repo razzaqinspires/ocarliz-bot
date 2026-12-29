@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, resolveBotIdentity } from '../src/services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, resolveBotIdentity } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -63,4 +63,21 @@ test('Ebot group control is restricted to exact mute on/off commands', () => {
   assert.equal(isEbotGroupMuteControl(ownGroupMessage, serialized('menu', [])), false);
   assert.equal(isEbotGroupMuteControl(ownGroupMessage, serialized('mute', ['off', 'extra'])), false);
   assert.equal(isEbotGroupMuteControl({ key: { fromMe: false, remoteJid: '120363012345678901@g.us' } }, serialized('mute', ['off'])), false);
+});
+
+
+test('Ebot recovery code requires exact text from a validated private self-chat', () => {
+  const trustedSelfChat = {
+    isEbot: true,
+    isPrivate: true,
+    isGroup: false,
+    isFromMe: true
+  };
+  const code = 'TEST_ONLY_RECOVERY_CODE';
+  assert.equal(isEbotSelfRecoveryMessage(trustedSelfChat, code, code), true);
+  assert.equal(isEbotSelfRecoveryMessage(trustedSelfChat, code + ' extra', code), false);
+  assert.equal(isEbotSelfRecoveryMessage({ ...trustedSelfChat, isFromMe: false }, code, code), false);
+  assert.equal(isEbotSelfRecoveryMessage({ ...trustedSelfChat, isGroup: true, isPrivate: false }, code, code), false);
+  assert.equal(isEbotSelfRecoveryMessage({ ...trustedSelfChat, isEbot: false }, code, code), false);
+  assert.equal(isEbotSelfRecoveryMessage(trustedSelfChat, code, ''), false);
 });
