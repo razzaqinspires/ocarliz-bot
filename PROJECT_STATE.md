@@ -588,7 +588,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - Added tests for list parsing, six-row pagination, chapter ID display, row action command IDs, exact CTA Copy payload, no-upstream copy behavior, Canvas PNG signature/dimensions, SVG row/copy artwork, and Fizzo Studio `--list` generation.
-- `npm ci`, `npm run check`, `npm test`, and GitHub Actions for this implementation are pending.
+- GitHub Actions run #52550404806 on test-complete implementation commit `7eadd794523e2a3e70b5977d19c8a48e0c8909a1` completed **success**: `npm ci` passed; `npm run check` passed 125/125 JavaScript files; `npm test` passed 295/295 root tests and 150/150 NEXORA tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- Focused Fizzo tests passed for list pagination, chapter ID row rendering, complete `highlight_label`, exact CTA Copy payload, no-upstream copy action, SVG shell, 1600 × 900 PNG output, and text fallback when native-flow delivery fails.
+- The first Fizzo List CI run #52549625372 exposed only a stale menu-row-count assertion; the corrected count passed in #52550008711. A follow-up review then added the missing Fizzo List command-path tests, and the final #52550404806 run passed with all 295 root tests.
+- Actual Android WhatsApp rendering and clipboard behavior still require Termux runtime verification.
 - Actual Android WhatsApp rendering of the Fizzo List and CTA Copy clipboard behavior remain pending Termux runtime verification.
 
 
@@ -596,3 +599,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #52549625372 on implementation commit `4a805f0d778f93309773539214b93c59319e80c3` passed `npm ci` and `npm run check`, then reported two test assertion failures because the pre-existing Fizzo overview test still expected four menu rows after the Fizzo List help row increased the menu to five. The implementation's new Fizzo List/CTA Copy tests and CTA Copy text-fallback test passed. Updated the stale menu row-count assertion; fresh CI verification is pending.
 
 - Follow-up CI run #52550008711 on correction commit `38f603046e293c5f33a25026a8445fa7f8cb358a` passed npm ci, npm run check (125/125), npm test (292/292 root tests and 150/150 NEXORA tests), Python source validation, and foundation tests (8 passed, 1 skipped). A subsequent test review found the new Fizzo List command-path tests had not been included in the first test blob; they are now added explicitly before final verification.
+
+
+### Final Fizzo List verification handoff
+- Implementation and tests are recorded on branch `fix/nexora-local-engine-bootstrap`; the test-complete implementation commit is `7eadd794523e2a3e70b5977d19c8a48e0c8909a1`.
+- The Fizzo Studio builder now generates `--list`. The public feature route remains `/fizzo`; it does not expose a new command-directory entry.
+- The protocol document supplied to ChatGPT Project Sources was updated to v2.1 with explicit CTA Copy and text-fallback requirements. The repository source is still the canonical runtime implementation; the Project Sources document is a separate working protocol artifact.
