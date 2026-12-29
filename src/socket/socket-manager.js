@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { ProtectedEventBus } from '../core/event-bus.js';
 import { MessageHandler } from '../events/message-handler.js';
 import { GroupEventHandler } from '../events/group-handler.js';
-import { isEbotSelfMessage } from '../services/access-mode.js';
+import { isEbotSelfMessage, resolveBotIdentity } from '../services/access-mode.js';
 
 export class SocketManager {
   constructor(app) {
@@ -259,7 +259,7 @@ export class SocketManager {
     const { connection, lastDisconnect } = update;
     if (connection === 'open') {
       this.reconnectAttempts.delete(sessionId);
-      this.app.logger.info({ sessionId, user: sock.user?.id, name: sock.user?.name }, 'WhatsApp connected');
+      this.app.logger.info({ sessionId, user: resolveBotIdentity(sock).senderId || null, name: sock.user?.name }, 'WhatsApp connected');
       this.app.sockets = [...this.sockets.values()];
       return;
     }
