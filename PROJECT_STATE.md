@@ -382,3 +382,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - The first dashboard CI run #52520116027 passed `npm ci` and `npm run check`, but `npm test` stopped on a syntax error in the new fallback test's footer regex. The other 260 root tests passed.
 - Replaced the brittle slash regex with a direct string-inclusion assertion. No runtime implementation was changed for this test-only correction.
 - A fresh CI run is required before marking this change verified.
+
+- Follow-up CI #52520369175 passed syntax checking but one new fallback test assertion expected a literal backslash before the dotted command ID. Actual fallback correctly emitted "ID: .quest daily". Replaced the regex with a direct literal string assertion; no application source change was required.
