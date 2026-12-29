@@ -41,7 +41,7 @@ test('posts Ebot recovery failure to the same official Channel', async () => {
   assert.equal(state.sent.length, 1);
   assert.equal(state.sent[0].jid, OCARLIZ_OFFICIAL_CHANNEL_JID);
   assert.match(state.sent[0].content.text, /OCARLIZ EBOT RECOVERY GAGAL/);
-  assert.match(state.sent[0].content.text, /tidak berhasil disimpan/);
+  assert.match(state.sent[0].content.text, /tidak dapat dipastikan tersimpan/);
 });
 
 test('refuses to post if the configured JID resolves to a different Channel', async () => {
