@@ -275,7 +275,10 @@ export class MessageHandler {
       await syncContact();
     }
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isOwner || isOwnerOperator, isEbot })) return;
+    // Only a configured owner bypasses the mode gate. A verified Ebot self-chat is
+    // treated as an owner actor after it passes SELF + ebotEnabled; it cannot
+    // bypass PUBLIC mode. The recovery trigger above remains the sole exception.
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     if (!serialized.text) return;
 
     const activityAt = Date.now();
