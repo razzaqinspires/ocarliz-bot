@@ -572,7 +572,8 @@ export default {
             itemId: item.bookId
           })),
           page: parsed.page,
-          pageCount: hasNext ? parsed.page + 1 : parsed.page,
+          pageCount: parsed.page,
+          hasNext,
           nativeButtons: pageItems.length
             ? [fizzoCatalogButton(pageItems, parsed.page, hasNext, query)]
             : [menuButton()],
