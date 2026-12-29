@@ -299,3 +299,16 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Termux runtime verification remains pending; confirm the three commands against the live WhatsApp session.
 - Group-originated `fromMe` messages remain excluded from this private-chat owner-control path.
 
+## Quest Journal native list navigation — 29 December 2026
+
+### Implemented
+- Replaced the former quick-reply-only navigation in `.quest` responses with a WhatsApp native-flow `single_select` list button.
+- Added 11 dotted command choices: `.quest`, `.quest daily`, `.quest weekly`, `.quest achievements`, `.quest chain`, `.quest rewards`, `.quest stats`, `.quest group`, `.quest catalog daily`, `.quest catalog weekly`, and `.quest help`.
+- Organized choices into Quest & Missions, Progression, and Community & Catalog sections.
+- Added the list button to overview, help, daily, weekly, achievements, work-chain, group leaderboard, private-chat group restriction, rewards, statistics, and catalog responses.
+- Reused the existing `sendCommandMessage` native-button path and text fallback; no new WhatsApp transport implementation was introduced.
+
+### Tests
+- Updated `test/quest-command.test.js` to validate the native `single_select` payload, all 11 dotted labels/IDs, and menu availability across quest response views.
+- CI is pending for this implementation. Termux runtime rendering still needs confirmation against the linked WhatsApp client.
+
