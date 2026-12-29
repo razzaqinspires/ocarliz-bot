@@ -168,10 +168,8 @@ export class MessageHandler {
         }, 'Access mode restored to SELF by Ebot recovery control');
         // Recovery is intentionally silent; the control marker gets no reply.
       } catch (error) {
+        // Keep the control channel silent even when persistence fails.
         this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not update access mode');
-        await sock.sendMessage(serialized.chatId, {
-          text: 'Pemulihan mode gagal disimpan. Periksa database owner-config dan coba kembali.'
-        }, { quoted: message }).catch(() => {});
       }
       return;
     }
