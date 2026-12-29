@@ -282,7 +282,9 @@ export class MessageHandler {
     let user;
     if (isInteractiveCommand) {
       const usersDb = this.app.databases.get('users');
-      const cachedUser = typeof usersDb.get === 'function' ? usersDb.get(serialized.senderId) : null;
+      const cachedUser = typeof usersDb.get === 'function'
+        ? (usersDb.get(serialized.senderId) || (serialized.senderLid ? usersDb.get(serialized.senderLid) : null))
+        : null;
       user = cachedUser ? structuredClone(cachedUser) : {
         id: serialized.senderId,
         name: serialized.pushName || 'Pengguna',
@@ -321,7 +323,11 @@ export class MessageHandler {
       // Persist in the background. The command path only reads the current
       // cached profile and never waits for the JSON WAL/fsync queue.
       void (async () => {
-        const persistedUser = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+        const persistedUser = await this.app.users.ensure(
+          serialized.senderId,
+          serialized.pushName,
+          serialized.senderLid ? [serialized.senderLid] : []
+        );
         persistedUser.lastActivityChatId = serialized.chatId;
         persistedUser.lastActivityType = serialized.isGroup ? 'group' : 'private';
         persistedUser.lastActivityAt = activityAt;
@@ -333,7 +339,11 @@ export class MessageHandler {
         messageId: message.key?.id
       }, 'Interactive command profile persistence deferred'));
     } else {
-      user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
+      user = await this.app.users.ensure(
+        serialized.senderId,
+        serialized.pushName,
+        serialized.senderLid ? [serialized.senderLid] : []
+      );
       user.lastActivityChatId = serialized.chatId;
       user.lastActivityType = serialized.isGroup ? 'group' : 'private';
       user.lastActivityAt = activityAt;
