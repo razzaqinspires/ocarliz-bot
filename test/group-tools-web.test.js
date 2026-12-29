@@ -11,7 +11,7 @@ test('Group Tools public guide documents membership, mentions and private DM del
     assert.ok(html.includes(command), command);
   }
   assert.match(html, /tidak diposting ke grup/i);
-  assert.match(html, /satu pesan di grup tidak dapat/i);
+  assert.match(html, /WhatsApp tidak menyediakan cara agar satu pesan di grup/i);
   assert.match(css, /\.cards/);
   assert.match(js, /navigator\.clipboard/);
   assert.ok(server.includes("server.get('/group-tools'"));
