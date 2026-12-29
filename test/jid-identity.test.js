@@ -10,8 +10,8 @@ test('private messages keep remoteJid for routing and capture remoteJidAlt as PN
 
   // remoteJid is the actual chat destination from the incoming Baileys message.
   assert.equal(identity.chatId, '123456789012345@lid');
-  // Keep the LID as the canonical primary identity; do not invent a phone JID.
-  assert.equal(identity.senderId, '123456789012345@lid');
+  // Keep the LID only as an alias; canonical sender identity must be a PN.
+  assert.equal(identity.senderId, '6281234567890@s.whatsapp.net');
   // PN alternate is retained separately for display, number lookup and mapping.
   assert.equal(identity.senderPn, '6281234567890@s.whatsapp.net');
   assert.equal(identity.senderLid, '123456789012345@lid');
@@ -25,7 +25,7 @@ test('group messages use remoteJid as group routing ID and participantAlt as PN 
   });
 
   assert.equal(identity.chatId, '120363012345678901@g.us');
-  assert.equal(identity.senderId, '123456789012345@lid');
+  assert.equal(identity.senderId, '6281234567890@s.whatsapp.net');
   assert.equal(identity.senderPn, '6281234567890@s.whatsapp.net');
   assert.equal(identity.senderLid, '123456789012345@lid');
 });
@@ -83,4 +83,15 @@ test('digit-only phone fields normalize to PN while LID JIDs are never inferred 
   assert.equal(phone.pn, '6281234567890@s.whatsapp.net');
   assert.equal(lid.pn, null);
   assert.equal(lid.lid, '123456789012345@lid');
+});
+
+
+test('LID-only messages have no canonical sender ID until a PN mapping is resolved', () => {
+  const identity = resolveMessageIdentity({
+    remoteJid: '123456789012345@lid'
+  });
+  assert.equal(identity.chatId, '123456789012345@lid');
+  assert.equal(identity.senderId, '');
+  assert.equal(identity.senderPn, null);
+  assert.equal(identity.senderLid, '123456789012345@lid');
 });
