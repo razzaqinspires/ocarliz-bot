@@ -158,10 +158,10 @@ test('.fizzo --chapters uses the same command with a bounded preview count', asy
 
 test('Fizzo parser keeps legacy syntax but help documents only the single command format', async () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'detail', input: BOOK_ID, limit: 23, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '10']), {
-    action: 'chapters', input: BOOK_ID, limit: 10, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'chapters', input: BOOK_ID, limit: 10, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '3']).legacyAction, true);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--limit', '2']).error, /hanya digunakan/);
@@ -270,11 +270,16 @@ test('opening a selected chapter returns the official Fizzo share URL and a Fizz
 
 test('Fizzo List parser validates pagination, list-only page flag and copy ID syntax', async () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '2']), {
-    action: 'chapters', input: BOOK_ID, limit: 23, list: true, copyId: '', openId: '', page: 2,
+    action: 'chapters', input: BOOK_ID, limit: 23, list: true, catalog: false, copyId: '', openId: '', page: 2,
     help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs([BOOK_ID, '--copy', 'chapter-7']).copyId, 'chapter-7');
   assert.equal(parseFizzoCommandArgs([BOOK_ID, '--open', 'chapter-7']).openId, 'chapter-7');
+  assert.equal(parseFizzoCommandArgs([]).catalog, true);
+  assert.equal(parseFizzoCommandArgs(['list']).catalog, true);
+  assert.equal(parseFizzoCommandArgs(['romance', 'fantasy', '--page', '12']).catalog, true);
+  assert.equal(parseFizzoCommandArgs([BOOK_ID]).catalog, false);
+  assert.match(parseFizzoCommandArgs(['chapters']).error, /Masukkan Book ID/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '5']).error, /1 sampai 4/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--copy', '../secret']).error, /tidak valid/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--page', '2']).error, /hanya digunakan/);
