@@ -257,8 +257,17 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 - Recovery trigger remains the existing validated private Ebot self-chat control `_<m.s>`; human messages and group messages cannot invoke it.
 - Recovery success and persistence-failure notices now post to OCARLIZ-BOT OFFICIAL, JID `120363434509710428@newsletter`, instead of replying to the private self-chat.
-- Before posting, the notifier resolves the destination with `sock.newsletterMetadata('jid', channelJid)` and verifies both the returned JID and exact channel name. The post is plain text through `sock.sendMessage(channelJid, { text })`; no quote or private-chat fallback is attached.
+- Before posting, the notifier resolves the destination with `sock.newsletterMetadata('jid', channelJid)` and verifies the returned JID. The Channel display name is informational and may change; it is not used as an identity gate. The post is plain text through `sock.sendMessage(channelJid, { text })`; no quote or private-chat fallback is attached.
 - Access-mode persistence and Channel notification delivery are separate. A Channel posting error is logged but cannot turn an already-saved recovery into a false "recovery failed" notification. A persistence exception sends a neutral failure notice to the Channel.
 - Baileys official Channels documentation describes `@newsletter` JIDs, metadata lookup by JID, and posting via `sock.sendMessage`. Issue #2687 was marked Done; a maintainer stated channel text/media/thumbnail/reply support was fixed in stages through v7.2.3.
 - The repository currently pins `@whiskeysockets/baileys@7.2.3`, so this change uses the API already available and does not change dependency versions or session state. Latest release at implementation time is v7.3.1, a separate security update; dependency upgrade is kept out of this focused notification change.
 - Added tests for success/failure Channel posts, exact channel identity verification, no private-chat notification, and isolation between persistence and post delivery. CI and runtime Channel-admin posting verification are pending.
+
+## Ebot Channel display-name validation correction — 29 December 2026
+
+- Runtime reported `Official OCARLIZ Channel name does not match the configured destination` even though the configured newsletter JID was supplied by the user's Channel invite.
+- Removed exact display-name matching as a delivery gate. WhatsApp Channel JID is the authoritative destination identity; display names may be renamed or normalized and are not stable identifiers.
+- Kept strict metadata JID verification: no post is attempted if the returned metadata JID differs from `120363434509710428@newsletter`.
+- Added a regression test proving recovery notification succeeds when the display name differs but the metadata JID matches.
+- Runtime Channel-admin posting permission still determines whether WhatsApp accepts the actual post.
+- GitHub Actions and live Termux verification for this correction are pending.
