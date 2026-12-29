@@ -578,6 +578,8 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `src/core/command-context.js`
 - `assets/fizzo/fizzo-list-shell.svg`
 - `test/fizzo-command.test.js`
+- `test/fizzo-novel-service.test.js`
+- `test/fizzo-cta-copy-fallback.test.js`
 - `test/fizzo-canvas.test.js`
 - `test/fizzo-web.test.js`
 - `src/web/public/fizzo.html`
