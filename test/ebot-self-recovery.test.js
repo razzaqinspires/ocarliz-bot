@@ -139,3 +139,21 @@ test('Channel posting failure does not misreport a persisted recovery as failed'
   assert.equal(state.privateMessages.length, 0);
   assert.ok(state.logs.some(entry => entry.message === 'Ebot recovery Channel notification failed'));
 });
+
+
+test('official Channel notification accepts a renamed display name when the configured JID matches', async () => {
+  const state = fixture({ mode: 'public' });
+  const originalMetadata = state.sock.newsletterMetadata;
+  state.sock.newsletterMetadata = async (type, jid) => {
+    const metadata = await originalMetadata(type, jid);
+    return { ...metadata, name: 'OCARLIZ BOT Official Channel' };
+  };
+
+  await state.handler.handleMessage(state.sock, botSelfMessage(TEST_CODE));
+
+  assert.equal(state.getAccessMode().mode, 'self');
+  assert.equal(state.channelPosts.length, 1);
+  assert.equal(state.channelPosts[0].chatId, OCARLIZ_OFFICIAL_CHANNEL_JID);
+  assert.match(state.channelPosts[0].content.text, /RECOVERY BERHASIL/);
+  assert.equal(state.privateMessages.length, 0);
+});
