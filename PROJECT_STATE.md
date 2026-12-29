@@ -243,3 +243,12 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - For an accepted outbound owner control, canonical sender identity is set to the connected account's PN while chatId remains the original recipient remoteJid. This keeps owner authorization separate from message routing and sends results back to the intended private chat.
 - Eval quote resolution now uses the peer PN as m.quoted.sender for a quoted message in an outbound private chat when WhatsApp supplies no participant PN/LID field.
 - Added regression coverage for owner eval from the bot account into another private chat, including owner PN, recipient chat routing, and quoted peer sender. CI run for latest test commit is pending; do not treat the new regression as passed until run #1006 completes.
+
+## Owner CLI WhatsApp output delivery hardening — 29 December 2026
+
+- Removed the fixed 3,400-character chunk loop and the 3,800-character command-message sanitizer from Owner CLI result delivery. The complete result is now attempted once as a plain-text WhatsApp message.
+- Adaptive splitting activates only after an explicit WhatsApp text/payload-size rejection (HTTP 413 or a recognized message-length error). It tries 90/10, 80/20, 70/30, 60/40 and 50/50 splits, preferring line and whitespace boundaries. If half is still rejected, both halves are recursively split until accepted.
+- Non-size transport errors are not retried, preventing duplicate delivery when the transport outcome is ambiguous. Only the first successfully delivered output part quotes the original command.
+- Increased bounded stdout/stderr capture from 12,000 to 65,536 characters per stream so normal test-suite output is less likely to lose its beginning. Output remains bounded to protect process memory.
+- Added regression tests for single-message delivery, percentage fallback, recursive splitting, Unicode integrity, no retry on ambiguous errors, and long process-output retention.
+- Local Termux and GitHub Actions verification for this update are pending.
