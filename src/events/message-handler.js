@@ -142,8 +142,29 @@ export class MessageHandler {
     const isEbot = isEbotSelfMessage(message, sock);
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
     const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
-    // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
-    if (message.key?.fromMe && !isEbot && !isEbotGroupControl) return;
+    const outboundBotIdentity = message.key?.fromMe && !isEbot && !serialized.isGroup
+      ? resolveBotIdentity(sock)
+      : null;
+    const outboundOwnerControl = Boolean(
+      outboundBotIdentity?.senderId
+      && (serialized.text.startsWith('=>') || serialized.text.startsWith(String.fromCharCode(36))
+        || (serialized.isCommand && this.app.registry.get(serialized.command)?.ownerOnly === true))
+      && this.app.isOwner(outboundBotIdentity.senderId, outboundBotIdentity.senderPn)
+    );
+
+    // Outgoing messages are normally ignored to prevent the bot from processing
+    // its own replies. Explicit owner controls are the only private-chat exception:
+    // authenticate the actor with the connected account's PN, but preserve the
+    // recipient's remoteJid as chatId so results return to the intended chat.
+    if (message.key?.fromMe && !isEbot && !isEbotGroupControl && !outboundOwnerControl) return;
+    if (outboundOwnerControl) {
+      serialized.senderId = outboundBotIdentity.senderId;
+      serialized.senderPn = outboundBotIdentity.senderPn;
+      serialized.senderLid = outboundBotIdentity.senderLid;
+      serialized.senderAlternate = outboundBotIdentity.senderAlternate;
+      serialized.senderPnNumber = outboundBotIdentity.senderPn?.slice(0, -'@s.whatsapp.net'.length) || null;
+      serialized.isOwnerOutboundControl = true;
+    }
     if (isEbot || isEbotGroupControl) {
       serialized.isEbot = true;
       if (isEbotGroupControl) serialized.isEbotGroupControl = true;
