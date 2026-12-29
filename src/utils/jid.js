@@ -36,10 +36,10 @@ export function resolveMessageIdentity(key = {}) {
   const senderLid = candidates.find(isLidJid) || null;
   return {
     chatId: primary,
-    senderId: senderPn || senderLid || primary,
+    senderId: senderPn || (isPnJid(primary) ? primary : ''),
     senderPn,
     senderLid,
-    senderAlternate: candidates.find(value => value !== (senderPn || senderLid || primary)) || null,
+    senderAlternate: candidates.find(value => value !== (senderPn || (isPnJid(primary) ? primary : ''))) || null,
     usedLidFallback: !senderPn && isLidJid(senderLid || primary)
   };
 }
