@@ -10,6 +10,7 @@ const QUEST_BACKGROUND = path.join(ROOT, 'quest', 'quest-journal-shell.svg');
 const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
 const FIZZO_CARD_SHELL = path.join(ROOT, 'fizzo', 'fizzo-card-shell.svg');
 const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
+const FIZZO_LIST_SHELL = path.join(ROOT, 'fizzo', 'fizzo-list-shell.svg');
 let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
@@ -427,6 +428,50 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
+  async fizzoNovelListCard(payload = {}) {
+    const width = 1600, height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    try {
+      const background = await loadImage(FIZZO_LIST_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#080f2b');
+      gradient.addColorStop(.55, '#11153a');
+      gradient.addColorStop(1, '#241735');
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height);
+    }
+    const fit = (value, font, maxWidth) => {
+      let output = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (output.length > 1 && ctx.measureText(output).width > maxWidth) output = output.slice(0, -2).trimEnd() + '…';
+      return output;
+    };
+    const draw = (value, x, y, font, color, maxWidth = 800) => {
+      ctx.save(); ctx.font = font; ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5;
+      ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
+    };
+    const mode = String(payload.mode || 'list');
+    const title = String(payload.title || 'FIZZO LIST');
+    const bookId = String(payload.bookId || '');
+    const items = Array.isArray(payload.items) ? payload.items.slice(0, 6) : [];
+    const page = Math.max(1, Number(payload.page) || 1);
+    const pageCount = Math.max(1, Number(payload.pageCount) || 1);
+    draw(mode === 'copy' ? 'CHAPTER ID READY' : 'FIZZO LIST · CHAPTER ID DIRECTORY', 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
+    draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
+    draw('BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
+    draw('PAGE ' + page + ' / ' + pageCount, 1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 130);
+    items.forEach((item, index) => {
+      const y = 225 + index * 90;
+      draw('CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter'), 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
+      draw('ID  ' + String(item.itemId || ''), 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
+    });
+    draw(mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : 'SELECT A ROW IN WHATSAPP TO OPEN THE CTA COPY BUTTON', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  RIN IMUP  ·  PUBLIC PREVIEW IDS', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
+    return canvas.toBuffer('image/png');
+  }
   async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {
     // The supplied PNG remains the full composition. Draw only live values
     // into the intentionally blank title, catalogue and category-tab zones.

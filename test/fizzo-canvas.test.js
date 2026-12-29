@@ -24,3 +24,24 @@ test('Fizzo SVG shell and elemental icon atlas define landscape assets', async (
   assert.match(icons, /width="640" height="128"/);
   assert.equal((icons.match(/<g transform=/g) || []).length, 5);
 });
+
+ 
+test('Fizzo List Canvas renders a 1600x900 PNG using the dedicated SVG list shell', async () => {
+  const canvas = new CanvasService();
+  const image = await canvas.fizzoNovelListCard({
+    mode: 'list', title: 'Novel Uji', bookId: '7334240270306753786', page: 1, pageCount: 2,
+    items: [{ no: 1, title: 'Bab Satu', itemId: 'chapter-1' }, { no: 2, title: 'Bab Dua', itemId: 'chapter-2' }]
+  });
+  assert.ok(Buffer.isBuffer(image));
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 1600);
+  assert.equal(image.readUInt32BE(20), 900);
+});
+
+test('Fizzo List SVG shell contains six chapter rows and copy icon artwork', async () => {
+  const shell = await readFile('assets/fizzo/fizzo-list-shell.svg', 'utf8');
+  assert.match(shell, /width="1600" height="900"/);
+  assert.equal((shell.match(/<rect x="608" y="/g) || []).length, 6);
+  assert.match(shell, /id="copy"/);
+  assert.match(shell, /stroke="url\(#gold\)"/);
+});

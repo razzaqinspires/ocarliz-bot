@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080d25"/><stop offset=".55" stop-color="#111735"/><stop offset="1" stop-color="#24152f"/></linearGradient>
+<linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff0bd"/><stop offset=".45" stop-color="#d8a65e"/><stop offset="1" stop-color="#8c572e"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#7957b8" stop-opacity=".5"/><stop offset="1" stop-color="#7957b8" stop-opacity="0"/></radialGradient>
+<g id="copy" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"><path d="M17 23V10a5 5 0 0 1 5-5h30l17 17v45a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V23Z"/><path d="M52 5v18h17M8 28v44a5 5 0 0 0 5 5h40"/></g>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="230" cy="240" r="360" fill="url(#glow)"/><circle cx="1330" cy="520" r="450" fill="url(#glow)" opacity=".35"/>
+<g opacity=".15" fill="#e9d4ff"><circle cx="80" cy="90" r="3"/><circle cx="370" cy="130" r="2"/><circle cx="450" cy="760" r="3"/><circle cx="1500" cy="90" r="3"/><circle cx="1450" cy="820" r="2"/></g>
+<path d="M28 80Q28 28 80 28H1520Q1572 28 1572 80V820Q1572 872 1520 872H80Q28 872 28 820Z" fill="none" stroke="url(#gold)" stroke-width="4"/>
+<path d="M45 92Q45 45 92 45H1508Q1555 45 1555 92V808Q1555 855 1508 855H92Q45 855 45 808Z" fill="none" stroke="#9b72ca" stroke-opacity=".55" stroke-width="2"/>
+<g transform="translate(80 170)"><path d="M0 130Q130 70 255 130V520Q130 465 0 520Z" fill="#281b3a" stroke="url(#gold)" stroke-width="7"/><path d="M255 130Q380 70 510 130V520Q380 465 255 520Z" fill="#33213d" stroke="url(#gold)" stroke-width="7"/><path d="M255 130V520" stroke="#f2d39b" stroke-width="6"/><path d="M24 160Q130 115 232 160V475Q130 440 24 475Z" fill="#efe2c6" fill-opacity=".94"/><path d="M278 160Q380 115 486 160V475Q380 440 278 475Z" fill="#f5e8ce" fill-opacity=".94"/><path d="M70 400L125 245L184 400Z" fill="#b18b69" opacity=".65"/><path d="M330 400L385 245L445 400Z" fill="#b18b69" opacity=".65"/><path d="M70 220Q130 190 190 220M325 220Q385 190 450 220" fill="none" stroke="#a67a50" stroke-width="5"/><path d="M130 520V565M385 520V565" stroke="url(#gold)" stroke-width="9"/><path d="M-20 570Q250 520 530 570L500 630Q250 590 10 630Z" fill="#4a2946" stroke="url(#gold)" stroke-width="5"/><path d="M-5 635Q250 600 520 635L490 690Q250 660 15 690Z" fill="#1a1027" stroke="url(#gold)" stroke-width="5"/></g>
+<path d="M600 145H1510Q1538 145 1538 173V775Q1538 803 1510 803H600Q572 803 572 775V173Q572 145 600 145Z" fill="#070d25" fill-opacity=".91" stroke="url(#gold)" stroke-width="3"/>
+<path d="M612 158H1498Q1525 158 1525 185V763Q1525 790 1498 790H612Q585 790 585 763V185Q585 158 612 158Z" fill="none" stroke="#7651a8" stroke-width="2"/>
+<g transform="translate(1040 50)"><path d="M0 35L55 -12L110 35L55 83Z" fill="#29183a" stroke="url(#gold)" stroke-width="4"/><path d="M55 4V67M24 35H86" stroke="url(#gold)" stroke-width="4"/></g>
+<g fill="#0d1530" stroke="url(#gold)" stroke-width="4"><rect x="608" y="232" width="900" height="78" rx="18"/><rect x="608" y="322" width="900" height="78" rx="18"/><rect x="608" y="412" width="900" height="78" rx="18"/><rect x="608" y="502" width="900" height="78" rx="18"/><rect x="608" y="592" width="900" height="78" rx="18"/><rect x="608" y="682" width="900" height="78" rx="18"/></g>
+<g fill="#e9d4a9" stroke="url(#gold)" stroke-width="2"><circle cx="638" cy="271" r="18"/><circle cx="638" cy="361" r="18"/><circle cx="638" cy="451" r="18"/><circle cx="638" cy="541" r="18"/><circle cx="638" cy="631" r="18"/><circle cx="638" cy="721" r="18"/></g>
+<g transform="translate(1430 240)"><use href="#copy" width="62" height="62"/></g><g transform="translate(1430 330)"><use href="#copy" width="62" height="62"/></g><g transform="translate(1430 420)"><use href="#copy" width="62" height="62"/></g><g transform="translate(1430 510)"><use href="#copy" width="62" height="62"/></g><g transform="translate(1430 600)"><use href="#copy" width="62" height="62"/></g><g transform="translate(1430 690)"><use href="#copy" width="62" height="62"/></g>
+<path d="M40 40L80 40L80 80M1520 40H1560V80M40 820V860H80M1520 860H1560V820" fill="none" stroke="url(#gold)" stroke-width="5"/>
+</svg>

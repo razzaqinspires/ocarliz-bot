@@ -13,6 +13,8 @@
 .fizzo
 .fizzo <book_id/link>
 .fizzo <book_id/link> --chapters [--limit 1-23]
+.fizzo <book_id/link> --list [--limit 1-23] [--page n]
+.fizzo <book_id/link> --copy <chapter_id>
 ~~~
 
 Bare .fizzo opens a landscape PNG feature card and a highlighted single_select guide. The command accepts a numeric book ID or an HTTPS share URL from fizzo.org / www.fizzo.org. The command directory displays only .fizzo; arguments remain part of that command.
@@ -20,7 +22,9 @@ Bare .fizzo opens a landscape PNG feature card and a highlighted single_select g
 ## What it returns
 
 - Default mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL.
-- --chapters: public chapter preview titles and item IDs returned by the public share endpoint. At most the first 23 titles are exposed.
+- --chapters: plain-text chapter-title preview with public item IDs in the response metadata. At most the first 23 titles are exposed.
+- --list: interactive Fizzo List with up to 6 chapter rows per page. Each row displays its chapter item ID; selecting a row triggers a CTA Copy response for that exact ID. Use --page to navigate up to 4 pages.
+- --copy: internal row action. It returns a WhatsApp cta_copy button; it does not make an upstream request.
 - --limit 10: caps the title preview when --chapters is set.
 
 This provider does not download or reproduce chapter body text. Full reading remains in the Fizzo app through the share link.
@@ -30,6 +34,7 @@ This provider does not download or reproduce chapter body text. Full reading rem
 - assets/fizzo/fizzo-card-shell.svg is the 1600 × 900 landscape card background.
 - assets/fizzo/fizzo-elements.svg contains five vector icon motifs: book, chapter, author, category, and verified source.
 - CanvasService.fizzoNovelCard() renders a live 1600 × 900 PNG buffer for overview, detail, chapter preview, and provider-error states.
+- assets/fizzo/fizzo-list-shell.svg is the dedicated six-row list background; CanvasService.fizzoNovelListCard() overlays the current novel title, book ID, chapter titles, and item IDs into a 1600 × 900 PNG.
 - /fizzo is the responsive Fizzo Studio page. It builds the same one-command format, validates the public link, copies the command, and opens the original Fizzo share page. It does not call the upstream endpoint from the visitor browser.
 
 ## Compatibility adaptation

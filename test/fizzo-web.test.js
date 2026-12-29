@@ -8,8 +8,10 @@ test('Fizzo Studio static page is present and exposes one-command input builder'
   const css = await readFile('src/web/public/fizzo.css', 'utf8');
   const server = await readFile('src/web/web-server.js', 'utf8');
   assert.match(html, /id="fizzo-form"/);
+  assert.match(html, /Chapter ID List/);
+  assert.match(html, /CTA Copy/);
   assert.match(css, /fizzo-card-shell\.svg/);
-  assert.match(js, /--chapters/);
+  assert.match(js, /--list/);
   assert.match(js, /--limit/);
   assert.match(js, /fizzo\.org/);
   assert.match(css, /\.workspace-grid/);

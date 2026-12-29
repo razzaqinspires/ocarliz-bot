@@ -1,4 +1,4 @@
-import { FizzoNovelError } from '../../services/fizzo-novel-service.js';
+import { FizzoNovelError, parseFizzoBookId } from '../../services/fizzo-novel-service.js';
 
 const MAX_LIMIT = 23;
 const FOOTER = 'OCARLIZ BOT · FIZZO NOVEL · RIN IMUP';
@@ -10,6 +10,10 @@ export function parseFizzoCommandArgs(args = []) {
   let legacyAction = false;
   let limit = MAX_LIMIT;
   let hasLimit = false;
+  let list = false;
+  let copyId = '';
+  let page = 1;
+  let hasPage = false;
   let error = null;
   let help = false;
 
@@ -36,8 +40,18 @@ export function parseFizzoCommandArgs(args = []) {
       help = true;
       continue;
     }
-    if (token === '--chapters') {
-      action = 'chapters';
+    if (token === '--chapters') { action = 'chapters'; continue; }
+    if (token === '--list') { action = 'chapters'; list = true; continue; }
+    if (token === '--copy' || token.startsWith('--copy=')) {
+      copyId = token.includes('=') ? token.slice(token.indexOf('=') + 1) : String(tokens[++index] || '');
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(copyId)) { error = 'ID bab tidak valid untuk disalin.'; break; }
+      continue;
+    }
+    if (token === '--page' || token.startsWith('--page=')) {
+      const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
+      if (raw === undefined || !/^\d+$/.test(String(raw))) { error = 'Nilai --page harus berupa angka positif.'; break; }
+      page = Number(raw); hasPage = true;
+      if (page < 1 || page > 4) { error = 'Halaman Fizzo List tersedia dari 1 sampai 4.'; break; }
       continue;
     }
     if (token === '--limit' || token.startsWith('--limit=')) {
@@ -62,20 +76,22 @@ export function parseFizzoCommandArgs(args = []) {
   }
 
   if (help && positional.length) error = 'Mode bantuan tidak menerima ID novel.';
-  if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters.';
-  if (helpTopic && !['input', 'chapters', 'source'].includes(helpTopic)) error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, atau source.';
-  if (tokens.some(token => token.toLowerCase() === 'chapters' || token.toLowerCase() === 'detail') && !legacyAction) {
+  if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters atau --list.';
+  if (hasPage && !list) error = '--page hanya digunakan bersama --list.';
+  if (copyId && (list || action === 'chapters' || hasLimit || hasPage)) error = '--copy tidak dapat digabung dengan mode daftar atau batas preview.';
+  if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
+  if (!copyId && tokens.some(token => token.toLowerCase() === 'chapters' || token.toLowerCase() === 'detail') && !legacyAction) {
     error ||= 'Pilih mode menggunakan flag --chapters, bukan subcommand terpisah.';
   }
 
   return {
-    action, input: positional.join(' ').trim(), limit,
+    action, input: positional.join(' ').trim(), limit, list, copyId, page,
     help, helpTopic, error, legacyAction
   };
 }
 
 function helpText(prefix = '.', topic = '') {
-  const usage = prefix + 'fizzo <book_id/link> [--chapters] [--limit 1-23]';
+  const usage = prefix + 'fizzo <book_id/link> [--list|--chapters] [--limit 1-23] [--page n]';
   if (topic === 'chapters') {
     return [
       '*FIZZO NOVEL · CHAPTER PREVIEW*',
@@ -84,6 +100,16 @@ function helpText(prefix = '.', topic = '') {
       'Tambahkan --chapters untuk menampilkan judul bab preview.',
       'Tambahkan --limit 10 untuk membatasi jumlah judul (maksimal 23).',
       'Tidak ada teks isi bab yang diambil atau dikirim.'
+    ].join('\n');
+  }
+  if (topic === 'list') {
+    return [
+      '*FIZZO LIST · CHAPTER ID DIRECTORY*',
+      prefix + 'fizzo <book_id/link> --list [--limit 1-23] [--page n]',
+      '',
+      'Tampilkan judul dan ID bab preview publik dalam daftar interaktif.',
+      'Pilih satu bab untuk menerima tombol CTA Copy yang menyalin ID-nya.',
+      'Daftar dibagi maksimal 6 bab per halaman.'
     ].join('\n');
   }
   if (topic === 'source') {
@@ -102,7 +128,7 @@ function helpText(prefix = '.', topic = '') {
       '',
       'Masukkan ID angka atau link share dari fizzo.org.',
       'Tanpa flag, bot menampilkan detail novel.',
-      'Dengan --chapters, bot menampilkan judul bab preview.'
+      'Dengan --chapters, bot menampilkan judul bab preview. Dengan --list, bot menampilkan judul dan ID bab interaktif.'
     ].join('\n');
   }
   return [
@@ -111,6 +137,7 @@ function helpText(prefix = '.', topic = '') {
     '',
     'Tanpa flag: detail novel.',
     '--chapters: daftar judul bab preview.',
+    '--list: daftar interaktif judul dan ID bab dengan CTA Copy.',
     '--limit: batas 1 sampai 23 judul jika mode chapters aktif.',
     '',
     'Gunakan .fizzo help input, .fizzo help chapters, atau .fizzo help source.'
@@ -152,7 +179,8 @@ function menuButton() {
       title: '02 · READING PREVIEW',
       highlight_label: 'CHAPTER MODE',
       rows: [
-        { header: 'CHAPTERS · PREVIEW', title: '.fizzo help chapters', description: 'Lihat cara menampilkan maksimal 23 judul bab preview.', id: '.fizzo help chapters' }
+        { header: 'CHAPTER IDS · INTERACTIVE LIST', title: '.fizzo help list', description: 'Buka panduan Fizzo List, ID bab, pagination, dan CTA Copy.', id: '.fizzo help list' },
+        { header: 'CHAPTERS · TEXT PREVIEW', title: '.fizzo help chapters', description: 'Lihat format preview judul bab tanpa daftar interaktif.', id: '.fizzo help chapters' }
       ]
     },
     {
@@ -189,6 +217,38 @@ function formatDetail(data) {
   return lines.join('\n');
 }
 
+function formatFizzoList(data, items, page, pageCount) {
+  return [
+    '*FIZZO LIST · CHAPTER ID DIRECTORY*',
+    'Novel: ' + data.title,
+    'Book ID: ' + data.bookId,
+    'Halaman: ' + page + '/' + pageCount,
+    'ID bab tersedia: ' + items.length,
+    '',
+    'Pilih salah satu judul pada daftar interaktif untuk membuka tombol CTA Copy.',
+    'Setiap baris memuat Chapter ID yang dikembalikan oleh Fizzo.'
+  ].join('\n');
+}
+
+function fizzoListButton(data, items, page, pageCount, limit) {
+  const rows = items.map(item => ({
+    header: 'CHAPTER ' + String(item.no).padStart(2, '0') + ' · PUBLIC PREVIEW',
+    title: String(item.title || 'Untitled').replace(/[\r\n]+/g, ' ').slice(0, 72),
+    description: 'ID: ' + item.itemId + ' · Pilih untuk menyalin ID bab.',
+    id: '.fizzo ' + data.bookId + ' --copy ' + item.itemId
+  }));
+  if (page > 1) rows.push({ header: 'NAVIGATION · PREVIOUS PAGE', title: '← Halaman sebelumnya', description: 'Kembali ke halaman ' + (page - 1) + '.', id: '.fizzo ' + data.bookId + ' --list --limit ' + limit + ' --page ' + (page - 1) });
+  if (page < pageCount) rows.push({ header: 'NAVIGATION · NEXT PAGE', title: 'Halaman berikutnya →', description: 'Lanjut ke halaman ' + (page + 1) + '.', id: '.fizzo ' + data.bookId + ' --list --limit ' + limit + ' --page ' + (page + 1) });
+  return { name: 'single_select', buttonParamsJson: JSON.stringify({
+    title: 'Fizzo List · Pilih Chapter ID',
+    sections: [{ title: '01 · CHAPTER ID DIRECTORY', highlight_label: 'PAGE ' + page + '/' + pageCount + ' · COPY ID', rows }]
+  }) };
+}
+
+function chapterCopyButton(itemId) {
+  return { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: 'Copy Chapter ID', id: 'copy_fizzo_chapter_id', copy_code: itemId }) };
+}
+
 function formatChapters(data) {
   const lines = [
     '*FIZZO NOVEL · CHAPTER PREVIEW*',
@@ -212,7 +272,7 @@ export default {
   aliases: ['fizzonovel'],
   category: 'SEARCH',
   commandCategories: { fizzo: 'SEARCH' },
-  usage: '<book_id/link> [--chapters] [--limit 1-23]',
+  usage: '<book_id/link> [--list|--chapters] [--limit 1-23] [--page n]',
   description: 'Katalog publik Fizzo: detail novel dan judul bab preview dengan landscape card, button list, dan Fizzo Studio.',
   capabilities: ['network', 'render'],
   complexity: 3,
@@ -230,7 +290,9 @@ export default {
     const renderAndReply = async (message, payload = {}) => {
       let image = null;
       try {
-        image = await ctx.app.canvas.fizzoNovelCard({
+        image = payload.cardMode === 'list'
+          ? await ctx.app.canvas.fizzoNovelListCard({ mode: payload.mode || 'list', title: payload.title || 'FIZZO LIST', bookId: payload.bookId || '', items: payload.items || [], page: payload.page || 1, pageCount: payload.pageCount || 1 })
+          : await ctx.app.canvas.fizzoNovelCard({
           mode: payload.mode || 'catalog',
           title: payload.title || 'FIZZO NOVEL',
           author: payload.author || '',
@@ -238,7 +300,8 @@ export default {
           chapterCount: payload.chapterCount ?? null,
           synopsis: payload.synopsis || '',
           limit: payload.limit || MAX_LIMIT,
-          bookId: payload.bookId || ''
+          bookId: payload.bookId || '',
+          chapterId: payload.chapterId || ''
         });
       } catch (error) {
         ctx.app.logger.warn({ err: error }, 'Fizzo landscape card rendering failed');
@@ -246,12 +309,31 @@ export default {
       const options = {
         ...(image ? { image } : {}),
         footer: FOOTER,
-        nativeButtons: [menuButton()],
-        quickReplies: [{ text: 'Panduan Fizzo', id: '.fizzo help' }],
+        nativeButtons: payload.nativeButtons || [menuButton()],
+        quickReplies: payload.quickReplies || [{ text: 'Panduan Fizzo', id: '.fizzo help' }],
         ...(website ? { urlButtons: [{ text: 'Fizzo Studio', url: website }] } : {})
       };
       return ctx.reply(message, options);
     };
+
+    if (parsed.copyId) {
+      let bookId;
+      try { bookId = parseFizzoBookId(parsed.input); }
+      catch (error) { return ctx.reply(String(error.message || error)); }
+      return renderAndReply([
+        '*FIZZO NOVEL · CHAPTER ID READY*',
+        'Book ID: ' + bookId,
+        'Chapter ID: ' + parsed.copyId,
+        '',
+        'Tekan tombol CTA Copy untuk menyalin ID bab.'
+      ].join('\n'), {
+        cardMode: 'list', mode: 'copy', title: 'CHAPTER ID READY', bookId,
+        chapterId: parsed.copyId,
+        items: [{ no: 1, title: 'Selected chapter', itemId: parsed.copyId }],
+        nativeButtons: [chapterCopyButton(parsed.copyId)],
+        quickReplies: [{ text: 'Fizzo List', id: '.fizzo ' + bookId + ' --list' }]
+      });
+    }
 
     if (!parsed.input) {
       return renderAndReply([
@@ -290,6 +372,21 @@ export default {
       });
 
       const data = execution.result.data;
+      if (parsed.list) {
+        const items = (data.items || []).filter(item => /^[A-Za-z0-9_-]{1,80}$/.test(String(item.itemId || '')));
+        if (!items.length) throw new FizzoNovelError('Fizzo tidak menyediakan Chapter ID yang dapat disalin pada preview ini.', { code: 'FIZZO_CHAPTER_IDS_EMPTY', statusCode: 404 });
+        const pageSize = 6;
+        const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+        if (parsed.page > pageCount) throw new FizzoNovelError('Halaman ' + parsed.page + ' tidak tersedia. Maksimal halaman saat ini: ' + pageCount + '.', { code: 'FIZZO_LIST_PAGE_NOT_FOUND', statusCode: 404 });
+        const pageItems = items.slice((parsed.page - 1) * pageSize, parsed.page * pageSize);
+        const bookId = parseFizzoBookId(data.bookId || parsed.input);
+        return renderAndReply(formatFizzoList(data, items, parsed.page, pageCount), {
+          cardMode: 'list', mode: 'list', title: data.title, author: data.author,
+          bookId, items: pageItems, page: parsed.page, pageCount,
+          nativeButtons: [fizzoListButton({ ...data, bookId }, pageItems, parsed.page, pageCount, parsed.limit)],
+          quickReplies: [{ text: 'Detail Novel', id: '.fizzo ' + bookId }]
+        });
+      }
       const message = parsed.action === 'chapters' ? formatChapters(data) : formatDetail(data);
       ctx.app.logger.info({
         action: parsed.action,

@@ -36,7 +36,7 @@ function updatePreview() {
     shareUrl = parsed.share;
     const args = ['.fizzo', parsed.id];
     if (chapters.checked) {
-      args.push('--chapters');
+      args.push('--list');
       if (Number(limit.value) !== 23) args.push('--limit', limit.value);
     }
     const command = args.join(' ');

@@ -559,3 +559,34 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - npm ci passed; npm run check passed 125/125 JavaScript files; npm test passed 289/289 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
 - No failed tests were reported. The Fizzo web-button regression fixture now validates the URL from ctx.publicUrl.
 - Live Termux/WhatsApp image/list rendering and actual Fizzo upstream compatibility remain deployment-side checks.
+
+ 
+## Fizzo List chapter-ID directory and CTA Copy — 29 December 2026
+
+### Design and implementation
+- Added the canonical `.fizzo <book_id/link> --list [--limit 1-23] [--page n]` mode. It uses the existing approved Fizzo provider's public chapter preview metadata; no new upstream endpoint or credential is introduced.
+- Fizzo List shows chapter titles and their exact public `itemId` values. The list is paginated at six chapter rows per page, with previous/next navigation rows and a populated `highlight_label` on every single_select section.
+- Selecting a chapter row dispatches `.fizzo <book_id> --copy <chapter_id>`. This local action does not call the Fizzo upstream provider; it returns a native `cta_copy` button with `copy_code` equal to the selected chapter item ID.
+- Added validation for copy IDs and page arguments. The existing `.fizzo --chapters` text-preview mode and legacy `detail` / `chapters` syntax remain compatible.
+- Added dedicated six-row SVG shell `assets/fizzo/fizzo-list-shell.svg` and Canvas renderer `CanvasService.fizzoNovelListCard()` to generate a dynamic 1600 × 900 PNG containing the novel title, book ID, chapter titles, and chapter IDs.
+- Updated Fizzo Studio command builder to generate `--list` rather than the less interactive `--chapters` mode and documented the CTA Copy interaction.
+- Extended the native-flow text fallback so CTA Copy buttons expose their display label and copy value when the interactive payload cannot be delivered.
+
+### Files changed
+- `src/plugins/user/fizzo.js`
+- `src/services/canvas-service.js`
+- `src/core/command-context.js`
+- `assets/fizzo/fizzo-list-shell.svg`
+- `test/fizzo-command.test.js`
+- `test/fizzo-canvas.test.js`
+- `test/fizzo-web.test.js`
+- `src/web/public/fizzo.html`
+- `src/web/public/fizzo.js`
+- `src/providers/fizzo-novel/rin-imup/README.md`
+- `src/providers/README.md`
+- `PROJECT_STATE.md`
+
+### Verification
+- Added tests for list parsing, six-row pagination, chapter ID display, row action command IDs, exact CTA Copy payload, no-upstream copy behavior, Canvas PNG signature/dimensions, SVG row/copy artwork, and Fizzo Studio `--list` generation.
+- `npm ci`, `npm run check`, `npm test`, and GitHub Actions for this implementation are pending.
+- Actual Android WhatsApp rendering of the Fizzo List and CTA Copy clipboard behavior remain pending Termux runtime verification.

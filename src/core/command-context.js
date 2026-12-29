@@ -166,6 +166,13 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
       } catch (error) {
         app.logger.warn({ err: error }, 'Native-flow list could not be formatted for text fallback');
       }
+    } else if (button.name === 'cta_copy') {
+      try {
+        const params = JSON.parse(button.buttonParamsJson);
+        if (params.copy_code) fallbackLines.push((params.display_text || 'Copy') + ': ' + String(params.copy_code));
+      } catch (error) {
+        app.logger.warn({ err: error }, 'CTA copy could not be formatted for text fallback');
+      }
     }
   }
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);

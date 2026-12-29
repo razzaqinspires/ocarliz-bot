@@ -96,17 +96,17 @@ test('.fizzo --chapters uses the same command with a bounded preview count', asy
 
 test('Fizzo parser keeps legacy syntax but help documents only the single command format', async () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'detail', input: BOOK_ID, limit: 23, list: false, copyId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '10']), {
-    action: 'chapters', input: BOOK_ID, limit: 10, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'chapters', input: BOOK_ID, limit: 10, list: false, copyId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '3']).legacyAction, true);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--limit', '2']).error, /hanya digunakan/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--download']).error, /tidak dikenal/);
   const help = context(['help'], () => { throw new Error('Provider must not run for help.'); });
   await fizzoPlugin.execute(help.ctx);
-  assert.match(help.sent[0].message, /\.fizzo <book_id\/link> \[--chapters\]/);
+  assert.match(help.sent[0].message, /\.fizzo <book_id\/link> \[--list\|--chapters\]/);
   assert.doesNotMatch(help.sent[0].message, /\.fizzo detail|\.fizzo chapters/);
 });
 
