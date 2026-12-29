@@ -278,6 +278,8 @@ test('Fizzo List parser validates pagination, list-only page flag and copy ID sy
   assert.equal(parseFizzoCommandArgs([BOOK_ID, '--open', 'chapter-7']).openId, 'chapter-7');
   assert.equal(parseFizzoCommandArgs([]).catalog, true);
   assert.equal(parseFizzoCommandArgs(['list']).catalog, true);
+  assert.match(parseFizzoCommandArgs(['--list']).error, /Masukkan Book ID/);
+  assert.match(parseFizzoCommandArgs(['--chapters']).error, /Masukkan Book ID/);
   assert.equal(parseFizzoCommandArgs(['romance', 'fantasy', '--page', '12']).catalog, true);
   assert.equal(parseFizzoCommandArgs([BOOK_ID]).catalog, false);
   assert.match(parseFizzoCommandArgs(['chapters']).error, /Masukkan Book ID/);
