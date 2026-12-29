@@ -43,8 +43,8 @@ test('owner-only private command resolves LID routing through PN alternate befor
   const app = {
     config: { prefix: '.', prefixes: ['.'], autoReactionDefault: false },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
-    isOwner(senderId, senderPn) {
-      return [senderId, senderPn].includes(ownerPn);
+    isOwner() {
+      return false;
     },
     contacts: { async upsert() {} },
     databases: {
@@ -107,6 +107,16 @@ test('owner eval sent from the bot account to another private chat executes as o
       return fallback;
     }
   };
+  let menuOwner = false;
+  const menuPlugin = {
+    name: 'menu',
+    ownerOnly: false,
+    hidden: false,
+    async execute(ctx) {
+      menuOwner = ctx.isOwner;
+      await ctx.reply('MENU_OWNER_OK');
+    }
+  };
   const app = {
     config: { prefix: '.', prefixes: ['.'], publicBaseUrl: '' },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
@@ -125,7 +135,17 @@ test('owner eval sent from the bot account to another private chat executes as o
     },
     users: { async ensure() { return structuredClone(user); } },
     moderation: { getPrivateBan() { return null; } },
-    registry: { get() { return null; } }
+    registry: {
+      get(name) { return name === 'menu' ? menuPlugin : null; }
+    },
+    leaderboard: { async hit() {} },
+    energy: {
+      async apply() {
+        return { allowed: true, user: structuredClone(user), decision: { energyCost: 0 }, available: 100 };
+      }
+    },
+    progressionRewards: null,
+    questEngine: null
   };
   const handler = new MessageHandler(app);
   const sent = [];
@@ -161,4 +181,26 @@ test('owner eval sent from the bot account to another private chat executes as o
   assert.match(sent[0].content.text, new RegExp(recipientPn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.ok(sent[0].content.text.includes('"sender":"' + ownerPn + '"'));
   assert.ok(sent[0].content.text.includes('"quotedSender":"' + recipientPn + '"'));
+
+  // Owner CLI from the bot account must work even when app.isOwner() does not
+  // match the transport identity; its result and progress stay in the target chat.
+  const cliMessage = {
+    key: { remoteJid: recipientPn, id: 'owner-cli-outbound', fromMe: true },
+    pushName: 'Owner',
+    message: { conversation: '$ ls' }
+  };
+  await handler.handleMessage(sock, cliMessage);
+  assert.ok(sent.some(item => item.chatId === recipientPn
+    && item.content.text?.includes('OCARLIZ OWNER PROJECT CLI')));
+
+  // Ordinary prefixed commands such as .menu are also owner actions when
+  // manually sent from the connected bot account to a private recipient.
+  const menuMessage = {
+    key: { remoteJid: recipientPn, id: 'owner-menu-outbound', fromMe: true },
+    pushName: 'Owner',
+    message: { conversation: '.menu' }
+  };
+  await handler.handleMessage(sock, menuMessage);
+  assert.equal(menuOwner, true);
+  assert.ok(sent.some(item => item.chatId === recipientPn && item.content.text === 'MENU_OWNER_OK'));
 });
