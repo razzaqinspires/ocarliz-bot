@@ -3,12 +3,20 @@ import assert from 'node:assert/strict';
 import fizzoPlugin, { parseFizzoCommandArgs } from '../src/plugins/user/fizzo.js';
 
 const BOOK_ID = '7334240270306753786';
-function context(args, providerResult) {
+function context(args, providerResult, chapterRecords = new Map()) {
   const sent = [];
   const logged = [];
   const ctx = {
     args, prefix: '.', publicUrl: 'https://bot.example', serialized: { command: 'fizzo' }, plugin: { name: 'fizzo' },
     app: {
+      databases: { get(name) {
+        assert.equal(name, 'fizzo-chapter-index');
+        return {
+          get(key, fallback = undefined) { return chapterRecords.has(key) ? chapterRecords.get(key) : fallback; },
+          async set(key, value) { chapterRecords.set(key, value); return value; },
+          async delete(key) { return chapterRecords.delete(key); }
+        };
+      } },
       featureProviders: {
         async execute(feature, input, options) {
           assert.equal(feature, 'fizzo.novel.catalog');
@@ -26,7 +34,7 @@ function context(args, providerResult) {
     async react() {},
     async reply(message, options) { sent.push({ message: String(message), options }); return message; }
   };
-  return { ctx, sent, logged };
+  return { ctx, sent, logged, chapterRecords };
 }
 function assertFizzoList(response) {
   const button = response.options.nativeButtons.find(item => item.name === 'single_select');
@@ -96,10 +104,10 @@ test('.fizzo --chapters uses the same command with a bounded preview count', asy
 
 test('Fizzo parser keeps legacy syntax but help documents only the single command format', async () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, list: false, copyId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'detail', input: BOOK_ID, limit: 23, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '10']), {
-    action: 'chapters', input: BOOK_ID, limit: 10, list: false, copyId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
+    action: 'chapters', input: BOOK_ID, limit: 10, list: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '3']).legacyAction, true);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--limit', '2']).error, /hanya digunakan/);
@@ -139,33 +147,80 @@ test('Fizzo List displays chapter IDs in a paginated single-select list with a c
   assert.equal(params.sections[0].highlight_label, 'PAGE 1/2 · COPY ID');
   assert.equal(params.sections[0].rows.length, 7);
   assert.ok(params.sections[0].rows[0].description.includes('ID: chapter-1'));
-  assert.equal(params.sections[0].rows[0].id, '.fizzo ' + BOOK_ID + ' --copy chapter-1');
+  assert.equal(params.sections[0].rows[0].id, '.fizzo chapter-1');
+  assert.equal(target.chapterRecords.get('chapter-1').bookId, BOOK_ID);
+  assert.equal(target.chapterRecords.get('chapter-1').chapterTitle, 'Bab 1');
   assert.equal(params.sections[0].rows.at(-1).id, '.fizzo ' + BOOK_ID + ' --list --limit 23 --page 2');
   assert.ok(Buffer.isBuffer(response.options.image));
   assert.equal(target.logged.find(item => item[0] === 'list-image')[1].items.length, 6);
 });
 
-test('selecting a Fizzo List row returns CTA Copy for the exact chapter ID without another provider request', async () => {
-  const target = context([BOOK_ID, '--copy', 'chapter-7'], () => { throw new Error('Copy action must not call upstream provider.'); });
+test('typing a bare Chapter ID opens a read-action list and copy buttons for both IDs', async () => {
+  const record = {
+    chapterId: '7334243451098280698',
+    bookId: BOOK_ID,
+    bookTitle: 'Novel Fizzo',
+    chapterTitle: 'Bab Tujuh',
+    chapterNo: 7,
+    shareUrl: 'https://www.fizzo.org/page/share/?bid=' + BOOK_ID,
+    updatedAt: Date.now(),
+    expiresAt: Date.now() + 60_000
+  };
+  const records = new Map([[record.chapterId, record]]);
+  const target = context([record.chapterId], () => {
+    throw new Error('Bare chapter ID must resolve locally, not call the provider.');
+  }, records);
   await fizzoPlugin.execute(target.ctx);
   const response = target.sent[0];
-  assert.match(response.message, /Chapter ID: chapter-7/);
-  const copy = response.options.nativeButtons.find(button => button.name === 'cta_copy');
-  assert.ok(copy);
-  const params = JSON.parse(copy.buttonParamsJson);
-  assert.equal(params.display_text, 'Copy Chapter ID');
-  assert.equal(params.copy_code, 'chapter-7');
-  assert.equal(response.options.quickReplies[0].id, '.fizzo ' + BOOK_ID + ' --list');
+  assert.match(response.message, /CHAPTER SELECTED/);
+  assert.match(response.message, /Novel: Novel Fizzo/);
+  assert.match(response.message, /Bab: 7 · Bab Tujuh/);
+  assert.match(response.message, new RegExp('Book ID: ' + BOOK_ID));
+  assert.match(response.message, new RegExp('Chapter ID: ' + record.chapterId));
+  const list = response.options.nativeButtons.find(button => button.name === 'single_select');
+  assert.ok(list);
+  const params = JSON.parse(list.buttonParamsJson);
+  assert.equal(params.sections[0].highlight_label, 'READ / OPEN');
+  assert.equal(params.sections[0].rows[0].id, '.fizzo ' + BOOK_ID + ' --open ' + record.chapterId);
+  assert.equal(params.sections[0].rows[1].id, '.fizzo ' + BOOK_ID + ' --list');
+  const copies = response.options.nativeButtons.filter(button => button.name === 'cta_copy')
+    .map(button => JSON.parse(button.buttonParamsJson));
+  assert.deepEqual(copies.map(item => item.copy_code), [record.chapterId, BOOK_ID]);
+  assert.deepEqual(copies.map(item => item.display_text), ['Copy Chapter ID', 'Copy Book ID']);
+  assert.deepEqual(response.options.urlButtons, []);
   assert.ok(Buffer.isBuffer(response.options.image));
-  assert.equal(target.logged.find(item => item[0] === 'list-image')[1].mode, 'copy');
+});
+
+test('opening a selected chapter returns the official Fizzo share URL and a Fizzo List quick reply', async () => {
+  const record = {
+    chapterId: '7334243451098280698', bookId: BOOK_ID, bookTitle: 'Novel Fizzo',
+    chapterTitle: 'Bab Tujuh', chapterNo: 7,
+    shareUrl: 'https://www.fizzo.org/page/share/?bid=' + BOOK_ID,
+    updatedAt: Date.now(), expiresAt: Date.now() + 60_000
+  };
+  const records = new Map([[record.chapterId, record]]);
+  const target = context([BOOK_ID, '--open', record.chapterId], () => {
+    throw new Error('Opening a saved Fizzo chapter must not call the catalog provider.');
+  }, records);
+  await fizzoPlugin.execute(target.ctx);
+  assert.match(target.sent[0].message, /OPEN READING IN APP/);
+  assert.match(target.sent[0].message, /Pilih bab yang sama di aplikasi Fizzo/);
+  assert.deepEqual(target.sent[0].options.urlButtons, [{
+    text: 'Buka Novel di Fizzo', url: record.shareUrl
+  }]);
+  assert.deepEqual(target.sent[0].options.quickReplies, [{
+    text: 'Fizzo List', id: '.fizzo ' + BOOK_ID + ' --list'
+  }]);
+  assert.ok(Buffer.isBuffer(target.sent[0].options.image));
 });
 
 test('Fizzo List parser validates pagination, list-only page flag and copy ID syntax', async () => {
   assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '2']), {
-    action: 'chapters', input: BOOK_ID, limit: 23, list: true, copyId: '', page: 2,
+    action: 'chapters', input: BOOK_ID, limit: 23, list: true, copyId: '', openId: '', page: 2,
     help: false, helpTopic: '', error: null, legacyAction: false
   });
   assert.equal(parseFizzoCommandArgs([BOOK_ID, '--copy', 'chapter-7']).copyId, 'chapter-7');
+  assert.equal(parseFizzoCommandArgs([BOOK_ID, '--open', 'chapter-7']).openId, 'chapter-7');
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--list', '--page', '5']).error, /1 sampai 4/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--copy', '../secret']).error, /tidak valid/);
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--page', '2']).error, /hanya digunakan/);
