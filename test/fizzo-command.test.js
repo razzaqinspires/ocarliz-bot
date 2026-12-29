@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fizzoPlugin, { parseFizzoCommandArgs } from '../src/plugins/user/fizzo.js';
+import fizzoPlugin, { extractFizzoBookCandidates, parseFizzoCommandArgs } from '../src/plugins/user/fizzo.js';
 
 const BOOK_ID = '7334240270306753786';
-function context(args, providerResult, chapterRecords = new Map()) {
+function context(args, providerResult, chapterRecords = new Map(), searchResult = { results: [], meta: { hasNextPage: false } }) {
   const sent = [];
   const logged = [];
   const ctx = {
     args, prefix: '.', publicUrl: 'https://bot.example', serialized: { command: 'fizzo' }, plugin: { name: 'fizzo' },
     app: {
+      async googleSearch(query, options) { logged.push(['search', query, options]); return searchResult; },
       databases: { get(name) {
         assert.equal(name, 'fizzo-chapter-index');
         return {
@@ -54,16 +55,65 @@ function assertFizzoList(response) {
   }
 }
 
-test('.fizzo overview combines landscape image, native list, quick reply, URL and footer', async () => {
-  const target = context([], () => { throw new Error('Provider must not run for overview.'); });
+test('.fizzo defaults to a public Book ID discovery list with a complete highlighted next-page button', async () => {
+  const firstId = '7334240270306753786';
+  const secondId = '7334240270306753799';
+  const searchResult = {
+    results: [
+      {
+        title: 'Novel Pertama · Fizzo',
+        url: 'https://www.fizzo.org/page/share/?bid=' + firstId,
+        snippet: 'Baca cerita pertama di Fizzo.'
+      },
+      {
+        title: 'Novel Kedua · Fizzo',
+        url: 'https://fizzo.org/page/share/?bid=' + secondId,
+        snippet: 'Baca cerita kedua di Fizzo.'
+      }
+    ],
+    meta: { hasNextPage: true, providerUsed: 'google' }
+  };
+  const target = context([], () => { throw new Error('Catalog discovery does not call the book detail provider.'); },
+    new Map(), searchResult);
   await fizzoPlugin.execute(target.ctx);
-  assert.equal(target.sent.length, 1);
-  assert.match(target.sent[0].message, /PUBLIC CATALOG/);
-  assert.ok(Buffer.isBuffer(target.sent[0].options.image));
-  assertFizzoList(target.sent[0]);
-  assert.deepEqual(target.sent[0].options.quickReplies, [{ text: 'Panduan Fizzo', id: '.fizzo help' }]);
-  assert.deepEqual(target.sent[0].options.urlButtons, [{ text: 'Fizzo Studio', url: 'https://bot.example/fizzo' }]);
-  assert.equal(target.sent[0].options.footer, 'OCARLIZ BOT · FIZZO NOVEL · RIN IMUP');
+  const response = target.sent[0];
+  assert.match(response.message, /BOOK DISCOVERY/);
+  assert.match(response.message, /Book ID ditemukan: 2/);
+  assert.ok(Buffer.isBuffer(response.options.image));
+  const button = response.options.nativeButtons.find(item => item.name === 'single_select');
+  assert.ok(button);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.equal(params.title, 'Fizzo Book Catalog · Pilih Novel');
+  assert.equal(params.sections[0].highlight_label, 'SEARCH RESULTS · PAGE 1');
+  assert.equal(params.sections[0].rows[0].title, 'Novel Pertama · Fizzo');
+  assert.equal(params.sections[0].rows[0].description.includes('BOOK ID: ' + firstId), true);
+  assert.equal(params.sections[0].rows[0].id, '.fizzo ' + firstId);
+  assert.equal(params.sections[0].rows.at(-1).id, '.fizzo list --page 2');
+  assert.deepEqual(response.options.quickReplies, [{ text: 'Cari Novel Fizzo', id: '.fizzo' }]);
+  assert.deepEqual(response.options.urlButtons, [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]);
+  assert.equal(target.logged.find(item => item[0] === 'list-image')[1].mode, 'catalog');
+  assert.match(target.logged.find(item => item[0] === 'search')[1], /site:www\\.fizzo\\.org\\/page\\/share\\//);
+});
+
+test('.fizzo keyword search supports next-page navigation and validates only public Fizzo share links', async () => {
+  const bookId = '7334240270306753786';
+  const target = context(['romance fantasy', '--page', '2'], () => {
+    throw new Error('Keyword discovery must not execute the book-detail provider.');
+  }, new Map(), {
+    results: [{ title: 'Fantasy Romance', url: 'https://www.fizzo.org/page/share/?bid=' + bookId, snippet: 'Novel fantasy.' }],
+    meta: { hasNextPage: false, providerUsed: 'bing' }
+  });
+  await fizzoPlugin.execute(target.ctx);
+  assert.match(target.sent[0].message, /Kata kunci: romance fantasy/);
+  assert.equal(target.logged.find(item => item[0] === 'search')[1].includes('romance fantasy'), true);
+  const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
+  assert.equal(params.sections[0].highlight_label, 'SEARCH RESULTS · PAGE 2');
+  assert.equal(params.sections[0].rows[0].id, '.fizzo ' + bookId);
+  assert.deepEqual(extractFizzoBookCandidates([
+    { title: 'Bad host', url: 'https://evil.example/page/share/?bid=' + bookId },
+    { title: 'Bad path', url: 'https://www.fizzo.org/article/' + bookId },
+    { title: 'Good share', url: 'https://www.fizzo.org/page/share/?bid=' + bookId }
+  ]).map(item => item.bookId), [bookId]);
 });
 
 test('one canonical .fizzo command defaults to detail and renders public metadata', async () => {
@@ -80,7 +130,11 @@ test('one canonical .fizzo command defaults to detail and renders public metadat
   assert.match(target.sent[0].message, /Novel Fizzo/);
   assert.match(target.sent[0].message, /Sinopsis publik/);
   assert.ok(Buffer.isBuffer(target.sent[0].options.image));
-  assertFizzoList(target.sent[0]);
+  const copyBook = target.sent[0].options.nativeButtons.find(item => item.name === 'cta_copy');
+  assert.ok(copyBook);
+  assert.equal(JSON.parse(copyBook.buttonParamsJson).copy_code, BOOK_ID);
+  assert.deepEqual(target.sent[0].options.quickReplies, [{ text: 'Daftar Bab', id: '.fizzo ' + BOOK_ID + ' --list' }]);
+  assert.deepEqual(target.sent[0].options.urlButtons, [{ text: 'Buka di Fizzo', url: 'https://www.fizzo.org/page/share/?bid=' + BOOK_ID }]);
   assert.equal(target.logged.find(item => item[0] === 'image')[1].mode, 'detail');
 });
 
