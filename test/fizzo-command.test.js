@@ -7,9 +7,8 @@ function context(args, providerResult) {
   const sent = [];
   const logged = [];
   const ctx = {
-    args, prefix: '.', serialized: { command: 'fizzo' }, plugin: { name: 'fizzo' },
+    args, prefix: '.', publicUrl: 'https://bot.example', serialized: { command: 'fizzo' }, plugin: { name: 'fizzo' },
     app: {
-      publicBaseUrl: 'https://bot.example',
       featureProviders: {
         async execute(feature, input, options) {
           assert.equal(feature, 'fizzo.novel.catalog');

@@ -545,3 +545,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #52545009167 on correction commit 5cf5ab85825ed95c91e41044676a57c118624fe5 completed SUCCESS: npm ci passed; npm run check passed 125/125 JavaScript files; npm test passed 289/289 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
 - The CI run reported no failed tests. The Canvas regression test verified PNG signature and 1600 × 900 dimensions. Menu/Fizzo tests verify canonical command presentation and non-empty highlight_label on all list sections.
 - Android WhatsApp image/native-flow rendering and live /fizzo website access on the actual Termux host remain pending. Fizzo upstream API tests use mocked Fetch responses; live Fizzo availability has not been claimed.
+
+
+### Fizzo Studio URL-context integration
+- Aligned the Fizzo Studio URL resolver with CommandContext.publicUrl, matching the established YouTube Search website URL pattern. This ensures the feature CTA uses the active public base URL supplied by the web/runtime context, even when no separate app-level publicBaseUrl config exists.
+- Updated the Fizzo command regression fixture to exercise ctx.publicUrl specifically.
+- Fresh CI verification is pending for this narrow integration correction.

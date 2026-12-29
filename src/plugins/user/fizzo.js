@@ -127,7 +127,7 @@ function safePublicUrl(value) {
 }
 
 function featureWebsiteUrl(ctx) {
-  const base = String(ctx.app.publicBaseUrl || ctx.app.config.publicBaseUrl || '').replace(/\/+$/, '');
+  const base = String(ctx.publicUrl || ctx.app.publicBaseUrl || ctx.app.config.publicBaseUrl || '').replace(/\/+$/, '');
   try {
     const url = new URL(base);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
