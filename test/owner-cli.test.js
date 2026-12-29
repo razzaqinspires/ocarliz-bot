@@ -318,3 +318,27 @@ test('owner CLI stops its detached child process group during shutdown', async (
   }
   assert.equal(result.ok, false);
 });
+
+
+test('owner CLI preserves long process output beyond the previous 12,000-character cap', async () => {
+  const expected = 'BEGIN-LOG\\n' + 'x'.repeat(18000) + '\\nEND-LOG';
+  const spawnImpl = () => {
+    const child = new EventEmitter();
+    child.pid = 9345;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    process.nextTick(() => {
+      child.stdout.end(expected);
+      child.stderr.end();
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+
+  const result = await runOwnerCli({}, 'npm test', { root, home, spawnImpl });
+  assert.equal(result.ok, true);
+  assert.ok(result.text.includes('BEGIN-LOG'));
+  assert.ok(result.text.includes('END-LOG'));
+  assert.ok(result.text.includes('x'.repeat(18000)));
+});
