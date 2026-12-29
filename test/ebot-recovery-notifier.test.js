@@ -51,11 +51,13 @@ test('refuses to post if the configured JID resolves to a different Channel', as
   assert.equal(state.sent.length, 0);
 });
 
-test('refuses to post if the Channel name does not match', async () => {
+test('accepts a renamed Channel when the configured JID matches', async () => {
   const state = fixture({ channel: { id: OCARLIZ_OFFICIAL_CHANNEL_JID, name: 'Different Channel' } });
 
-  await assert.rejects(sendEbotRecoveryNotification(state.sock, 'success'), /name does not match/);
-  assert.equal(state.sent.length, 0);
+  await sendEbotRecoveryNotification(state.sock, 'success');
+  assert.equal(state.sent.length, 1);
+  assert.equal(state.sent[0].jid, OCARLIZ_OFFICIAL_CHANNEL_JID);
+  assert.match(state.sent[0].content.text, /OCARLIZ EBOT RECOVERY BERHASIL/);
 });
 
 test('rejects unknown status before calling Baileys', async () => {
