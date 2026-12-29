@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MAX_SOURCE_LENGTH = 1600;
 const MAX_STEPS = 8;
-const MAX_OUTPUT = 12000;
+// Retain substantially more of long npm test logs while keeping process memory bounded.
+const MAX_OUTPUT = 64 * 1024;
 const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 
 function cleanOutput(value) {
