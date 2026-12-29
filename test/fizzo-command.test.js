@@ -168,7 +168,7 @@ test('Fizzo parser keeps legacy syntax but help documents only the single comman
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--download']).error, /tidak dikenal/);
   const help = context(['help'], () => { throw new Error('Provider must not run for help.'); });
   await fizzoPlugin.execute(help.ctx);
-  assert.match(help.sent[0].message, /\.fizzo <book_id\/link> \[--list\|--chapters\]/);
+  assert.match(help.sent[0].message, /\.fizzo \[keyword\|book_id\/link\]/);
   assert.doesNotMatch(help.sent[0].message, /\.fizzo detail|\.fizzo chapters/);
 });
 
