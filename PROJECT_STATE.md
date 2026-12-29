@@ -412,5 +412,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - Regression coverage checks one overview reply containing image + summary + footer + the 10-row single_select menu, all three `highlight_label` values, row headers, dotted IDs, and fallback retention of the section labels.
-- GitHub Actions verification is pending for this unified-message change.
-- The previously passing CI applies to the earlier two-message implementation; it does not verify this correction. Live Android WhatsApp rendering remains pending.
+- GitHub Actions run #52525197608 on implementation commit `8b34d7fa00dff7402683efe46708f643479bf23d` completed **success**. `npm run check` passed 118/118 JavaScript files; `npm test` passed 261/261 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- The CI test validates one Quest overview reply carrying the image, full text summary, footer, and the 10-row single-select menu with all three `highlight_label` values. Live Android WhatsApp rendering and Termux execution remain pending user-device verification.
