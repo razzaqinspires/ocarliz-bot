@@ -316,3 +316,56 @@ test('owner eval delivers a long result in exactly one complete plain-text messa
   assert.ok(sent[0].content.text.endsWith('< /EVAL >'));
   assert.equal(sent[0].options.quoted, message);
 });
+
+
+test('owner eval resolves quoted LID participant to mapped PN for m.quoted', async () => {
+  const quotedLid = '123456789012345@lid';
+  const quotedPn = '6281234567890@s.whatsapp.net';
+  const handler = new MessageHandler({
+    logger: { warn() {}, error() {}, debug() {} },
+    databases: {
+      get(name) {
+        assert.equal(name, 'jid-mappings');
+        return {
+          get(key) {
+            assert.equal(key, quotedLid);
+            return { lid: quotedLid, pn: quotedPn };
+          }
+        };
+      }
+    }
+  });
+  const sent = [];
+  const sock = {
+    async sendMessage(chatId, message) {
+      sent.push({ chatId, message });
+      return {};
+    }
+  };
+  const message = {
+    key: { remoteJid: '6281111111111@s.whatsapp.net', id: 'eval-quoted-input' },
+    message: {
+      extendedTextMessage: {
+        text: '=> m.quoted.sender',
+        contextInfo: {
+          stanzaId: 'quoted-message-id',
+          participant: quotedLid,
+          quotedMessage: { conversation: 'quoted text' }
+        }
+      }
+    }
+  };
+  const serialized = {
+    chatId: '6281111111111@s.whatsapp.net',
+    senderId: '6281111111111@s.whatsapp.net',
+    senderPn: '6281111111111@s.whatsapp.net',
+    pushName: 'Owner',
+    text: '=> m.quoted.sender'
+  };
+
+  await handler._runOwnerEval(sock, message, serialized, {}, null, 'm.quoted.sender');
+
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].message.text.includes(quotedPn));
+  assert.ok(!sent[0].message.text.includes(quotedLid));
+});
