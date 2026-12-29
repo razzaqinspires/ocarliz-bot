@@ -536,3 +536,12 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Initial CI run #52544449274 passed npm ci and npm run check but found two test expectation mismatches in the full Node suite.
 - Updated the older Fizzo service test to assert the new canonical one-command parser contract, and updated the web test to check that the SVG background is referenced by the feature CSS rather than the HTML.
 - Production behavior was not changed in this correction. Fresh CI verification is pending.
+
+
+
+### Fizzo single-command / visual presentation CI result
+- Initial Actions run #52544449274 on feature commit 7ed9f02c11b7d3a00559365e1ba07d1ec4b340a0 passed npm ci and npm run check but reported two test expectation mismatches: the pre-existing Fizzo parser test still asserted the old return shape, and the new web-page test looked for a background SVG URL in HTML although the CSS owns that reference.
+- Corrected only the affected tests in commit 5cf5ab85825ed95c91e41044676a57c118624fe5. No production-code behavior changed in the test-only correction.
+- GitHub Actions run #52545009167 on correction commit 5cf5ab85825ed95c91e41044676a57c118624fe5 completed SUCCESS: npm ci passed; npm run check passed 125/125 JavaScript files; npm test passed 289/289 root tests and 150/150 NEXORA Engine tests; OCARLIZ Engine Python source compilation passed; Python foundation tests completed with 8 passed and 1 skipped because optional PyTorch is not installed.
+- The CI run reported no failed tests. The Canvas regression test verified PNG signature and 1600 × 900 dimensions. Menu/Fizzo tests verify canonical command presentation and non-empty highlight_label on all list sections.
+- Android WhatsApp image/native-flow rendering and live /fizzo website access on the actual Termux host remain pending. Fizzo upstream API tests use mocked Fetch responses; live Fizzo availability has not been claimed.
