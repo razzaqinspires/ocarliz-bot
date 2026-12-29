@@ -6,6 +6,7 @@ import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
 import { sendTextWithAdaptiveSplit } from '../utils/whatsapp-text-delivery.js';
+import { sendEbotRecoveryNotification } from '../services/ebot-recovery-notifier.js';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, resolveBotIdentity } from '../services/access-mode.js';
 import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
@@ -220,37 +221,47 @@ export class MessageHandler {
         ebotEnabled: true,
         updatedAt: Date.now()
       };
+
+      const notifyChannel = async status => {
+        try {
+          const post = await sendEbotRecoveryNotification(sock, status);
+          this.app.logger?.info?.({
+            component: 'access-mode',
+            channelJid: '120363434509710428@newsletter',
+            status,
+            messageId: post?.key?.id || null,
+            serverId: post?.key?.server_id || null
+          }, 'Ebot recovery notification submitted to official WhatsApp Channel');
+          return true;
+        } catch (error) {
+          this.app.logger?.error?.({
+            component: 'access-mode',
+            channelJid: '120363434509710428@newsletter',
+            status,
+            err: error
+          }, 'Ebot recovery Channel notification failed');
+          return false;
+        }
+      };
+
       try {
         await this.app.databases.get('owner-config').set('access-mode', nextAccess);
-        this.app.logger?.warn?.({
-          component: 'access-mode',
-          mode: 'self',
-          ebotEnabled: true,
-          actor: 'validated-ebot-self-chat'
-        }, 'Access mode restored to SELF by Ebot recovery control');
-        await sock.sendMessage(serialized.chatId, {
-          text: [
-            'OCARLIZ EBOT RECOVERY BERHASIL',
-            '',
-            'Pemulihan akses telah disimpan.',
-            'Mode: SELF',
-            'Akses Ebot: AKTIF',
-            'Akses pengguna: Owner dan Ebot.'
-          ].join('\n')
-        }, { quoted: message });
       } catch (error) {
-        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not complete');
-        await sock.sendMessage(serialized.chatId, {
-          text: [
-            'OCARLIZ EBOT RECOVERY GAGAL',
-            '',
-            'Perubahan mode tidak dapat dipastikan tersimpan.',
-            'Periksa log runtime dan database owner-config sebelum mencoba kembali.'
-          ].join('\n')
-        }, { quoted: message }).catch(sendError => {
-          this.app.logger?.error?.({ err: sendError }, 'Ebot recovery failure notification could not be sent');
-        });
+        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery access-mode persistence failed');
+        await notifyChannel('failure');
+        return;
       }
+
+      this.app.logger?.warn?.({
+        component: 'access-mode',
+        mode: 'self',
+        ebotEnabled: true,
+        actor: 'validated-ebot-self-chat'
+      }, 'Access mode restored to SELF by Ebot recovery control');
+
+      // Recovery persistence and Channel delivery are separate operations.
+      // A failed public notification must not be reported as a failed recovery.
+      await notifyChannel('success');
       return;
     }
 
