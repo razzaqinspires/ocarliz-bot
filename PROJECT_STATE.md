@@ -271,3 +271,30 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added a regression test proving recovery notification succeeds when the display name differs but the metadata JID matches.
 - Runtime Channel-admin posting permission still determines whether WhatsApp accepts the actual post.
 - GitHub Actions and live Termux verification for this correction are pending.
+
+## Private-chat commands sent from the connected bot account — 29 December 2026
+
+### Root cause
+- The outbound-message gate only admitted `=>`, `$`, and commands whose plugin was marked `ownerOnly`.
+- Ordinary commands such as `.menu` were therefore discarded when sent manually from the connected bot account to another user's private chat.
+- The owner checks later in the pipeline still depended on `app.isOwner(senderId, senderPn)`, which could reject a valid bot-originated action when Baileys exposed only a LID or the configured owner PN differed from the transport identity.
+
+### Implemented
+- Private messages with `key.fromMe === true` and a recognized command prefix, `$`, or `=>` are treated as owner actions.
+- Actor identity is taken from the connected socket identity (PN first, then LID); the recipient's `remoteJid` remains the reply destination.
+- Applied the outbound-owner flag consistently to access-mode authorization, owner CLI/eval, and plugin dispatch, including non-owner-only commands such as `.menu`.
+- Outbound message IDs from both `sendMessage` and `relayMessage` are now tracked for every destination, so Baileys echoes of bot-generated replies are suppressed before command parsing. Manual messages sent from the linked bot account are not registered as generated echoes and remain eligible for processing.
+- Added regression coverage for `=>` quoted-message context, `$ ls`, and `.menu` in a recipient private chat while `app.isOwner()` deliberately returns false.
+
+### Changed files
+- `src/events/message-handler.js`
+- `src/socket/socket-manager.js`
+- `test/message-handler-owner-identity.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- GitHub Actions and Termux runtime tests are pending for this change.
+- Required checks: `npm run check` and `npm test`.
+- Runtime verification must confirm that `$ ls`, `=> m.quoted`, and `.menu` sent from the connected bot account to a private recipient each produce a reply in that same recipient chat.
+- Group-originated `fromMe` messages remain excluded from this private-chat owner-control path.
+
