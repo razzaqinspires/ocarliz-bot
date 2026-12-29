@@ -147,11 +147,23 @@ export class MessageHandler {
     const outboundBotIdentity = message.key?.fromMe && !isEbot && !serialized.isGroup
       ? resolveBotIdentity(sock)
       : null;
+    const hasOutboundControlSyntax = serialized.isCommand
+      || serialized.text.startsWith('=>')
+      || serialized.text.startsWith(String.fromCharCode(36));
+    // A private fromMe message is authored by this connected WhatsApp account.
+    // It is therefore an owner action even when the socket exposes only a LID
+    // or the configured owner PN differs from the transport identity.
+    const outboundBotActorId = outboundBotIdentity?.senderId
+      || outboundBotIdentity?.senderLid
+      || [sock.user?.id, sock.user?.phoneNumber, sock.user?.lid]
+        .find(value => typeof value === 'string' && value.includes('@'))?.replace(/:\\d+@/, '@')
+      || '';
     const outboundOwnerControl = Boolean(
-      outboundBotIdentity?.senderId
-      && (serialized.text.startsWith('=>') || serialized.text.startsWith(String.fromCharCode(36))
-        || (serialized.isCommand && this.app.registry.get(serialized.command)?.ownerOnly === true))
-      && this.app.isOwner(outboundBotIdentity.senderId, outboundBotIdentity.senderPn)
+      message.key?.fromMe
+      && !isEbot
+      && !serialized.isGroup
+      && hasOutboundControlSyntax
+      && outboundBotActorId
     );
 
     // Outgoing messages are normally ignored to prevent the bot from processing
@@ -160,11 +172,12 @@ export class MessageHandler {
     // recipient's remoteJid as chatId so results return to the intended chat.
     if (message.key?.fromMe && !isEbot && !isEbotGroupControl && !outboundOwnerControl) return;
     if (outboundOwnerControl) {
-      serialized.senderId = outboundBotIdentity.senderId;
-      serialized.senderPn = outboundBotIdentity.senderPn;
-      serialized.senderLid = outboundBotIdentity.senderLid;
-      serialized.senderAlternate = outboundBotIdentity.senderAlternate;
-      serialized.senderPnNumber = outboundBotIdentity.senderPn?.slice(0, -'@s.whatsapp.net'.length) || null;
+      serialized.senderId = outboundBotActorId;
+      serialized.senderPn = outboundBotIdentity?.senderPn || normalizePhoneJid(outboundBotActorId);
+      serialized.senderLid = outboundBotIdentity?.senderLid
+        || (outboundBotActorId.endsWith('@lid') ? outboundBotActorId : null);
+      serialized.senderAlternate = outboundBotIdentity?.senderAlternate || serialized.senderLid || serialized.senderPn;
+      serialized.senderPnNumber = serialized.senderPn?.slice(0, -'@s.whatsapp.net'.length) || null;
       serialized.isOwnerOutboundControl = true;
     }
     if (isEbot || isEbotGroupControl) {
@@ -204,7 +217,8 @@ export class MessageHandler {
     }
 
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
-    const isOwner = !isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn);
+    const isOwner = serialized.isOwnerOutboundControl === true
+      || (!isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     const isOwnerOperator = isOwner || isTrustedEbotSelfChat(serialized);
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     serialized.isBotMentioned = serialized.isBotMentioned
@@ -514,7 +528,8 @@ export class MessageHandler {
     else plugin = this.app.registry.get(commandName);
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
-    const isOwner = isTrustedEbotSelfChat(serialized)
+    const isOwner = serialized.isOwnerOutboundControl === true
+      || isTrustedEbotSelfChat(serialized)
       || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     const governance = this.app.databases.get('owner-config').get('global', {});
     // This method has its own scope; do not rely on handleMessage's local variable.
@@ -734,7 +749,8 @@ export class MessageHandler {
   }
 
   async #ownerOperator(sock, message, serialized, user, group) {
-    const isOwner = isTrustedEbotSelfChat(serialized)
+    const isOwner = serialized.isOwnerOutboundControl === true
+      || isTrustedEbotSelfChat(serialized)
       || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     if (!isOwner) return;
     const text = serialized.text.trim();
