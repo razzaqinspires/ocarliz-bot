@@ -43,8 +43,8 @@ test('owner-only private command resolves LID routing through PN alternate befor
   const app = {
     config: { prefix: '.', prefixes: ['.'], autoReactionDefault: false },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
-    isOwner() {
-      return false;
+    isOwner(senderId, senderPn) {
+      return [senderId, senderPn].includes(ownerPn);
     },
     contacts: { async upsert() {} },
     databases: {
@@ -145,7 +145,8 @@ test('owner eval sent from the bot account to another private chat executes as o
       }
     },
     progressionRewards: null,
-    questEngine: null
+    questEngine: null,
+    games: { get() { return null; } }
   };
   const handler = new MessageHandler(app);
   const sent = [];
