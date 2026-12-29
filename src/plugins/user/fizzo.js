@@ -116,7 +116,8 @@ function helpText(prefix = '.', topic = '') {
       '',
       'Tampilkan judul dan ID bab preview publik dalam daftar interaktif.',
       'Pilih satu bab untuk menerima tombol CTA Copy yang menyalin ID-nya.',
-      'Daftar dibagi maksimal 6 bab per halaman.'
+      'Daftar dibagi maksimal 6 bab per halaman.',
+    'Pilih judul untuk melihat aksi baca, Book ID, dan CTA Copy.'
     ].join('\n');
   }
   if (topic === 'source') {
@@ -135,7 +136,8 @@ function helpText(prefix = '.', topic = '') {
       '',
       'Masukkan ID angka atau link share dari fizzo.org.',
       'Tanpa flag, bot menampilkan detail novel.',
-      'Dengan --chapters, bot menampilkan judul bab preview. Dengan --list, bot menampilkan judul dan ID bab interaktif.'
+      'Dengan --chapters, bot menampilkan judul bab preview. Dengan --list, bot menampilkan judul dan ID bab interaktif.',
+    'Kirim .fizzo <chapter_id> untuk membuka aksi bab yang sudah dipilih dari Fizzo List.'
     ].join('\n');
   }
   return [
@@ -439,6 +441,9 @@ export default {
         'Satu command utama · dua mode data publik · watermark preserved.'
       ].join('\n'), { mode: 'catalog' });
     }
+
+    const providers = ctx.app.featureProviders;
+    if (!providers) return ctx.reply('Feature Provider Engine belum tersedia. Periksa startup bot.');
 
     try {
       await ctx.react('🔎');
