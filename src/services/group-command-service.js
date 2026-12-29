@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { safeMentionJid, resolveParticipantIdentity, isGroupJid } from '../utils/jid.js';
 
 const MAX_MUTATION_TARGETS = 10;
@@ -296,60 +297,161 @@ export async function runTagAllV2(ctx) {
 }
 
 export async function runTagAllV3(ctx) {
-  if (!ctx.isAdmin) return ctx.reply('Perintah ini memerlukan admin grup atau owner bot.');
-  const resolved = resolveGroupTargets(ctx, { requireMembers: true, includeQuoted: false });
-  if (resolved.error) return ctx.reply([
-    'Format: .tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2',
-    'Maksimal ' + MAX_DM_TARGETS + ' penerima. Setiap pesan dikirim melalui DM terpisah.',
-    'Validasi target: ' + resolved.error
-  ].join('\n'));
-  if (resolved.targets.length > MAX_DM_TARGETS) return ctx.reply('Maksimal ' + MAX_DM_TARGETS + ' penerima untuk satu sesi DM.');
-  const segments = String(ctx.query || '').split(';').map(value => value.trim()).filter(Boolean);
-  if (segments.length !== resolved.targets.length) {
-    return ctx.reply('Jumlah segmen pesan harus sama dengan jumlah mention. Pisahkan setiap penerima dengan titik koma (;).');
-  }
-  const messages = [];
-  for (const segment of segments) {
-    const separator = segment.indexOf('|');
-    if (separator < 0 || !/@[^\s|]+/.test(segment.slice(0, separator))) {
-      return ctx.reply('Setiap segmen harus memakai format @tag|pesan pribadi.');
+  const sessions = ctx.app.databases.get('group-private-delivery');
+
+  // Stage 1: select members in the group without including any private message body.
+  if (ctx.group && isGroupJid(ctx.chatId)) {
+    if (!ctx.isAdmin) return ctx.reply('Pemilihan penerima memerlukan admin grup atau owner bot.');
+    const query = String(ctx.query || '').trim();
+    if (query.includes('|') || query.replace(/@[^\\s]+/g, '').trim()) {
+      return ctx.reply([
+        'Jangan tulis isi pesan privat di chat grup karena pesan perintah grup terlihat oleh semua anggota.',
+        'Pilih penerima saja: .tagallv3 @tag1 @tag2',
+        'Setelah sesi dibuat, kirim isi setiap pesan kepada bot melalui chat pribadi.'
+      ].join('\\n'));
     }
-    const body = segment.slice(separator + 1).trim();
-    if (!body || body.length > 1200) return ctx.reply('Setiap pesan DM harus berisi 1–1200 karakter.');
-    messages.push(body);
+    const resolved = resolveGroupTargets(ctx, { requireMembers: true, includeQuoted: false });
+    if (resolved.error) return ctx.reply('Tag anggota grup yang dituju. Validasi: ' + resolved.error);
+    if (!resolved.targets.length) return ctx.reply('Pilih sedikitnya satu anggota grup.');
+    if (resolved.targets.length > MAX_DM_TARGETS) return ctx.reply('Maksimal ' + MAX_DM_TARGETS + ' penerima untuk satu sesi DM.');
+
+    const sessionId = randomBytes(4).toString('hex').toUpperCase();
+    const now = Date.now();
+    const session = {
+      sessionId,
+      groupId: ctx.chatId,
+      initiatedBy: ctx.senderId,
+      targets: resolved.targets,
+      sentIndexes: [],
+      createdAt: now,
+      expiresAt: now + 10 * 60 * 1000
+    };
+    await sessions.set(sessionId, session);
+    return replyGroupCommand(ctx, [
+      '*PRIVATE DELIVERY SESSION CREATED*',
+      'Penerima dipilih: ' + resolved.targets.length,
+      'Session ID: ' + sessionId,
+      'Berlaku selama 10 menit.',
+      '',
+      'Isi pesan tidak boleh dikirim di grup. Buka chat pribadi bot dan kirim satu pesan per penerima:',
+      '.tagallv3 ' + sessionId + ' 1|<pesan pribadi pertama>',
+      '.tagallv3 ' + sessionId + ' 2|<pesan pribadi kedua>',
+      '',
+      'Setiap pesan dikirim sebagai DM terpisah. Grup hanya menerima ringkasan setelah sesi selesai.'
+    ].join('\\n'), {
+      mode: 'success',
+      title: 'PRIVATE DELIVERY SESSION',
+      detail: sessionId + ' · ' + resolved.targets.length + ' RECIPIENTS',
+      quickReplies: [{ text: 'Group Tools', id: '.tagall' }]
+    });
   }
 
-  let sent = 0;
-  let failed = 0;
-  for (let index = 0; index < resolved.targets.length; index++) {
+  // Stage 2: deliver one message privately to the indexed recipient.
+  if (isGroupJid(ctx.chatId)) {
+    return ctx.reply('Pilih penerima di grup tanpa menuliskan isi pesan privat. Gunakan DM bot untuk mengirim isi pesan.');
+  }
+  const input = String(ctx.query || '').trim();
+  const match = input.match(/^([a-f0-9]{8})\\s+(10|[1-9])\\|([\\s\\S]+)$/i);
+  if (!match) {
+    return ctx.reply([
+      '*PRIVATE DELIVERY · DIRECT MESSAGE MODE*',
+      'Gunakan ID sesi dari pesan grup:',
+      '.tagallv3 <session_id> <nomor>|<pesan pribadi>',
+      'Contoh: .tagallv3 A1B2C3D4 1|Pesan untuk penerima pertama.',
+      'Jangan masukkan isi pesan privat di grup.'
+    ].join('\\n'));
+  }
+  const sessionId = match[1].toUpperCase();
+  const recipientIndex = Number(match[2]);
+  const body = match[3].trim();
+  if (!body || body.length > 1200) return ctx.reply('Pesan pribadi harus berisi 1–1200 karakter.');
+
+  const session = sessions.get(sessionId);
+  if (!session || Number(session.expiresAt) <= Date.now()) {
+    if (session) await sessions.delete(sessionId);
+    return ctx.reply('Sesi tidak ditemukan atau sudah kedaluwarsa. Mulai sesi baru melalui grup.');
+  }
+  const mappings = ctx.app.databases.get('jid-mappings');
+  const senderAliases = aliasSet(ctx.senderId, mappings);
+  const ownerAliases = aliasSet(session.initiatedBy, mappings);
+  if (![...senderAliases].some(alias => ownerAliases.has(alias))) {
+    return ctx.reply('Sesi ini dibuat oleh admin lain. Hanya pembuat sesi yang boleh mengirim isi pesan.');
+  }
+  if (recipientIndex < 1 || recipientIndex > session.targets.length) {
+    return ctx.reply('Nomor penerima di luar daftar sesi. Rentang: 1–' + session.targets.length + '.');
+  }
+  if ((session.sentIndexes || []).includes(recipientIndex)) {
+    return ctx.reply('Pesan untuk nomor penerima ini sudah dikirim. Gunakan slot lain atau mulai sesi baru.');
+  }
+
+  let groupRecord = ctx.app.groups.get(session.groupId);
+  if (!groupRecord) {
     try {
-      await ctx.sock.sendMessage(resolved.targets[index], { text: messages[index] });
-      sent++;
+      groupRecord = await ctx.app.groups.ensure(ctx.sock, session.groupId);
     } catch {
-      failed++;
-    }
-    if (index + 1 < resolved.targets.length) {
-      await new Promise(resolve => setTimeout(resolve, DM_DELAY_MS));
+      return ctx.reply('Metadata grup tidak tersedia untuk memverifikasi ulang izin admin.');
     }
   }
+  const senderIds = [ctx.senderId, ctx.serialized?.senderPn, ctx.serialized?.senderLid].filter(Boolean);
+  if (!ctx.app.groups.isAdmin(groupRecord, ...senderIds)) {
+    return ctx.reply('Izin sesi ditolak. Pembuat sesi tidak lagi tercatat sebagai admin grup.');
+  }
+
+  const requestedTarget = session.targets[recipientIndex - 1];
+  const requestedAliases = aliasSet(requestedTarget, mappings);
+  const member = (groupRecord.participants || []).find(participant => {
+    const memberAliases = aliasSet(participant, mappings);
+    return [...requestedAliases].some(alias => memberAliases.has(alias));
+  });
+  if (!member) return ctx.reply('Target penerima tidak lagi menjadi anggota grup. Sesi tetap tersedia untuk slot lain.');
+
+  const targetIdentity = resolveParticipantIdentity(member);
+  const targetJid = safeMentionJid(targetIdentity.pn || targetIdentity.lid || targetIdentity.jid || member.id);
+  if (!targetJid) return ctx.reply('Identitas tujuan tidak dapat diverifikasi. Pesan tidak dikirim.');
+
+  try {
+    await ctx.sock.sendMessage(targetJid, { text: body });
+  } catch {
+    ctx.app.logger?.warn?.({
+      groupId: session.groupId,
+      sessionId,
+      recipientIndex,
+      code: 'PRIVATE_DM_DELIVERY_FAILED'
+    }, 'Private group member DM delivery failed');
+    return ctx.reply('WhatsApp gagal mengirim DM untuk slot ' + recipientIndex + '. Sesi tetap tersedia agar Anda dapat mencoba sekali lagi.');
+  }
+
+  const sentIndexes = [...new Set([...(session.sentIndexes || []), recipientIndex])].sort((a, b) => a - b);
+  const remaining = session.targets.length - sentIndexes.length;
+  if (remaining === 0) {
+    await sessions.delete(sessionId);
+  } else {
+    await sessions.set(sessionId, { ...session, sentIndexes, updatedAt: Date.now() });
+  }
   ctx.app.logger?.info?.({
-    groupId: ctx.chatId,
-    recipients: resolved.targets.length,
-    sent,
-    failed
-  }, 'Group private mention fan-out completed');
-  return replyGroupCommand(ctx, [
-    '*PRIVATE MEMBER MESSAGES · DELIVERY SUMMARY*',
-    'Penerima dipilih: ' + resolved.targets.length,
-    'DM berhasil: ' + sent,
-    'DM gagal: ' + failed,
+    groupId: session.groupId,
+    sessionId,
+    recipientIndex,
+    sent: 1,
+    remaining
+  }, 'Private group member DM delivered');
+
+  const groupReplyContext = { ...ctx, group: groupRecord };
+  return replyGroupCommand(groupReplyContext, [
+    '*PRIVATE MEMBER MESSAGE DELIVERED*',
+    'Slot penerima: ' + recipientIndex + '/' + session.targets.length,
+    'Status: berhasil',
+    'Sisa pesan dalam sesi: ' + remaining,
+    remaining ? 'Lanjutkan melalui chat pribadi bot dengan nomor slot berikutnya.' : 'Semua pesan dalam sesi selesai; data sesi sementara sudah dibersihkan.',
     '',
-    'Setiap pesan dikirim sebagai percakapan pribadi terpisah. Isi DM tidak diposting ke grup dan tidak disertakan dalam laporan grup.'
-  ].join('\n'), {
-    mode: failed ? 'warning' : 'success',
-    title: 'PRIVATE DELIVERY SUMMARY',
-    detail: sent + ' SENT · ' + failed + ' FAILED',
-    quickReplies: [{ text: 'Group Tools', id: '.tagall' }]
+    'Isi pesan tidak diulang dalam balasan.'
+  ].join('\\n'), {
+    mode: 'success',
+    title: 'PRIVATE DM DELIVERED',
+    detail: 'SLOT ' + recipientIndex + ' · ' + remaining + ' REMAINING',
+    quickReplies: remaining
+      ? [{ text: 'Lanjut sesi ' + sessionId, id: '.tagallv3 ' + sessionId }]
+      : [{ text: 'Group Tools', id: '.tagall' }]
   });
 }
 
