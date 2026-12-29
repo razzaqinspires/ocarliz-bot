@@ -36,7 +36,7 @@ test('serialized replies expose quoted message type, id, sender and raw content'
 });
 
 
-test('serializer exposes PN alternate without replacing the LID routing identity', () => {
+test('serializer prefers PN sender identity while preserving LID chat routing', () => {
   const message = {
     key: {
       remoteJid: '123456789012345@lid',
@@ -50,7 +50,28 @@ test('serializer exposes PN alternate without replacing the LID routing identity
 
   const result = serializeMessage(message, { prefixes: ['.'] });
   assert.equal(result.chatId, '123456789012345@lid');
-  assert.equal(result.senderId, '123456789012345@lid');
+  assert.equal(result.senderId, '6281234567890@s.whatsapp.net');
   assert.equal(result.senderPn, '6281234567890@s.whatsapp.net');
   assert.equal(result.senderPnNumber, '6281234567890');
+});
+
+
+test('group sender identity prefers participant PN over participant LID', () => {
+  const message = {
+    key: {
+      remoteJid: '120363012345678901@g.us',
+      participant: '123456789012345@lid',
+      participantAlt: '6281234567890@s.whatsapp.net',
+      id: 'group-lid-message',
+      fromMe: false
+    },
+    message: { conversation: '.profile' },
+    messageTimestamp: 100
+  };
+
+  const result = serializeMessage(message, { prefixes: ['.'] });
+  assert.equal(result.chatId, '120363012345678901@g.us');
+  assert.equal(result.senderId, '6281234567890@s.whatsapp.net');
+  assert.equal(result.senderPn, '6281234567890@s.whatsapp.net');
+  assert.equal(result.senderLid, '123456789012345@lid');
 });
