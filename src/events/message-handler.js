@@ -5,7 +5,7 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, resolveBotIdentity } from '../services/access-mode.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, resolveBotIdentity } from '../services/access-mode.js';
 import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
 function normalizedMentionJid(value) {
@@ -148,6 +148,42 @@ export class MessageHandler {
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
+    // PUBLIC mode deliberately blocks normal Ebot commands. This one exact
+    // recovery code is handled before that gate, and only for a validated
+    // private fromMe message addressed to this connected bot account.
+    if (isEbotSelfRecoveryMessage(serialized, serialized.text, this.app.config.ebotRecoveryCode)) {
+      const nextAccess = {
+        ...access,
+        mode: 'self',
+        ebotEnabled: true,
+        updatedAt: Date.now()
+      };
+      try {
+        await this.app.databases.get('owner-config').set('access-mode', nextAccess);
+        this.app.logger?.warn?.({
+          component: 'access-mode',
+          mode: 'self',
+          ebotEnabled: true,
+          actor: 'validated-ebot-self-chat'
+        }, 'Access mode restored to SELF by Ebot recovery control');
+        await sock.sendMessage(serialized.chatId, {
+          text: [
+            'OCARLIZ ACCESS MODE RECOVERED',
+            'Mode: SELF',
+            'Ebot: ACTIVE',
+            'Akses: hanya owner dan Ebot.',
+            'Akses pengguna umum: DITUTUP.'
+          ].join(String.fromCharCode(10))
+        }, { quoted: message });
+      } catch (error) {
+        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery could not update access mode');
+        await sock.sendMessage(serialized.chatId, {
+          text: 'Pemulihan mode gagal disimpan. Periksa database owner-config dan coba kembali.'
+        }, { quoted: message }).catch(() => {});
+      }
+      return;
+    }
+
     // Group metadata and contact identity must be captured even when access-mode
     // later rejects the message. Interactive commands must not wait on contact IO.
     let group = null;
@@ -191,7 +227,7 @@ export class MessageHandler {
       await syncContact();
     }
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isOwnerOperator, isEbot })) return;
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot })) return;
     if (!serialized.text) return;
 
     const activityAt = Date.now();
