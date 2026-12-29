@@ -22,10 +22,12 @@ export function isEbotSelfMessage(message, sock) {
   // it may be an outbound bot reply to any user. Only messages addressed to
   // one of this socket's own PN/LID identities qualify as self-chat input.
   if (!message?.key?.fromMe) return false;
+  const primaryChatJid = asJid(message.key.remoteJid || message.key.remoteJidPn || message.key.remoteJidAlt);
+  if (!primaryChatJid || isGroupJid(primaryChatJid)) return false;
+
   const chatJids = [message.key.remoteJid, message.key.remoteJidPn, message.key.remoteJidAlt]
     .map(asJid)
     .filter(value => value && !isGroupJid(value));
-  if (!chatJids.length) return false;
 
   const ownJids = [sock?.user?.id, sock?.user?.phoneNumber, sock?.user?.lid]
     .map(asJid)
