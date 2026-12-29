@@ -183,14 +183,15 @@ test('Fizzo provider manifest is approved only for its checksum-matched entry', 
   assert.equal(manifest.watermarkPolicy, 'preserve');
 });
 
-test('Fizzo command parser supports detail, chapter limit and rejects unknown flags', () => {
-  assert.deepEqual(parseFizzoCommandArgs(['detail', BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, help: false, error: null
+test('Fizzo command parser keeps one canonical command with optional chapter flags', () => {
+  assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
+    action: 'detail', input: BOOK_ID, limit: 23, help: false, helpTopic: '', error: null, legacyAction: false
   });
-  assert.deepEqual(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '8']), {
-    action: 'chapters', input: BOOK_ID, limit: 8, help: false, error: null
+  assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '8']), {
+    action: 'chapters', input: BOOK_ID, limit: 8, help: false, helpTopic: '', error: null, legacyAction: false
   });
-  assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '24']).error !== null, true);
-  assert.match(parseFizzoCommandArgs(['detail', BOOK_ID, '--download']).error, /tidak dikenal/);
+  assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '8']).legacyAction, true);
+  assert.equal(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '24']).error !== null, true);
+  assert.match(parseFizzoCommandArgs([BOOK_ID, '--download']).error, /tidak dikenal/);
   assert.equal(parseFizzoCommandArgs(['--help']).help, true);
 });

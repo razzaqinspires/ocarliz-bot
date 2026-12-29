@@ -530,3 +530,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Regression tests cover canonical-only menu entries, row IDs and descriptions, non-empty section highlight labels, combined image/menu delivery, quick reply and website CTA, one-command Fizzo parsing, Canvas PNG dimensions, SVG materials, and static Fizzo Studio wiring.
 - npm ci, npm run check, npm test, and GitHub Actions for the implementation commit are pending.
 - Live Fizzo upstream access and Android WhatsApp native-flow/image rendering remain pending Termux smoke tests.
+
+
+### Fizzo command/menu CI test correction
+- Initial CI run #52544449274 passed npm ci and npm run check but found two test expectation mismatches in the full Node suite.
+- Updated the older Fizzo service test to assert the new canonical one-command parser contract, and updated the web test to check that the SVG background is referenced by the feature CSS rather than the HTML.
+- Production behavior was not changed in this correction. Fresh CI verification is pending.
