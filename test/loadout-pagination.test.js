@@ -61,6 +61,7 @@ function createContext(args = []) {
 }
 
 function rowsFrom(reply) {
+  assert.ok(Array.isArray(reply.options.nativeButtons), 'Loadout response: ' + reply.text);
   const button = reply.options.nativeButtons.find(item => item.name === 'single_select');
   const params = JSON.parse(button.buttonParamsJson);
   assert.equal(params.sections.length, 2);
@@ -130,7 +131,7 @@ test('.loadout equip returns one image-bearing message with equipped highlight a
 
   assert.equal(replies.length, 1, 'one ctx.reply call creates one response message');
   assert.equal(payloads.length, 1);
-  assert.ok(Buffer.isBuffer(replies[0].options.image));
+  assert.ok(Buffer.isBuffer(replies[0].options.image), replies[0].text);
   assert.equal(replies[0].options.hdImage, undefined, 'Loadout must not trigger the separate HD copy path');
   assert.match(replies[0].text, /LOADOUT UPDATED/);
   const sections = rowsFrom(replies[0]);
