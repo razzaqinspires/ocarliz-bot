@@ -1028,4 +1028,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Player Identity keeps its three separate fields but uses a more balanced 40/30/30 lane split, a clearer heading, and larger label/value text.
 - Changed files: `src/services/profile-card-renderer.js`, `test/profile-card-renderer.test.js`, `PROJECT_STATE.md`.
 - Added regression checks for the identity line, JID normalization, metric label/value positioning, and centered secondary card coordinates.
-- Automated verification and GitHub Actions for the resulting commit are pending. Termux image generation and WhatsApp visual inspection remain pending; the user-provided reference image is not a substitute for a runtime-generated card.
+- CI run [#52768239735](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/52768239735) completed SUCCESS on the final alignment implementation and PN/LID normalization.
+- `npm run check`: 143/143 JavaScript files passed.
+- `npm test`: 381 passed, 0 failed.
+- Isolated NEXORA suite: 150 passed, 0 failed.
+- OCARLIZ Engine Python source validation passed. Python foundation suite: 9 tests run, 8 passed and 1 skipped because the optional PyTorch training extra is not installed.
+- Two earlier intermediate CI attempts failed only on the new PN JID display assertion; the suffix-normalization implementation was corrected, PN/LID distinction was added, and the final CI run above passed.
+- Termux image generation and WhatsApp visual inspection remain pending; CI does not verify the final visual appearance on a connected device.
