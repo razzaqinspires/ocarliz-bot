@@ -731,7 +731,7 @@ export default {
       let image = null;
       try {
         image = payload.cardMode === 'list'
-          ? await ctx.app.canvas.fizzoNovelListCard({ mode: payload.mode || 'list', title: payload.title || 'FIZZO LIST', bookId: payload.bookId || '', items: payload.items || [], page: payload.page || 1, pageCount: payload.pageCount || 1 })
+          ? await ctx.app.canvas.fizzoNovelListCard({ mode: payload.mode || 'list', title: payload.title || 'FIZZO LIST', subtitle: payload.subtitle || '', bookId: payload.bookId || '', items: payload.items || [], page: payload.page || 1, pageCount: payload.pageCount || 1, hasNext: Boolean(payload.hasNext), total: Number(payload.total) || 0 })
           : await ctx.app.canvas.fizzoNovelCard({
           mode: payload.mode || 'catalog',
           title: payload.title || 'FIZZO NOVEL',
@@ -750,7 +750,7 @@ export default {
         ...(image ? { image } : {}),
         footer: FOOTER,
         nativeButtons: Object.hasOwn(payload, 'nativeButtons') ? payload.nativeButtons : [menuButton()],
-        quickReplies: Object.hasOwn(payload, 'quickReplies') ? payload.quickReplies : [{ text: 'Panduan Fizzo', id: '.fizzo help' }],
+        quickReplies: Object.hasOwn(payload, 'quickReplies') ? payload.quickReplies : [{ text: 'Fizzo Library', id: '.fizzo' }],
         ...(payload.urlButtons ? { urlButtons: payload.urlButtons } : website ? { urlButtons: [{ text: 'Fizzo Studio', url: website }] } : {})
       };
       return ctx.reply(message, options);
@@ -1034,7 +1034,6 @@ export default {
     if (parsed.catalog || !parsed.input) {
       const query = parsed.input.trim();
       try {
-        await ctx.react('🔎');
         const search = ctx.app.googleSearch || googleSearch;
         const found = await discoverFizzoBookCandidates(search, {
           query,
@@ -1116,7 +1115,6 @@ export default {
     if (!providers) return ctx.reply('Feature Provider Engine belum tersedia. Periksa startup bot.');
 
     try {
-      await ctx.react('🔎');
       const execution = await providers.execute('fizzo.novel.catalog', {
         action: parsed.action,
         bookId: parsed.input,
@@ -1210,6 +1208,35 @@ export default {
         code: error.code || null,
         err: error
       }, 'Fizzo Novel command failed');
+
+      // Curated book records remain useful when the live Fizzo metadata endpoint is unavailable.
+      if (parsed.view === 'book') {
+        try {
+          const bookId = parseFizzoBookId(parsed.input);
+          const curated = await getFizzoCatalogPage({ query: bookId, pageSize: 6 });
+          const book = curated.items.find(item => item.bookId === bookId);
+          if (book) {
+            return renderAndReply([
+              '*FIZZO NOVEL · CURATED BOOK DETAIL*',
+              'Judul: ' + book.title,
+              'Kategori: ' + book.categoryTitle,
+              'Book ID: ' + book.bookId,
+              '',
+              'Metadata lengkap belum dapat diambil dari Fizzo saat ini. Book ID dan tautan share resmi tetap tersedia.',
+              'Kirim .fizzo ' + book.bookId + ' --list untuk mencoba daftar chapter preview.'
+            ].join('\\n'), {
+              mode: 'detail',
+              title: book.title,
+              category: book.categoryTitle,
+              bookId: book.bookId,
+              synopsis: 'Metadata upstream sedang tidak tersedia. Gunakan tautan share resmi untuk melanjutkan.',
+              nativeButtons: [copyValueButton('Copy Book ID', 'copy_fizzo_book_id', book.bookId)],
+              quickReplies: [{ text: 'Fizzo List', id: '.fizzo ' + book.bookId + ' --list' }],
+              urlButtons: [{ text: 'Buka Novel di Fizzo', url: book.shareUrl }]
+            });
+          }
+        } catch {}
+      }
       return renderAndReply('Fizzo Novel: ' + String(error.message || error).slice(0, 600), {
         mode: 'error',
         title: 'DATA UNAVAILABLE',
