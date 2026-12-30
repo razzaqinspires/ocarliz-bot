@@ -9,7 +9,7 @@ function menuButton() {
         title: '01 · ANONYMOUS MESSAGING',
         highlight_label: 'PRIVATE · SESSION BASED',
         rows: [
-          { header: 'SEND · NEW CONFESSION', title: 'Kirim Menfess', description: 'Kirim pesan anonim ke nomor WhatsApp tujuan.', id: '.menfess send <nomor> <pesan>' },
+          { header: 'SEND · NEW CONFESSION', title: 'Kirim Menfess', description: 'Kirim pesan anonim ke nomor WhatsApp tujuan.', id: '.menfess send' },
           { header: 'INBOX · ACTIVE SESSIONS', title: 'Inbox Menfess', description: 'Lihat ID sesi, status, dan jumlah pesan tanpa membuka identitas peserta.', id: '.menfess inbox' },
           { header: 'GUIDE · HOW TO REPLY', title: 'Panduan & Privasi', description: 'Pelajari cara membalas, menutup, dan menjaga privasi sesi.', id: '.menfess help' },
           { header: 'PRIVACY · OPT OUT', title: 'Nonaktifkan Menfess', description: 'Tolak penerimaan pesan anonim baru.', id: '.menfess optout' }
