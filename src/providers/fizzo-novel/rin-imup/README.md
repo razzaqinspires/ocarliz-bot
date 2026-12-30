@@ -21,7 +21,7 @@
 .fizzo <book_id/link> --copy <chapter_id>
 ~~~
 
-Bare .fizzo now searches public web-indexed Fizzo share pages for novel titles and Book IDs, then shows up to six results in a highlighted single_select list with next/previous navigation. .fizzo <keyword> searches the same index with a phrase; .fizzo <book_id/link> opens the selected book detail. Search results are only the Fizzo share URLs indexed by Google/Bing/DuckDuckGo, not a claim of complete access to Fizzo's private/internal catalogue. The command directory displays only .fizzo; arguments remain part of that command.
+Bare .fizzo now searches public web-indexed Fizzo share pages for novel titles and Book IDs across Google, DuckDuckGo, and Bing. Each engine is queried explicitly; if the first pass yields fewer than six valid Fizzo share URLs, a secondary inurl share-page query is tried. Results are deduplicated by Book ID and shown in a highlighted single_select list with next/previous navigation. .fizzo <keyword> searches the same index with a phrase; .fizzo <book_id/link> opens the selected book detail. Search results are only Fizzo share URLs indexed by public web search; this does not query Fizzo's private/internal catalogue and does not guarantee a complete list. An individual search provider may still return no matching indexed share pages. The command directory displays only .fizzo; arguments remain part of that command.
 
 ## What it returns
 
