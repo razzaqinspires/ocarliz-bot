@@ -122,13 +122,20 @@ export default {
 
       if (action === 'home' || action === 'help') {
         const inventory = new Set(user.ownedProfileSkins || []);
-        const freeCount = (await service.catalog()).filter(item => item.free && inventory.has(item.sku)).length;
+        const catalog = await service.catalog();
+        const freeCount = catalog.filter(item => item.free && inventory.has(item.sku)).length;
+        const typeCounts = new Map([1, 2, 3, 4, 5].map(type => [type, catalog.filter(item => item.type === type)]));
+        const countDescription = (type, format, prototype = false) => {
+          const items = typeCounts.get(type) || [];
+          const count = items.length;
+          return count + ' aset tersedia · ' + format + (prototype ? ' · PROTOTYPE' : '');
+        };
         const rows = [
-          row('Type 1 · Classic', 'PNG profile skins · 23 pilihan', '.store list 1'),
-          row('Type 2 · Landscape', 'QHD profile skins · 23 pilihan', '.store list 2'),
-          row('Type 3 · Mythic', 'Animated profile skins · 26 pilihan', '.store list 3'),
-          row('Type 4 · Orbital', 'Prototype signature skin', '.store list 4'),
-          row('Type 5 · Command Deck', 'Prototype flagship skin', '.store list 5', 'COLLECTION · TYPE 5'),
+          row('Type 1 · Classic', countDescription(1, 'PNG'), '.store list 1'),
+          row('Type 2 · Landscape', countDescription(2, 'QHD PNG'), '.store list 2'),
+          row('Type 3 · Mythic', countDescription(3, 'ANIMATED GIF'), '.store list 3'),
+          row('Type 4 · Orbital', countDescription(4, 'ANIMATED GIF', true), '.store list 4'),
+          row('Type 5 · Command Deck', countDescription(5, 'ANIMATED GIF', true), '.store list 5', 'COLLECTION · TYPE 5'),
           row('Player Profile', 'Buka profil pemain dan statistik akun', '.profile', 'PLAYER CENTER · PROFILE'),
           row('My Loadout', 'Lihat dan pasang skin yang sudah dimiliki', '.loadout', 'PLAYER CENTER · EQUIPMENT'),
           row('Leaderboard', 'Lihat peringkat XP dan kontribusi pemain', '.leaderboard', 'PLAYER CENTER · RANKING')
@@ -139,6 +146,7 @@ export default {
           '',
           'Wallet: ' + money(wallet) + ' koin',
           'Skin dimiliki: ' + inventory.size + ' · Starter gratis: ' + freeCount + '/3',
+          'Katalog tersedia: ' + catalog.length + ' aset fisik · 5 tipe',
           '',
           '*STARTER PACK · GRATIS*',
           'T1-01 Cyberpunk Nexus',
