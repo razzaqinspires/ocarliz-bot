@@ -428,3 +428,139 @@ test('owner CLI preserves long process output beyond the previous 12,000-charact
   assert.ok(result.text.includes('END-LOG'));
   assert.ok(result.text.includes('x'.repeat(18000)));
 });
+
+
+test('owner CLI accepts the exact multi-line diagnostic block with quoted labels and grep alternation', () => {
+  const parsed = parseOwnerCli([
+    '$ cd ~/ocarliz-bot',
+    'echo "=== BRANCH ==="',
+    'git branch --show-current',
+    'echo "=== HEAD ==="',
+    'git rev-parse HEAD',
+    'echo "=== STATUS ==="',
+    'git status -sb',
+    'echo "=== TYPE 2 RENDERER ==="',
+    "grep -nE 'formatType2IdentityText|getType2MetricTextLayout|getType2SummaryTextLayout' src/services/profile-card-renderer.js"
+  ].join('\n'), { root, home });
+
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.steps.length, 9);
+  assert.equal(parsed.steps[0].type, 'cd');
+  assert.deepEqual(parsed.steps[1].pipeline[0], { command: 'echo', args: ['=== BRANCH ==='], timeoutMs: 10000 });
+  assert.deepEqual(parsed.steps[2].pipeline[0].args, ['branch', '--show-current']);
+  assert.deepEqual(parsed.steps[4].pipeline[0].args, ['rev-parse', 'HEAD']);
+  assert.deepEqual(parsed.steps[6].pipeline[0].args, ['status', '-sb']);
+  assert.deepEqual(parsed.steps[8].pipeline[0].args, [
+    '-nE',
+    'formatType2IdentityText|getType2MetricTextLayout|getType2SummaryTextLayout',
+    'src/services/profile-card-renderer.js'
+  ]);
+});
+
+test('owner CLI tokenizes safe pipes without treating quoted regex alternation as a pipeline', () => {
+  const parsed = parseOwnerCli("echo 'alpha|beta' | grep -E 'alpha|beta'", { root, home });
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.steps.length, 1);
+  assert.deepEqual(parsed.steps[0].pipeline.map(item => item.command), ['echo', 'grep']);
+  assert.deepEqual(parsed.steps[0].pipeline[0].args, ['alpha|beta']);
+  assert.deepEqual(parsed.steps[0].pipeline[1].args, ['-E', 'alpha|beta']);
+});
+
+test('owner CLI accepts safe input/output redirection and blocks protected paths', () => {
+  const output = parseOwnerCli('git status -sb > owner-cli-status.txt', { root, home });
+  const append = parseOwnerCli('echo "checked" >> owner-cli-status.txt', { root, home });
+  const input = parseOwnerCli('grep -nE "profile" < README.md', { root, home });
+  const protectedOutput = parseOwnerCli('echo secret > .env', { root, home });
+  const protectedInput = parseOwnerCli('cat data/database.json', { root, home });
+
+  assert.equal(output.error, undefined);
+  assert.equal(output.steps[0].stdoutRedirect, 'owner-cli-status.txt');
+  assert.equal(output.steps[0].appendRedirect, false);
+  assert.equal(append.error, undefined);
+  assert.equal(append.steps[0].appendRedirect, true);
+  assert.equal(input.error, undefined);
+  assert.equal(input.steps[0].stdinRedirect, 'README.md');
+  assert.match(protectedOutput.error, /Redirection hanya boleh memakai path relatif yang aman/);
+  assert.match(protectedInput.error, /cat hanya boleh membaca file biasa/);
+});
+
+test('owner CLI permits bounded read-only command substitution and backticks', () => {
+  const dollar = parseOwnerCli('echo "$(git branch --show-current)"', { root, home });
+  const backtick = parseOwnerCli('echo ' + String.fromCharCode(96) + 'git rev-parse HEAD' + String.fromCharCode(96), { root, home });
+  const homeExpansion = parseOwnerCli('echo "$HOME"', { root, home });
+
+  assert.equal(dollar.error, undefined);
+  assert.equal(backtick.error, undefined);
+  assert.equal(homeExpansion.error, undefined);
+  assert.equal(dollar.steps[0].substitutions[0].source, 'git branch --show-current');
+  assert.equal(backtick.steps[0].substitutions[0].source, 'git rev-parse HEAD');
+  assert.equal(homeExpansion.steps[0].pipeline[0].args[0], home);
+});
+
+test('owner CLI rejects background execution, fallback OR and non-allowlisted substitution at runtime', async () => {
+  const background = parseOwnerCli('npm test &', { root, home });
+  const fallback = parseOwnerCli('npm test || echo failed', { root, home });
+  const spawnImpl = () => {
+    const child = new EventEmitter();
+    child.pid = 9651;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    process.nextTick(() => {
+      child.stdout.end('');
+      child.stderr.end('');
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+
+  assert.match(background.error, /background/);
+  assert.match(fallback.error, /Operator \|\|/);
+  const deniedCommand = await runOwnerCli({}, 'echo "$(rm -rf .)"', { root, home, spawnImpl });
+  const deniedRead = await runOwnerCli({}, 'echo "$(cat .env)"', { root, home, spawnImpl });
+  assert.equal(deniedCommand.ok, false);
+  assert.equal(deniedRead.ok, false);
+  assert.match(deniedCommand.text, /allowlist|ditolak/i);
+  assert.match(deniedRead.text, /file biasa|ditolak/i);
+});
+
+test('owner CLI executes a safe echo-to-grep pipeline without invoking a shell', async () => {
+  const calls = [];
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, shell: options.shell, stdin: options.stdio[0] });
+    const child = new EventEmitter();
+    child.pid = 9610 + calls.length;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.stdin = new PassThrough();
+    child.kill = () => {};
+    process.nextTick(() => {
+      const input = [];
+      child.stdin.on('data', chunk => input.push(chunk));
+      child.stdin.on('end', () => {
+        child.stdout.end(Buffer.concat(input).toString('utf8').includes('alpha') ? 'alpha\n' : '');
+        child.stderr.end();
+        child.emit('close', 0, null);
+      });
+    });
+    return child;
+  };
+
+  const result = await runOwnerCli({}, "echo 'alpha|beta' | grep -E 'alpha|beta'", { root, home, spawnImpl });
+  assert.equal(result.ok, true);
+  assert.match(result.text, /alpha/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'grep');
+  assert.equal(calls[0].shell, false);
+  assert.equal(calls[0].stdin, 'pipe');
+});
+
+test('owner CLI allows only bounded read-only Git commands required for repository diagnostics', () => {
+  for (const source of ['git branch --show-current', 'git rev-parse HEAD', 'git status -sb']) {
+    assert.equal(parseOwnerCli(source, { root, home }).error, undefined);
+  }
+  for (const source of ['git rev-parse --show-toplevel', 'git branch -D main', 'git status --ignored', 'git config --list']) {
+    assert.ok(parseOwnerCli(source, { root, home }).error, 'expected rejection for: ' + source);
+  }
+});
+
