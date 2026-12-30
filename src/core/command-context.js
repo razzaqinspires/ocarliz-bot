@@ -35,7 +35,8 @@ async function withTimeout(task, timeoutMs, label) {
 
 export async function sendCommandMessage({ app, sock, chatId, message, commandUrl, text, options = {} }) {
   const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
-  const ownerSettings = app.databases.get('owner-config').get('global', {});
+  let ownerSettings = {};
+  try { ownerSettings = app?.databases?.get?.('owner-config')?.get?.('global', {}) || {}; } catch { /* use safe default reply mode */ }
   const replyMode = normalizeReplyMode(options.replyMode || ownerSettings.replyMode || 'quoted');
   const botJid = sock.authState?.creds?.me?.id || sock.user?.id || '';
   const quoteReference = replyMode === 'quoted'
@@ -51,6 +52,8 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         })
       : null;
   const quoteOptions = quoteReference ? { quoted: quoteReference } : {};
+  const messageOptions = { ...(options.messageOptions || {}) };
+  delete messageOptions.quoted;
   const quoteContext = buildQuotedContextInfo(quoteReference, {
     chatId,
     isGroup: String(chatId || '').endsWith('@g.us'),
@@ -91,14 +94,14 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         image: imageBuffer,
         caption,
         ...(options.mentions?.length ? { mentions: options.mentions } : {})
-      }, { ...quoteOptions, ...(options.messageOptions || {}) });
+      }, { ...messageOptions, ...quoteOptions });
       highQualityImageSent = Boolean(standardMessage);
       if (standardMessage) {
         try {
           await sock.sendMessage(chatId, {
             image: imageBuffer,
             association: { type: 'HD', parent: standardMessage }
-          }, options.messageOptions || {});
+          }, messageOptions);
         } catch (error) {
           app.logger.warn({ err: error }, 'HD image copy failed; keeping standard loadout image');
         }
@@ -154,7 +157,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
             messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
             interactiveMessage
           },
-          { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
+          { additionalNodes: FLOW_NODE, ...messageOptions }
         ),
         9000,
         'Native-flow relay'
@@ -204,7 +207,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   const content = options.image && !highQualityImageSent && !textOnlyFallback
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
     : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
-  return sock.sendMessage(chatId, content, { ...quoteOptions, ...(options.messageOptions || {}) });
+  return sock.sendMessage(chatId, content, { ...messageOptions, ...quoteOptions });
 }
 
 
@@ -422,7 +425,7 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     message,
     commandUrl,
     text: content,
-    options
+    options: { ...options, command: options.command || plugin.name }
   });
   const quotedRaw = serialized.quoted?.raw || serialized.quoted?.message || null;
   const quotedMessage = quotedRaw ? {
