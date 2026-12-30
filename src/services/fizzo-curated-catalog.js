@@ -5,7 +5,7 @@ const MAX_PAGE_SIZE = 6;
 let catalogPromise = null;
 
 function normalizeText(value, max = 180) {
-  return String(value ?? '').replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 function validateBook(book, categoryId) {
@@ -13,7 +13,7 @@ function validateBook(book, categoryId) {
   const title = normalizeText(book?.title, 140);
   let url;
   try { url = new URL(String(book?.shareUrl || '')); } catch { return null; }
-  if (!/^\\d{10,30}$/.test(bookId) || !title) return null;
+  if (!/^\d{10,30}$/.test(bookId) || !title) return null;
   if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(url.hostname.toLowerCase())
     || url.pathname !== '/page/share/' || (url.searchParams.get('bid') || url.searchParams.get('book_id')) !== bookId) return null;
   return { bookId, title, shareUrl: url.toString(), categoryId };
