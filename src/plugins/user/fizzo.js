@@ -16,6 +16,7 @@ export function parseFizzoCommandArgs(args = []) {
   let legacyAction = false;
   let categoryId = '';
   let limit = MAX_LIMIT;
+  let hasLimit = false;
   let page = 1;
   let pages = 2;
   let delayMs = 2500;
@@ -172,6 +173,7 @@ export function parseFizzoCommandArgs(args = []) {
         break;
       }
       limit = Number(raw);
+      hasLimit = true;
       if (limit < 1 || limit > MAX_LIMIT) {
         error = 'Preview bab dibatasi 1 sampai 23 judul.';
         break;
@@ -190,7 +192,6 @@ export function parseFizzoCommandArgs(args = []) {
   if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) {
     error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
   }
-  if (view === 'search' && !input && !help) view = 'home';
   if (view === 'category' && !/^[a-z0-9-]{2,60}$/.test(categoryId)) {
     error = 'Pilih kategori dari daftar Fizzo Catalog.';
   }
@@ -208,7 +209,7 @@ export function parseFizzoCommandArgs(args = []) {
   if (view !== 'book' && (action === 'chapters' || list || copyId || openId)) {
     error = 'Book ID/link share diperlukan untuk mode chapter.';
   }
-  if (view !== 'book' && limit !== MAX_LIMIT) error = '--limit hanya digunakan untuk preview chapter.';
+  if (hasLimit && (view !== 'book' || action !== 'chapters')) error = '--limit hanya digunakan bersama Book ID dan --chapters atau --list.';
   if (list && action !== 'chapters') error = 'Mode --list tidak valid.';
   if (copyId && (list || action === 'chapters' || openId)) error = '--copy tidak dapat digabung dengan daftar atau aksi buka.';
   if (openId && (list || action === 'chapters' || copyId)) error = '--open hanya digunakan bersama Book ID.';
@@ -866,6 +867,18 @@ export default {
 
     if (parsed.view === 'search') {
       const query = parsed.query;
+      if (!query) return renderAndReply([
+        '*FIZZO NOVEL · PUBLIC SEARCH*',
+        'Masukkan judul, genre, atau kata kunci setelah command .fizzo search.',
+        'Contoh: .fizzo search romance fantasy',
+        '',
+        'Pencarian memeriksa halaman share publik yang terindeks. Untuk daftar 21 judul pilihan, buka .fizzo catalog.'
+      ].join('\\n'), {
+        mode: 'catalog',
+        title: 'SEARCH PUBLIC FIZZO',
+        nativeButtons: [menuButton()],
+        quickReplies: [{ text: 'Curated Library', id: '.fizzo catalog' }]
+      });
       const search = ctx.app.googleSearch || googleSearch;
       let webResults = { results: [], hasNextPage: false, attempts: [] };
       let ddgResults = { items: [], hasNextPage: false, blocked: false, error: null, attempts: [] };
