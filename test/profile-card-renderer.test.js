@@ -6,7 +6,8 @@ import {
   listProfileSkins,
   renderLoadoutCard,
   getLoadoutPageState,
-  shouldShowLoadoutNextArrow
+  shouldShowLoadoutNextArrow,
+  getPlayerIdentityTextLayout
 } from '../src/services/profile-card-renderer.js';
 
 test('profile font catalog exposes only supported font families', () => {
@@ -116,4 +117,19 @@ test('loadout renderer overlays live profile data on the selected skin template'
   assert.equal(buffer.toString('hex', 0, 8), '89504e470d0a1a0a');
   assert.equal(buffer.readUInt32BE(16), 2688);
   assert.equal(buffer.readUInt32BE(20), 1512);
+});
+
+test('Type 2 Player Identity values use three non-overlapping aligned text lanes', () => {
+  const layout = getPlayerIdentityTextLayout({ x: 1552, y: 864, width: 904, height: 168 });
+  assert.equal(layout.lanes.length, 3);
+  assert.ok(layout.title.x > 1552 && layout.title.x < 2456);
+  for (const lane of layout.lanes) {
+    assert.ok(lane.width > 0);
+    assert.ok(lane.x >= 1552);
+    assert.ok(lane.x + lane.width <= 2456.01);
+    assert.ok(lane.labelY > 864 && lane.labelY < 1032);
+    assert.ok(lane.valueY > lane.labelY && lane.valueY < 1032);
+  }
+  assert.ok(layout.lanes[0].x + layout.lanes[0].width <= layout.lanes[1].x + 0.01);
+  assert.ok(layout.lanes[1].x + layout.lanes[1].width <= layout.lanes[2].x + 0.01);
 });
