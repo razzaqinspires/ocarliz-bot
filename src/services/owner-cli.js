@@ -289,6 +289,7 @@ function validateSafeCommand(command, args, { root, hasInput = false } = {}) {
     return run(15000);
   }
   if (command === 'git' && args.length === 2 && args[0] === 'fetch' && args[1] === 'origin') return run(120000);
+  if (command === 'git' && args.length === 2 && args[0] === 'switch' && args[1] === 'fix/nexora-local-engine-bootstrap') return run(30000);
   if (command === 'git' && args[0] === 'log' && args[1] === '--oneline' && args.length === 4) {
     const limit = args[2], remoteRef = args[3];
     const branch = remoteRef.startsWith('origin/') ? remoteRef.slice('origin/'.length) : '';
