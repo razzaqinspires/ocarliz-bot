@@ -822,3 +822,59 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source validation: passed.
 - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - Remaining runtime verification: Android Termux/WhatsApp must verify native-flow rendering, real recipient DM delivery and replies, opt-out from another WhatsApp account, actual PNG uploads from Canvas assets, and each reply mode in real chats. CI does not verify these device/network behaviors.
+
+
+## Player Center list labels and Fizzo public Book ID discovery — 30 December 2026
+
+### Native-flow highlight labels
+- Root cause: list sections authored by individual commands did not consistently include the WhatsApp native-flow `highlight_label` field. The Loadout skin and font lists visible after Store navigation were among the missing cases.
+- `src/core/command-context.js`: added a shared `single_select` normalizer in `sendCommandMessage()`. Before sending, it parses each list button and supplies a sanitized, bounded fallback label based on the section title when the feature did not provide one. Explicit feature-specific labels are preserved. The text fallback now prints section title and highlight label together, followed by row labels, descriptions, and command IDs.
+- Added feature-specific labels:
+  - `src/plugins/user/loadout.js`: `OWNED SKINS · EQUIP` and `PROFILE TYPOGRAPHY · TYPE 1–5`.
+  - `src/plugins/user/premium.js`: `PAYMENT METHODS · INVOICE`.
+  - `src/plugins/owner/setpayment.js`: labels for owner payment control, add method, remove saved account, and payment-setting actions.
+  - `src/plugins/game/tictactoe.js`: `AVAILABLE BOARD POSITIONS`.
+- Confirmed existing menu, Store, Quest, RPG, Menfess, and Fizzo lists already supplied contextual labels. The shared normalizer is a fallback for other `single_select` messages that use the common command context. Legacy Baileys `listMessage` sections are a different message format and are not native-flow `single_select` sections.
+
+### Fizzo implementation audit
+- The team-provided provider already supports:
+  - public book metadata from a numeric Book ID or official share link (title, author, synopsis, cover metadata, language/category, preview count);
+  - preview chapter titles and chapter `item_id` values;
+  - persistent local mapping from Chapter ID to Book ID, title, chapter number, and official share URL;
+  - a Chapter ID action screen with Copy Chapter ID, Copy Book ID, Fizzo List, and official-app handoff.
+- It does **not** provide chapter body text or a documented chapter-content endpoint. The current supported reading flow opens the official Fizzo share page and asks the user to select/read that chapter in the Fizzo app. OCARLIZ does not scrape, mirror, or reproduce full chapter bodies. Do not describe the feature as an in-bot full-text chapter reader.
+- The provider README documents the endpoint it actually uses, `/i18n_novel/book/land_page_info/v:version/`, with `book_id` and `aid=4171`, and explains that its response carries public metadata and preview item IDs but not chapter text.
+- Audit of public GitHub search did not identify a verified Fizzo-specific scraper/API repository suitable to replace the team provider. Search results surfaced Fanqie/Tomato projects such as FQWeb and Fanqie downloaders; these use another platform's endpoints and were not adapted as Fizzo sources.
+- Existing Fizzo discovery had a false-empty path: a broad `provider: 'auto'` search stops after the first provider that returns any web results, even if those results contain no valid Fizzo share URL. A narrow query then filtered the response to HTTPS `/page/share/` URLs with numeric `bid` or `book_id`, yielding zero books.
+- `src/plugins/user/fizzo.js` now performs explicit public-index searches against Google, DuckDuckGo, and Bing. It tries the domain/path query first, then a secondary `inurl:/page/share/` query if fewer than six valid Book IDs were found. Results are deduplicated by Book ID and still require an HTTPS Fizzo share URL on `fizzo.org` or `www.fizzo.org`.
+- Default `.fizzo` no longer assumes one exact phrase such as “novel populer Indonesia”; it starts a broad Fizzo share-page discovery. Keyword/title search applies the user's query to both query patterns. Six results are presented per page with the search result title, Book ID, and a dotted `.fizzo <book_id>` action. Selecting a book opens provider-validated detail and its canonical title; its detail view includes Copy Book ID and Daftar Bab.
+- Existing `.fizzo <book_id> --list [--limit 1-23] [--page n]` remains the Chapter ID list flow (up to six rows per page). Selecting a chapter opens the saved chapter action screen, with Copy Chapter ID / Copy Book ID and the official Fizzo app handoff.
+- `src/web/public/fizzo.js`: corrected the numeric Book ID regex in Fizzo Studio so numeric IDs are recognized by the web command builder.
+- Discovery remains based on public search indexing, not Fizzo's complete private catalogue. It can miss books that are not indexed, hidden, region-restricted, or absent from public share pages. Provider search results are not proof that all books are available.
+
+### Changed files
+- `src/core/command-context.js`
+- `src/plugins/user/loadout.js`
+- `src/plugins/user/premium.js`
+- `src/plugins/owner/setpayment.js`
+- `src/plugins/game/tictactoe.js`
+- `src/plugins/user/fizzo.js`
+- `src/providers/fizzo-novel/rin-imup/README.md`
+- `src/web/public/fizzo.js`
+- `test/command-context-highlight-labels.test.js`
+- `test/loadout-pagination.test.js`
+- `test/loadout-font-settings.test.js`
+- `test/premium-plugin-list.test.js`
+- `test/setpayment-wizard.test.js`
+- `test/fizzo-command.test.js`
+- `test/fizzo-web.test.js`
+
+### Verification
+- GitHub Actions run #52673379379 for exact commit `caedf3e00cb0c7ebb2797cfe7679bad1ae8e2a4f` completed SUCCESS.
+- `npm ci`: passed.
+- `npm run check`: 141/141 JavaScript files passed.
+- `npm test`: 346 tests passed; 0 failed.
+- Isolated NEXORA suite: 150/150 passed.
+- OCARLIZ Engine Python source validation: passed.
+- Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- Remaining runtime verification: native-flow `highlight_label` rendering on WhatsApp Android, real public Fizzo title-search yield across providers, Fizzo upstream compatibility, actual Book ID/Chapter ID copy behavior, and official-app handoff must still be smoke-tested in Termux/WhatsApp. Mocked CI does not verify live provider availability or WhatsApp device rendering.
