@@ -289,8 +289,8 @@ test('a bare Chapter ID opens selected chapter actions with Book ID and Chapter 
   await fizzoPlugin.execute(target.ctx);
   const response = target.sent[0];
   assert.match(response.message, /CHAPTER SELECTED/);
-  assert.match(response.message, /Book ID: / + BOOK_ID);
-  assert.match(response.message, /Chapter ID: / + record.chapterId);
+  assert.ok(response.message.includes('Book ID: ' + BOOK_ID));
+  assert.ok(response.message.includes('Chapter ID: ' + record.chapterId));
   const copies = response.options.nativeButtons.filter(button => button.name === 'cta_copy')
     .map(button => JSON.parse(button.buttonParamsJson));
   assert.deepEqual(copies.map(item => item.copy_code), [record.chapterId, BOOK_ID]);
