@@ -1050,3 +1050,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added regression coverage for the exact requested diagnostic block, quoted pipe characters, pipelines, redirects, substitutions, and Git diagnostic allowlisting.
 - Verification pending: npm run check, npm test, exact-commit GitHub Actions inspection, and a private-chat Termux smoke test. No Git pull, restart, repository data write, or secret-file access was performed by this implementation.
 
+
+
+### Owner CLI CI correction — 30 December 2026
+- Exact CI run #52780428709 passed `npm run check` but failed one stale test assertion that still expected every pipe to be rejected. Safe pipes are now a supported feature, so the negative test now targets a pipeline containing the non-allowlisted `rm` executable.
+- Updated Owner Diagnostics help to show the new 12-step batch limit.
+- Re-run CI on the updated test/help commit before marking Owner CLI shell expansion verified.
