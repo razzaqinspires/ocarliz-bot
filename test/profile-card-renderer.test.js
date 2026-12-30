@@ -148,6 +148,14 @@ test('Type 2 identity bar is a single centered line and strips WhatsApp JID suff
     }),
     'Arifi Razzaq  |  FREE  |  6283193905842'
   );
+  assert.equal(
+    formatType2IdentityText({
+      name: 'Ebot',
+      premiumStatus: 'free',
+      jid: '123456789@lid'
+    }),
+    'Ebot  |  FREE  |  123456789@lid'
+  );
   const layout = getType2IdentityBarLayout({ x: 800, y: 333, width: 1440, height: 88 });
   assert.equal(layout.x, 1520);
   assert.equal(layout.y, 377);
