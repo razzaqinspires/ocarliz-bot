@@ -1018,3 +1018,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source validation: passed.
 - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - Remaining runtime checks: Android Termux/WhatsApp rendering of the landscape Canvas and native `highlight_label`, live DDG HTML/Lite availability/rate-limits, Fizzo metadata endpoint compatibility, Copy Book ID/Chapter ID, and official-app handoff. CI uses mocked search responses and does not prove live third-party availability or WhatsApp device rendering.
+
+
+## Type 2 profile text alignment — 30 December 2026
+
+- Reference: user-provided current Type 2 profile render compared with the target layout image.
+- Root cause: the identity bar rendered the name and full WhatsApp JID as two left-aligned lines; rank metrics omitted their LEVEL/XP labels; secondary cards used a generic stacked layout even though the reference uses centered single-line summaries.
+- Updated the Type 2 renderer to show the identity as one centered line (name, premium status, and contact without the JID domain), add LEVEL and XP labels above their values, and center the AI Relationship, Premium, and Account Safety summaries.
+- Player Identity keeps its three separate fields but uses a more balanced 40/30/30 lane split, a clearer heading, and larger label/value text.
+- Changed files: `src/services/profile-card-renderer.js`, `test/profile-card-renderer.test.js`, `PROJECT_STATE.md`.
+- Added regression checks for the identity line, JID normalization, metric label/value positioning, and centered secondary card coordinates.
+- Automated verification and GitHub Actions for the resulting commit are pending. Termux image generation and WhatsApp visual inspection remain pending; the user-provided reference image is not a substitute for a runtime-generated card.
