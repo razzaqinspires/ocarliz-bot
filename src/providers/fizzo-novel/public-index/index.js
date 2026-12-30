@@ -506,7 +506,10 @@ export class FizzoPublicIndexService {
     if (provider !== 'auto') return runDdgProvider(provider, normalized, config, this.dependencies);
 
     const primary = await runDdgProvider('ddg-html', normalized, config, this.dependencies);
-    if (primary.items.length > 0 && !primary.blocked && !primary.error) return primary;
+    // Do not switch endpoints when the source explicitly rate-limits or challenges us.
+    // Fallback is reserved for ordinary upstream/network errors, not an anti-bot bypass.
+    if (primary.blocked) return primary;
+    if (primary.items.length > 0 || !primary.error) return primary;
     const fallback = await runDdgProvider('ddg-lite', normalized, config, this.dependencies);
     if (fallback.items.length > 0 || (!fallback.blocked && !fallback.error)) {
       return {
