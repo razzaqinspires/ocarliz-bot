@@ -36,7 +36,10 @@ export default {
         'Langkah dijalankan berurutan; kegagalan menghentikan langkah berikutnya.',
         'Output, exit code, dan status setiap langkah dikirim kembali ke chat.',
         'Maksimal 8 langkah per batch. Batch kedua ditolak selama batch pertama berjalan.',
-        'Allowlist tetap aktif: tidak ada shell bebas, pipe, redirect, atau perintah arbitrer.',
+        'Shell aman aktif: quote, &&, pipe, input/output redirect, 2>&1, backtick, dan $(...) terbatas.',
+        'Executable tetap memakai allowlist; shell bebas, proses background, dan akses file rahasia tetap diblokir.',
+        'Diagnostik: git branch --show-current | git rev-parse HEAD | git status -sb.',
+        'Pencarian source: grep -nE \'pola1|pola2\' src/services/file.js.',
         '',
         'Perintah tambahan: $ pwd | $ ls | $ git status --short | $ git log -1 --oneline',
         '$ npm start hanya sebagai langkah terakhir untuk restart terkoordinasi.'
