@@ -735,3 +735,90 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Final code/test commit: `300ec955eee9da1b6ab442bd89a409ce07e100f0`.
 - GitHub Actions run #52642862154 for that exact commit completed SUCCESS: `npm run check` 134/134; `npm test` 311/311; isolated NEXORA suite 150/150; Python source validation passed; Python foundation suite 9 tests with 1 optional dependency test skipped.
 - Remaining runtime verification is unchanged: Termux/WhatsApp must confirm group-stage list/card rendering, DM-stage command dispatch, real PN/LID resolution, actual private delivery, session expiry, and restart persistence.
+
+
+## Player Center, Menfess, RPG World, serializer, and reply-style improvements — 30 December 2026
+
+### Player Center navigation
+- `src/plugins/system/menu.js`: the Player Center native-flow list now contains exactly three core destinations in one section with a populated `highlight_label`:
+  - Store Game → `.store`
+  - Premium & Membership → `.premium`
+  - RPG World → `.rpg`
+- The existing LUMÓRA catalog CTA in the menu remains unchanged.
+- `src/plugins/user/store.js`: Store home now adds direct Player Center rows for `.profile`, `.loadout`, and `.leaderboard`, alongside the five existing cosmetic collection categories. Catalog list sections now include a non-empty `highlight_label` and descriptive row metadata.
+- The existing premium command was reused; its status view, membership benefits/pricing, duration options, invoice flow, and payment verification were not replaced.
+
+### RPG World foundation and roadmap
+- Added one canonical `.rpg` command in `src/plugins/game/rpg.js`.
+- The RPG hub connects existing `.profile`, `.quest`, `.loadout`, `.leaderboard`, and `.store` foundations.
+- Added explicit placeholder destinations under the same command for `world`, `dungeon`, `guild`, `battle`, `crafting`, and `companion`. The response and web page clearly label these modules as pending the game team's implementation; they are not represented as playable features.
+- Added 1600 × 900 Canvas PNG rendering through `src/services/player-feature-canvas.js`, using separate SVG shell and icon materials under `assets/rpg/`.
+- Added the web guide at `/rpg` with current connected systems and roadmap placeholder cards.
+
+### Menfess / Confess
+- Added the canonical DM-only `.menfess` command with `.confess` as an alias in `src/plugins/user/menfess.js`.
+- Supported actions: `send`, `reply`, `inbox`, `show`, `close`, `optout`, and `optin`. These remain actions of one command and are not individual command-directory entries.
+- Added `src/services/menfess-service.js` with persistent session metadata in `menfess-sessions` and recipient preferences in `menfess-preferences`.
+- Session IDs use `MF-XXXXXXXX`; sessions expire after seven days; a sender can create at most five new sessions in 24 hours; a recipient is capped at ten new sessions in 24 hours and ten active sessions; one session allows at most 30 messages; message bodies are capped at 1,500 characters.
+- Only the sender and recipient may reply to or close a session. Messages are sent as one-to-one WhatsApp DMs; the session database does not store message bodies, and application logs record session identifiers/event codes rather than message text.
+- Recipients can disable future Menfess messages using `.menfess optout` and re-enable using `.menfess optin`.
+- Delivery errors with an ambiguous transport outcome do not trigger an automatic resend and do not delete the session. The bot warns the sender not to resend immediately because the recipient may already have received the message.
+- The Menfess help card uses the landscape Canvas renderer and native-flow action list with a populated `highlight_label`. Added the `/menfess` web guide and SVG materials under `assets/menfess/`.
+- Privacy boundary: anonymity here means the sender's number/name is not inserted into the forwarded message body. The bot must still know sender/recipient routing identifiers to deliver and route replies; this feature does not add end-to-end encryption or guarantee anonymity against context/style recognition.
+
+### Serializer improvements
+- `src/utils/serializer.js` now unwraps additional Baileys message wrappers including device-sent, bot-forwarded, associated-child, group-status, view-once V2 extension, edited/protocol-edited, and hydrated template forms.
+- Native-flow selected identifiers are parsed defensively from supported parameter fields, exposed as `selectedButtonId`, and treated as command text for the existing dispatcher.
+- Quoted message context now keeps PN/LID aliases explicitly available while preserving canonical sender identity and existing chat PN/LID routing. The current serializer was incrementally extended rather than replaced by the uploaded CommonJS serializer.
+- Existing echo/owner/PN/LID handling remains in the existing message pipeline; CI covers serializer regressions but real linked-device message envelopes still need WhatsApp runtime validation.
+
+### Owner-controlled reply and custom freply
+- Added `src/utils/reply-style.js` with supported owner reply modes: `quoted`, `false` (no quoted message), and `freply` (OCARLIZ-generated custom quoted envelope).
+- `src/plugins/owner/controls.js` adds:
+  - `.controls reply` / `.controls reply status`
+  - `.controls reply quoted`
+  - `.controls reply false`
+  - `.controls reply freply`
+  - `.controls reply-template <teks>`
+- Template placeholders supported: `{bot}`, `{owner}`, `{command}`, `{date}`, `{time}`; maximum 180 characters. Setting a template enables default `freply` mode.
+- `src/core/command-context.js` applies the selected owner default to the standard command `ctx.reply` delivery path, including image and native-flow messages. The freply envelope uses the bot's own account identity and `fromMe: true`; it does not impersonate WhatsApp, Meta, or another person/brand.
+- Explicit sends made directly through `ctx.sock.sendMessage` outside the command-context reply helper remain controlled by their own feature/service logic. The owner setting is not claimed to rewrite every outbound service notification, DM, or media-forwarding operation.
+
+### Changed files
+- `src/plugins/system/menu.js`
+- `src/plugins/user/store.js`
+- `src/plugins/user/menfess.js`
+- `src/plugins/game/rpg.js`
+- `src/services/menfess-service.js`
+- `src/services/player-feature-canvas.js`
+- `src/database/database-manager.js`
+- `src/core/application.js`
+- `src/core/command-context.js`
+- `src/plugins/owner/controls.js`
+- `src/utils/reply-style.js`
+- `src/utils/serializer.js`
+- `src/web/web-server.js`
+- `src/web/public/rpg.html`, `rpg.css`, `rpg.js`
+- `src/web/public/menfess.html`, `menfess.css`, `menfess.js`
+- `assets/rpg/rpg-command-shell.svg`, `rpg-elements.svg`
+- `assets/menfess/menfess-command-shell.svg`, `menfess-elements.svg`
+- `test/menu-plugin.test.js`
+- `test/player-store-navigation.test.js`
+- `test/rpg-plugin.test.js`
+- `test/player-feature-canvas.test.js`
+- `test/player-feature-web.test.js`
+- `test/menfess-service.test.js`
+- `test/menfess-plugin.test.js`
+- `test/serializer-quoted.test.js`
+- `test/reply-style.test.js`
+- `test/command-context-reply-style.test.js`
+
+### Verification
+- GitHub Actions run #52667147082 for exact commit `1c9b73879b14735fb4727d9d0903336bb743eb33` completed SUCCESS.
+- `npm ci`: passed.
+- `npm run check`: 141/141 JavaScript files passed.
+- `npm test`: 340 tests passed; 0 failed.
+- Isolated NEXORA suite: 150/150 passed.
+- OCARLIZ Engine Python source validation: passed.
+- Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- Remaining runtime verification: Android Termux/WhatsApp must verify native-flow rendering, real recipient DM delivery and replies, opt-out from another WhatsApp account, actual PNG uploads from Canvas assets, and each reply mode in real chats. CI does not verify these device/network behaviors.
