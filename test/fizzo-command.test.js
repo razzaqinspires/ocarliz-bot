@@ -333,7 +333,7 @@ test('.fizzo catalog search returns filtered curated titles with next-page navig
   const target = context(['catalog', 'search', 'Mafia']);
   await fizzoPlugin.execute(target.ctx);
   const response = target.sent[0];
-  assert.match(response.message, /Hasil pencarian: Mafia/);
+  assert.match(response.message, /Pencarian katalog: Mafia/);
   assert.match(response.message, /Judul ditemukan: 2/);
   const params = listParams(response);
   assert.ok(params.sections[0].highlight_label);
