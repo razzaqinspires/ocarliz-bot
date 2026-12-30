@@ -792,7 +792,8 @@ export default {
         title: 'FIZZO NOVEL LIBRARY',
         items: categories,
         page: 1,
-        pageCount: 2,
+        pageCount: 1,
+        subtitle: '21 CURATED TITLES · 7 CATEGORIES · PUBLIC DISCOVERY',
         nativeButtons: [menuButton()],
         quickReplies: [
           { text: 'Browse Categories', id: '.fizzo catalog' },
