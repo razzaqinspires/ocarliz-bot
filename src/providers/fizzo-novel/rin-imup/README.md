@@ -12,7 +12,8 @@
 ~~~text
 .fizzo
 .fizzo
-.fizzo <keyword> [--page n]
+.fizzo catalog search <keyword> [--page n]
+.fizzo search <keyword> [--pages 1-5] [--provider auto|ddg-html|ddg-lite]
 .fizzo <book_id/link>
 .fizzo <book_id/link> --chapters [--limit 1-23]
 .fizzo <book_id/link> --list [--limit 1-23] [--page n]
@@ -21,12 +22,13 @@
 .fizzo <book_id/link> --copy <chapter_id>
 ~~~
 
-Bare .fizzo now searches public web-indexed Fizzo share pages for novel titles and Book IDs across Google, DuckDuckGo, and Bing. Each engine is queried explicitly; if the first pass yields fewer than six valid Fizzo share URLs, a secondary inurl share-page query is tried. Results are deduplicated by Book ID and shown in a highlighted single_select list with next/previous navigation. .fizzo <keyword> searches the same index with a phrase; .fizzo <book_id/link> opens the selected book detail. Search results are only Fizzo share URLs indexed by public web search; this does not query Fizzo's private/internal catalogue and does not guarantee a complete list. An individual search provider may still return no matching indexed share pages. The command directory displays only .fizzo; arguments remain part of that command.
+Bare .fizzo opens the 21-title, seven-category curated library. `.fizzo catalog all` lists every curated title with its Book ID; `.fizzo catalog search <keyword>` filters only the saved curated collection by title, Book ID, or category. `.fizzo search <keyword>` searches public web-indexed Fizzo share pages for novel titles and Book IDs across Google, DuckDuckGo, and Bing, and merges the reviewed DDG HTML/Lite scraper. Each web engine is queried explicitly; if an ordinary DDG HTML error or empty result set occurs, the DDG Lite provider may be used. Rate limits and anti-bot/CAPTCHA challenges stop the DDG fallback rather than attempting to bypass the challenge. Results are deduplicated by Book ID and shown in a highlighted single_select list with next/previous navigation. `.fizzo <book_id/link>` opens the selected book detail. Search results are only Fizzo share URLs indexed by public web search; this does not query Fizzo's private/internal catalogue and does not guarantee a complete list. An individual search provider may still return no matching indexed share pages. The command directory displays only .fizzo; arguments remain part of that command.
 
 ## What it returns
 
 - Default .fizzo mode: public web-indexed novel discovery with title and verified Book ID rows. Selecting a row opens .fizzo <book_id>.
-- Keyword mode: .fizzo <keyword> [--page n] searches indexed Fizzo share pages; each row is restricted to HTTPS fizzo.org / www.fizzo.org /page/share/ URLs with a numeric bid/book_id.
+- Curated search mode: `.fizzo catalog search <keyword> [--page n]` filters the 21 locally supplied books by title, Book ID, or category.
+- Public keyword mode: `.fizzo search <keyword> [--pages 1-5] [--exact] [--provider auto|ddg-html|ddg-lite]` searches indexed Fizzo share pages; each row is restricted to HTTPS `fizzo.org` / `www.fizzo.org` `/page/share/` URLs with a numeric `bid`/`book_id`.
 - Book detail mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL. The detail card provides CTA Copy for Book ID and a Daftar Bab quick reply.
 - --chapters: plain-text chapter-title preview with public item IDs in the response metadata. At most the first 23 titles are exposed.
 - --list: interactive Fizzo List with up to 6 chapter rows per page. Each row displays its Chapter ID and invokes .fizzo <chapter_id>. Use --page to navigate up to 4 pages.
@@ -48,7 +50,7 @@ This provider does not download or reproduce chapter body text. The supplied pub
 
 ## Compatibility adaptation
 
-The supplied team sample used CommonJS require / module.exports, imported Axios, and contained an unused Cheerio import. The repository uses ESM, so the adapter uses built-in Node.js Fetch and the existing Feature Provider contract. No Axios/Cheerio dependency was added.
+The supplied team sample used CommonJS require / module.exports and Cheerio. The repository uses ESM, so the public-index extractor is implemented as a separate ESM provider using bounded Node.js Fetch plus a reviewed structural HTML parser; no Axios or Cheerio dependency was added. The DDG parser extracts share links, title, snippet, and Book ID, supports HTML/Lite endpoints, bounded pages/delay/timeouts, Retry-After, response-size limits, and stops on explicit CAPTCHA/rate-limit challenges. The original Rin imup API provider remains separate and continues to provide book metadata and chapter-title/item-ID previews.
 
 The obfuscated creator check was decoded and verified as Rin imup. The provider preserves that creator attribution. Cover URLs are passed through as metadata; no cover is edited and no watermark is removed or replaced.
 
