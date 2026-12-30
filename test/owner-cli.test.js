@@ -279,7 +279,7 @@ test('owner CLI rejects shell injection, arbitrary commands and paths outside th
     'npm install',
     'git pull origin main',
     'npm test; cat .env',
-    'npm test | cat',
+    'npm test | rm -rf .',
     'npm test && ../../etc',
     'cd ..',
     'npm start && npm test'
