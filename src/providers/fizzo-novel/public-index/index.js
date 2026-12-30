@@ -84,7 +84,7 @@ function findTagBlocks(source, tagName, className = '') {
   while ((open = opening.exec(html))) {
     if (className && !hasClass(open[0], className)) continue;
     const start = open.index;
-    if (VOID_TAGS.has(normalizedTag) || /\/\\s*>$/.test(open[0])) {
+    if (VOID_TAGS.has(normalizedTag) || /\/\s*>$/.test(open[0])) {
       blocks.push({ html: open[0], openTag: open[0], start, end: opening.lastIndex });
       continue;
     }
@@ -527,15 +527,34 @@ export class FizzoPublicIndexService {
     if (!/^\d{10,30}$/.test(bookId) || extractBookId(url) !== bookId) {
       throw new Error('Book ID atau share URL tidak lolos validasi.');
     }
-    const response = await fetchSearchPage(url, { timeoutMs, fetchImpl: this.dependencies.fetchImpl });
-    if (!response.ok) {
-      return { ...item, status: response.status, verifyError: 'HTTP ' + response.status };
+    let current = new URL(url);
+    let response;
+    for (let hop = 0; hop <= 3; hop++) {
+      if (current.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(current.hostname.toLowerCase())) {
+        throw new Error('Share verification redirect left the official Fizzo domain.');
+      }
+      response = await this.dependencies.fetchImpl(current.toString(), {
+        headers: { ...DEFAULT_HEADERS },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers?.get?.('location');
+      if (!location || hop === 3) return { ...item, status: response.status, verifyError: 'Share redirect could not be validated.' };
+      current = new URL(location, current);
+    }
+    if (!response?.ok) {
+      return { ...item, status: response?.status || 0, verifyError: 'HTTP ' + (response?.status || 0) };
+    }
+    const html = await response.text();
+    if (Buffer.byteLength(html, 'utf8') > MAX_RESPONSE_BYTES) {
+      return { ...item, status: response.status, verifyError: 'Share page response exceeded size limit.' };
     }
     const title = cleanTitle(
-      tagAttribute(response.html, 'meta', 'og:title', 'content')
-      || tagAttribute(response.html, 'meta', 'twitter:title', 'content')
-      || tagText(response.html, 'h1', '')
-      || tagText(response.html, 'title', '')
+      tagAttribute(html, 'meta', 'og:title', 'content')
+      || tagAttribute(html, 'meta', 'twitter:title', 'content')
+      || tagText(html, 'h1', '')
+      || tagText(html, 'title', '')
     );
     return {
       ...item,
