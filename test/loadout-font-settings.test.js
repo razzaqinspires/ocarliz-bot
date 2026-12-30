@@ -52,7 +52,10 @@ function createContext(args) {
 function fontRows(reply) {
   const button = reply.options.nativeButtons?.find(item => item.name === 'single_select');
   assert.ok(button, 'font settings must use a native WhatsApp list');
-  return JSON.parse(button.buttonParamsJson).sections.flatMap(section => section.rows);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.ok(params.sections.length > 0);
+  assert.ok(params.sections.every(section => typeof section.highlight_label === 'string' && section.highlight_label.trim()));
+  return params.sections.flatMap(section => section.rows);
 }
 
 test('.loadout font list displays all fonts in a native list and marks the active font', async () => {
