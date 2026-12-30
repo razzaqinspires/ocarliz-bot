@@ -14,6 +14,8 @@ import { AIService } from '../services/ai-service.js';
 import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
 import { CanvasService } from '../services/canvas-service.js';
+import { PlayerFeatureCanvas } from '../services/player-feature-canvas.js';
+import { MenfessService } from '../services/menfess-service.js';
 import { GameService } from '../services/game-service.js';
 import { PremiumService } from '../services/premium-service.js';
 import { BankService } from '../services/bank-service.js';
@@ -82,6 +84,9 @@ export class OcarlizApplication {
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
+    this.featureCanvas = new PlayerFeatureCanvas();
+    this.menfess = new MenfessService(this.databases, loggerFor(this.logger, 'menfess'));
+    await this.menfess.pruneExpired();
     this.games = new GameService(this.databases, this.logger, this.progressionRewards, this.questEngine);
     this.premium = new PremiumService(this.databases, this.logger);
     this.bank = new BankService(this.databases, this.logger);
