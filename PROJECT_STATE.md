@@ -725,3 +725,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source validation passed.
 - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - Live Termux/WhatsApp verification is still pending: group recipient selection, DM session handoff, real PN/LID mapping, actual target delivery, session expiry, and behavior after bot restart.
+
+
+### Follow-up hardening and final verification — 30 December 2026
+- Updated `src/web/public/group-tools.html` and `test/group-tools-web.test.js` so the public guide describes the actual two-stage `.tagallv3` workflow. It no longer documents the unsafe legacy syntax that placed private bodies in a group command.
+- Added stale-session pruning on new session creation using the database's supported `entries()` API. Expired sessions are also rejected and deleted when a private-stage request encounters them.
+- Removed the obsolete automatic DM delay setting: each private body is now a separate, user-triggered DM command, not an automated multi-message fan-out.
+- Updated the regression fixture to cover database session enumeration and verify stale-session cleanup.
+- Final code/test commit: `300ec955eee9da1b6ab442bd89a409ce07e100f0`.
+- GitHub Actions run #52642862154 for that exact commit completed SUCCESS: `npm run check` 134/134; `npm test` 311/311; isolated NEXORA suite 150/150; Python source validation passed; Python foundation suite 9 tests with 1 optional dependency test skipped.
+- Remaining runtime verification is unchanged: Termux/WhatsApp must confirm group-stage list/card rendering, DM-stage command dispatch, real PN/LID resolution, actual private delivery, session expiry, and restart persistence.
