@@ -1062,4 +1062,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Restricted npm start to the standalone coordinated-restart step; it can no longer bypass restart orchestration through redirection, stderr merging, or a pipeline.
 - Command substitution now resolves only substitution expressions referenced by the current sequential segment. A different substitution in a later && segment is no longer executed early or redundantly.
 - Added regression tests for segment-local substitution execution and the standalone restart guard.
-- Verification for this hardening commit is pending GitHub Actions; Termux/WhatsApp private-chat smoke testing remains pending.
+- GitHub Actions run [#52781060583](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/52781060583) for exact HEAD `663a3065aa48d2596de485d61457481d7200d053` completed SUCCESS.
+- `npm run check`: 143/143 JavaScript files passed.
+- `npm test`: 390 passed, 0 failed.
+- Isolated NEXORA suite: 150 passed, 0 failed.
+- OCARLIZ Engine Python source validation passed. Python foundation suite: 9 tests run, 8 passed and 1 optional PyTorch test skipped.
+- Termux/WhatsApp private-chat smoke testing remains pending; CI does not exercise the connected bot runtime.
