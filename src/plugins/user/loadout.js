@@ -108,9 +108,11 @@ function quickLoadoutReplies(items, page = 0, typeFilter = null) {
     text: 'Skin berikutnya →',
     id: '.loadout page ' + (pageState.page + 1) + (typeFilter ? ' ' + typeFilter : '')
   });
-  if (replies.length < 2) replies.push({ text: 'Preview Profile', id: '.profile' });
-  if (replies.length < 2) replies.push({ text: 'Font Settings', id: '.loadout font list' });
-  return replies.slice(0, 2);
+  if (pageState.pageCount > 1) return replies.slice(0, 2);
+  return [
+    { text: 'Preview Profile', id: '.profile' },
+    { text: 'Font Settings', id: '.loadout font list' }
+  ];
 }
 
 function fontSelectButton(fonts, current) {
