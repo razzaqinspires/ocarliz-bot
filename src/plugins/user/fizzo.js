@@ -876,6 +876,7 @@ export default {
         cardMode: 'list',
         mode: 'curated',
         title,
+        subtitle: parsed.view === 'curated-search' ? 'SAVED LIBRARY SEARCH · ' + parsed.catalogQuery : categoryTitle,
         bookId: '',
         items: pageData.items.map((book, index) => ({
           no: (pageData.page - 1) * 6 + index + 1,
