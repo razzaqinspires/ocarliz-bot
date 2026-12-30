@@ -66,3 +66,15 @@ test('category filtering and keyword search support title, Book ID, and category
   const byCategory = await getFizzoCatalogPage({ query: 'Horor' });
   assert.equal(byCategory.total, 2);
 });
+
+
+test('curated Fizzo library search matches title, Book ID and category with stable pagination', async () => {
+  const title = await getFizzoCatalogPage({ query: 'Terikat Obsesimu', page: 1, pageSize: 6 });
+  assert.equal(title.total, 1);
+  assert.equal(title.items[0].bookId, '7715522812051455230');
+  const id = await getFizzoCatalogPage({ query: '7715522812051455230', pageSize: 6 });
+  assert.equal(id.total, 1);
+  assert.equal(id.items[0].title, 'Terikat Obsesimu');
+  const category = await getFizzoCatalogPage({ query: 'Mafia', pageSize: 6 });
+  assert.equal(category.total, 2);
+});
