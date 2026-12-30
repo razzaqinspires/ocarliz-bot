@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "id": "ocarliz-fizzo-curated-library",
+  "updatedAt": "2026-12-30",
+  "scope": "project-curated",
+  "note": "Daftar judul dan Book ID yang dimasukkan manual oleh pemilik proyek. Bukan katalog lengkap Fizzo.",
+  "categories": [
+    {
+      "id": "romansa-pernikahan-ceo",
+      "title": "Romansa, Pernikahan & CEO",
+      "description": "Romansa modern, pernikahan, konflik hubungan, dan kisah CEO.",
+      "books": [
+        {
+          "bookId": "7715522812051455230",
+          "title": "Terikat Obsesimu",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7715522812051455230"
+        },
+        {
+          "bookId": "7956362041462095102",
+          "title": "Godaan Sang Pelakor",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7956362041462095102"
+        },
+        {
+          "bookId": "7910222059660115198",
+          "title": "Story's Cinta Aku dan Kamu",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7910222059660115198"
+        },
+        {
+          "bookId": "7611007910071500015",
+          "title": "Kisah Cinta Pak CEO Dingin",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7611007910071500015"
+        },
+        {
+          "bookId": "7327986097328225530",
+          "title": "Suamiku CEO Paling Cuek",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7327986097328225530"
+        },
+        {
+          "bookId": "7429526006265806026",
+          "title": "Pernikahan Sandiwara Sang CEO",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7429526006265806026"
+        }
+      ]
+    },
+    {
+      "id": "fantasi-sistem-kultivasi",
+      "title": "Fantasi, Sistem & Kultivasi",
+      "description": "Fantasi, sistem kekuatan, dan perjalanan kultivasi.",
+      "books": [
+        {
+          "bookId": "7812681599278906622",
+          "title": "Legenda Kultivasi Suci Emperor",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7812681599278906622"
+        },
+        {
+          "bookId": "7874831435054447870",
+          "title": "System Terkuat",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7874831435054447870"
+        },
+        {
+          "bookId": "7396301012966833354",
+          "title": "SISTEM: Menjarah Kesempatan Surga Milik Anak Takdir",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7396301012966833354"
+        }
+      ]
+    },
+    {
+      "id": "reinkarnasi-isekai-waktu",
+      "title": "Reinkarnasi, Isekai & Perjalanan Waktu",
+      "description": "Perjalanan lintas dunia, reinkarnasi, dan perubahan masa lalu.",
+      "books": [
+        {
+          "bookId": "7797574492045180157",
+          "title": "Reinkarnasi Ke Isekai Penuh Gadis Cantik",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7797574492045180157"
+        },
+        {
+          "bookId": "7512844841508666606",
+          "title": "TERLEMPAR KEMBALI KE MASA LALU",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7512844841508666606"
+        }
+      ]
+    },
+    {
+      "id": "kerajaan-sejarah-fantasi",
+      "title": "Kerajaan & Sejarah Fantasi",
+      "description": "Intrik kerajaan, pangeran, dan sejarah fantasi.",
+      "books": [
+        {
+          "bookId": "7832401027885169918",
+          "title": "Putri Impian Sang Pangeran Yang Terbuang",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7832401027885169918"
+        },
+        {
+          "bookId": "7846724755418774782",
+          "title": "Menikahi Pangeran Serigala Lemah",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7846724755418774782"
+        },
+        {
+          "bookId": "7702572186099252478",
+          "title": "Mengandung Benih RAJA",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7702572186099252478"
+        }
+      ]
+    },
+    {
+      "id": "mafia-aksi",
+      "title": "Mafia & Aksi",
+      "description": "Kisah mafia, konflik, dan aksi.",
+      "books": [
+        {
+          "bookId": "7535581686642244802",
+          "title": "GADIS POLOS VS MAFIA HYPER",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7535581686642244802"
+        },
+        {
+          "bookId": "7914747133616454910",
+          "title": "KESAYANGAN TUAN MAFIA",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7914747133616454910"
+        }
+      ]
+    },
+    {
+      "id": "horor-misteri-dendam",
+      "title": "Horor, Misteri & Balas Dendam",
+      "description": "Horor, misteri, dan kisah pembalasan.",
+      "books": [
+        {
+          "bookId": "7681570851057040638",
+          "title": "DENDAM DIKAMPUNG JAHANAM",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7681570851057040638"
+        },
+        {
+          "bookId": "7855460686325873918",
+          "title": "Dendam Sang Tuan Perkasa",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7855460686325873918"
+        }
+      ]
+    },
+    {
+      "id": "remaja-sekolah-kampus",
+      "title": "Remaja, Sekolah & Kampus",
+      "description": "Persahabatan, romansa remaja, dan kehidupan sekolah.",
+      "books": [
+        {
+          "bookId": "7337711757378452682",
+          "title": "Tiga Sahabat Sejuta Cerita",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7337711757378452682"
+        },
+        {
+          "bookId": "7896833923961847038",
+          "title": "Pernikahan Rahasia Siswa SMA",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7896833923961847038"
+        },
+        {
+          "bookId": "7208669883859451130",
+          "title": "Di Balik Galakmu",
+          "shareUrl": "https://www.fizzo.org/page/share/?bid=7208669883859451130"
+        }
+      ]
+    }
+  ]
+}
