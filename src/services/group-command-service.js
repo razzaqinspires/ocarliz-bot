@@ -299,25 +299,28 @@ export async function runTagAllV2(ctx) {
 export async function runTagAllV3(ctx) {
   const sessions = ctx.app.databases.get('group-private-delivery');
 
-  // Stage 1: select members in the group without including any private message body.
+  // Stage 1: choose recipients in the group. Private message bodies are never accepted here.
   if (ctx.group && isGroupJid(ctx.chatId)) {
     if (!ctx.isAdmin) return ctx.reply('Pemilihan penerima memerlukan admin grup atau owner bot.');
     const query = String(ctx.query || '').trim();
-    if (query.includes('|') || query.replace(/@[^\\s]+/g, '').trim()) {
+    if (query.includes('|') || query.replace(/@\S+/g, '').trim()) {
       return ctx.reply([
-        'Jangan tulis isi pesan privat di chat grup karena pesan perintah grup terlihat oleh semua anggota.',
+        'Jangan tulis isi pesan privat di chat grup karena perintah grup terlihat oleh semua anggota.',
         'Pilih penerima saja: .tagallv3 @tag1 @tag2',
         'Setelah sesi dibuat, kirim isi setiap pesan kepada bot melalui chat pribadi.'
-      ].join('\\n'));
+      ].join('\n'));
     }
+
     const resolved = resolveGroupTargets(ctx, { requireMembers: true, includeQuoted: false });
     if (resolved.error) return ctx.reply('Tag anggota grup yang dituju. Validasi: ' + resolved.error);
     if (!resolved.targets.length) return ctx.reply('Pilih sedikitnya satu anggota grup.');
-    if (resolved.targets.length > MAX_DM_TARGETS) return ctx.reply('Maksimal ' + MAX_DM_TARGETS + ' penerima untuk satu sesi DM.');
+    if (resolved.targets.length > MAX_DM_TARGETS) {
+      return ctx.reply('Maksimal ' + MAX_DM_TARGETS + ' penerima untuk satu sesi DM.');
+    }
 
     const sessionId = randomBytes(4).toString('hex').toUpperCase();
     const now = Date.now();
-    const session = {
+    await sessions.set(sessionId, {
       sessionId,
       groupId: ctx.chatId,
       initiatedBy: ctx.senderId,
@@ -325,20 +328,21 @@ export async function runTagAllV3(ctx) {
       sentIndexes: [],
       createdAt: now,
       expiresAt: now + 10 * 60 * 1000
-    };
-    await sessions.set(sessionId, session);
+    });
+
     return replyGroupCommand(ctx, [
       '*PRIVATE DELIVERY SESSION CREATED*',
       'Penerima dipilih: ' + resolved.targets.length,
       'Session ID: ' + sessionId,
       'Berlaku selama 10 menit.',
       '',
-      'Isi pesan tidak boleh dikirim di grup. Buka chat pribadi bot dan kirim satu pesan per penerima:',
+      'Jangan kirim isi pesan privat di grup.',
+      'Buka chat pribadi bot, lalu kirim satu perintah untuk setiap penerima:',
       '.tagallv3 ' + sessionId + ' 1|<pesan pribadi pertama>',
       '.tagallv3 ' + sessionId + ' 2|<pesan pribadi kedua>',
       '',
-      'Setiap pesan dikirim sebagai DM terpisah. Grup hanya menerima ringkasan setelah sesi selesai.'
-    ].join('\\n'), {
+      'Setiap perintah DM mengirim satu pesan hanya ke slot penerima yang dipilih.'
+    ].join('\n'), {
       mode: 'success',
       title: 'PRIVATE DELIVERY SESSION',
       detail: sessionId + ' · ' + resolved.targets.length + ' RECIPIENTS',
@@ -346,31 +350,36 @@ export async function runTagAllV3(ctx) {
     });
   }
 
-  // Stage 2: deliver one message privately to the indexed recipient.
+  // Stage 2: accept message bodies only in a one-to-one chat with the bot.
   if (isGroupJid(ctx.chatId)) {
-    return ctx.reply('Pilih penerima di grup tanpa menuliskan isi pesan privat. Gunakan DM bot untuk mengirim isi pesan.');
+    return ctx.reply('Pilih penerima di grup tanpa isi pesan. Kirim isi pesan hanya melalui chat pribadi bot.');
   }
+
   const input = String(ctx.query || '').trim();
-  const match = input.match(/^([a-f0-9]{8})\\s+(10|[1-9])\\|([\\s\\S]+)$/i);
+  const match = input.match(/^([a-f0-9]{8})\s+(10|[1-9])\|([\s\S]+)$/i);
   if (!match) {
     return ctx.reply([
       '*PRIVATE DELIVERY · DIRECT MESSAGE MODE*',
       'Gunakan ID sesi dari pesan grup:',
       '.tagallv3 <session_id> <nomor>|<pesan pribadi>',
       'Contoh: .tagallv3 A1B2C3D4 1|Pesan untuk penerima pertama.',
-      'Jangan masukkan isi pesan privat di grup.'
-    ].join('\\n'));
+      'Perintah ini hanya menerima isi pesan melalui chat pribadi bot.'
+    ].join('\n'));
   }
+
   const sessionId = match[1].toUpperCase();
   const recipientIndex = Number(match[2]);
   const body = match[3].trim();
-  if (!body || body.length > 1200) return ctx.reply('Pesan pribadi harus berisi 1–1200 karakter.');
+  if (!body || body.length > 1200) {
+    return ctx.reply('Pesan pribadi harus berisi 1–1200 karakter.');
+  }
 
   const session = sessions.get(sessionId);
   if (!session || Number(session.expiresAt) <= Date.now()) {
     if (session) await sessions.delete(sessionId);
     return ctx.reply('Sesi tidak ditemukan atau sudah kedaluwarsa. Mulai sesi baru melalui grup.');
   }
+
   const mappings = ctx.app.databases.get('jid-mappings');
   const senderAliases = aliasSet(ctx.senderId, mappings);
   const ownerAliases = aliasSet(session.initiatedBy, mappings);
@@ -381,7 +390,7 @@ export async function runTagAllV3(ctx) {
     return ctx.reply('Nomor penerima di luar daftar sesi. Rentang: 1–' + session.targets.length + '.');
   }
   if ((session.sentIndexes || []).includes(recipientIndex)) {
-    return ctx.reply('Pesan untuk nomor penerima ini sudah dikirim. Gunakan slot lain atau mulai sesi baru.');
+    return ctx.reply('Pesan untuk slot penerima ini sudah dikirim. Gunakan slot lain atau mulai sesi baru.');
   }
 
   let groupRecord = ctx.app.groups.get(session.groupId);
@@ -403,7 +412,9 @@ export async function runTagAllV3(ctx) {
     const memberAliases = aliasSet(participant, mappings);
     return [...requestedAliases].some(alias => memberAliases.has(alias));
   });
-  if (!member) return ctx.reply('Target penerima tidak lagi menjadi anggota grup. Sesi tetap tersedia untuk slot lain.');
+  if (!member) {
+    return ctx.reply('Target penerima tidak lagi menjadi anggota grup. Sesi tetap tersedia untuk slot lain.');
+  }
 
   const targetIdentity = resolveParticipantIdentity(member);
   const targetJid = safeMentionJid(targetIdentity.pn || targetIdentity.lid || targetIdentity.jid || member.id);
@@ -428,6 +439,7 @@ export async function runTagAllV3(ctx) {
   } else {
     await sessions.set(sessionId, { ...session, sentIndexes, updatedAt: Date.now() });
   }
+
   ctx.app.logger?.info?.({
     groupId: session.groupId,
     sessionId,
@@ -436,23 +448,18 @@ export async function runTagAllV3(ctx) {
     remaining
   }, 'Private group member DM delivered');
 
-  const groupReplyContext = { ...ctx, group: groupRecord };
-  return replyGroupCommand(groupReplyContext, [
+  // Confirmation goes only to the command sender's private chat, never back to the group.
+  return ctx.reply([
     '*PRIVATE MEMBER MESSAGE DELIVERED*',
     'Slot penerima: ' + recipientIndex + '/' + session.targets.length,
     'Status: berhasil',
     'Sisa pesan dalam sesi: ' + remaining,
-    remaining ? 'Lanjutkan melalui chat pribadi bot dengan nomor slot berikutnya.' : 'Semua pesan dalam sesi selesai; data sesi sementara sudah dibersihkan.',
+    remaining
+      ? 'Lanjutkan slot berikutnya melalui chat pribadi bot.'
+      : 'Semua pesan selesai; sesi sementara telah dibersihkan.',
     '',
-    'Isi pesan tidak diulang dalam balasan.'
-  ].join('\\n'), {
-    mode: 'success',
-    title: 'PRIVATE DM DELIVERED',
-    detail: 'SLOT ' + recipientIndex + ' · ' + remaining + ' REMAINING',
-    quickReplies: remaining
-      ? [{ text: 'Lanjut sesi ' + sessionId, id: '.tagallv3 ' + sessionId }]
-      : [{ text: 'Group Tools', id: '.tagall' }]
-  });
+    'Isi pesan dan identitas penerima tidak diulang dalam konfirmasi.'
+  ].join('\n'));
 }
 
 export const GROUP_COMMAND_LIMITS = Object.freeze({
