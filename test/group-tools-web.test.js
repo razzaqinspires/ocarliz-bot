@@ -10,7 +10,9 @@ test('Group Tools public guide documents membership, mentions and private DM del
   for (const command of ['.add', '.kick', '.promote', '.demote', '.revoke', '.tagall', '.tagallv2', '.tagallv3']) {
     assert.ok(html.includes(command), command);
   }
-  assert.match(html, /tidak diposting ke grup/i);
+  assert.match(html, /Pilih penerima saja di grup/i);
+  assert.match(html, /session_id/i);
+  assert.match(html, /DM bot/i);
   assert.match(html, /WhatsApp tidak menyediakan cara agar satu pesan di grup/i);
   assert.match(css, /\.cards/);
   assert.match(js, /navigator\.clipboard/);
