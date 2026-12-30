@@ -61,7 +61,7 @@ function selectButton(rows) {
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
       title: 'Pilih skin untuk dipasang',
-      sections: [{ title: 'Owned profile skins', rows: rows.slice(0, 10) }]
+      sections: [{ title: 'Owned profile skins', highlight_label: 'OWNED SKINS · EQUIP', rows: rows.slice(0, 10) }]
     })
   }];
 }
@@ -81,6 +81,7 @@ function fontSelectButton(fonts, current) {
       title: 'Pilih font profil',
       sections: [{
         title: 'Font kartu Type 1–5',
+        highlight_label: 'PROFILE TYPOGRAPHY · TYPE 1–5',
         rows: fonts.slice(0, 10).map(font => ({
           title: (font.id === current ? '✓ ' : '') + font.label,
           description: font.id === current
