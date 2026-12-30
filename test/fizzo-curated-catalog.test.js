@@ -58,11 +58,11 @@ test('category filtering and keyword search support title, Book ID, and category
   const mafia = await getFizzoCatalogPage({ categoryId: 'mafia-aksi', pageSize: 6 });
   assert.equal(mafia.total, 2);
   assert.ok(mafia.items.every(item => item.categoryTitle === 'Mafia & Aksi'));
-  const byId = await getFizzoCatalogPage({ query: '7715522812055230' });
+  const byId = await getFizzoCatalogPage({ query: '7715522812051455230' });
   assert.equal(byId.items.length, 1);
   assert.equal(byId.items[0].title, 'Terikat Obsesimu');
   const byTitle = await getFizzoCatalogPage({ query: 'terikat obsesimu' });
-  assert.equal(byTitle.items[0].bookId, '7715522812055230');
+  assert.equal(byTitle.items[0].bookId, '7715522812051455230');
   const byCategory = await getFizzoCatalogPage({ query: 'Horor' });
   assert.equal(byCategory.total, 2);
 });
