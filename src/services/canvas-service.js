@@ -11,6 +11,8 @@ const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
 const FIZZO_CARD_SHELL = path.join(ROOT, 'fizzo', 'fizzo-card-shell.svg');
 const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
 const FIZZO_LIST_SHELL = path.join(ROOT, 'fizzo', 'fizzo-list-shell.svg');
+const FIZZO_LIBRARY_SHELL = path.join(ROOT, 'fizzo', 'fizzo-library-shell.svg');
+const FIZZO_LIBRARY_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-library-elements.svg');
 const GROUP_TOOLS_SHELL = path.join(ROOT, 'group-tools', 'group-tools-shell.svg');
 const GROUP_TOOLS_ELEMENTS = path.join(ROOT, 'group-tools', 'group-tools-elements.svg');
 let questElementSheetPromise;
@@ -387,7 +389,7 @@ export class CanvasService {
       drawIcon(2, 804, 466, 34);
       draw('AUTHOR  /  ' + author, 852, 491, 'bold 17px OcarlizSans, Arial, sans-serif', '#e5c995', 620);
     } else {
-      draw('Creator integration · Rin imup', 804, 491, '17px OcarlizSans, Arial, sans-serif', '#c9b38e', 660);
+      draw('PUBLIC CATALOG · BOOK INFORMATION', 804, 491, '17px OcarlizSans, Arial, sans-serif', '#c9b38e', 660);
     }
 
     const firstMetricY = author ? 548 : 536;
@@ -422,7 +424,7 @@ export class CanvasService {
       ctx.drawImage(logo, 1450, 54, 88, 88);
     } catch {}
 
-    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  RIN IMUP', 804, 868,
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL', 804, 868,
       'bold 13px OcarlizSans, Arial, sans-serif', '#bba47d', 700);
     draw('PUBLIC METADATA ONLY  ·  WATERMARK PRESERVED  ·  MAX 23 PREVIEW TITLES', 804, 889,
       '11px OcarlizSans, Arial, sans-serif', '#9ba8b8', 700);
@@ -434,8 +436,10 @@ export class CanvasService {
     const width = 1600, height = 900;
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext('2d');
+    const mode = String(payload.mode || 'list').toLowerCase();
+    const libraryMode = ['home', 'categories', 'curated', 'search'].includes(mode);
     try {
-      const background = await loadImage(FIZZO_LIST_SHELL);
+      const background = await loadImage(libraryMode ? FIZZO_LIBRARY_SHELL : FIZZO_LIST_SHELL);
       ctx.drawImage(background, 0, 0, width, height);
     } catch {
       const gradient = ctx.createLinearGradient(0, 0, width, height);
@@ -455,30 +459,58 @@ export class CanvasService {
       ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5;
       ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
     };
-    const mode = String(payload.mode || 'list');
     const title = String(payload.title || 'FIZZO LIST');
     const bookId = String(payload.bookId || '');
     const items = Array.isArray(payload.items) ? payload.items.slice(0, 6) : [];
     const page = Math.max(1, Number(payload.page) || 1);
     const pageCount = Math.max(1, Number(payload.pageCount) || 1);
-    draw(mode === 'catalog' ? 'FIZZO BOOK CATALOG · DISCOVERY' : mode === 'copy' ? 'CHAPTER ID READY' : mode === 'action' ? 'CHAPTER ACTION CENTER' : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY', 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
+    const modeHeading = mode === 'home' ? 'FIZZO NOVEL · CURATED LIBRARY'
+      : mode === 'categories' ? 'FIZZO NOVEL · CATEGORY DIRECTORY'
+        : mode === 'curated' ? 'FIZZO NOVEL · BOOK ID DIRECTORY'
+          : mode === 'search' || mode === 'catalog' ? 'FIZZO NOVEL · PUBLIC SEARCH RESULTS'
+            : mode === 'copy' ? 'CHAPTER ID READY'
+              : mode === 'action' ? 'CHAPTER ACTION CENTER'
+                : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY';
+    draw(modeHeading, 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
     draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
-    draw(mode === 'catalog' ? 'PUBLIC FIZZO SHARE LINKS · SEARCH INDEX' : 'BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
-    draw(mode === 'catalog'
-      ? 'PAGE ' + page + (payload.hasNext ? ' · MORE RESULTS' : ' · LAST PAGE')
+    draw(libraryMode ? String(payload.subtitle || (mode === 'search' ? 'PUBLIC SHARE PAGE INDEX' : '21 CURATED TITLES · 7 NOVEL CATEGORIES')) : 'BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
+    draw(libraryMode
+      ? 'PAGE ' + page + (payload.hasNext ? ' · MORE RESULTS' : ' / ' + pageCount)
       : 'PAGE ' + page + ' / ' + pageCount,
     1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 170);
+    let elementSheet = null;
+    if (libraryMode) {
+      try { elementSheet = await loadImage(FIZZO_LIBRARY_ELEMENTS); } catch {}
+    }
     items.forEach((item, index) => {
-      const y = 225 + index * 90;
-      const itemLabel = mode === 'catalog'
-        ? 'BOOK ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Novel Fizzo')
-        : 'CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter');
-      const idLabel = (mode === 'catalog' ? 'BOOK ID  ' : 'ID  ') + String(item.itemId || '');
-      draw(itemLabel, 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
-      draw(idLabel, 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
+      const y = (libraryMode ? 255 : 225) + index * (libraryMode ? 88 : 90);
+      if (libraryMode) {
+        const iconIndex = Math.max(0, Math.min(6, Number(item.iconIndex) || 0));
+        if (elementSheet) {
+          ctx.drawImage(elementSheet, iconIndex * 128, 0, 128, 128, 615, y - 10, 46, 46);
+        }
+        const isBook = mode === 'curated' || mode === 'search' || mode === 'catalog';
+        const itemLabel = String(item.title || (isBook ? 'Novel Fizzo' : 'Category'))
+          .replace(/[\\r\\n]+/g, ' ').trim();
+        const idLabel = isBook
+          ? 'BOOK ID  ' + String(item.itemId || '')
+          : String(item.itemId || item.subtitle || '');
+        draw(itemLabel, 680, y + 17, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 760);
+        draw(idLabel, 680, y + 42, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 760);
+        if (item.subtitle && isBook) {
+          draw(item.subtitle, 680, y + 62, '11px OcarlizSans, Arial, sans-serif', '#9eb3c9', 760);
+        }
+      } else {
+        const itemLabel = mode === 'catalog'
+          ? 'BOOK ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Novel Fizzo')
+          : 'CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter');
+        const idLabel = (mode === 'catalog' ? 'BOOK ID  ' : 'ID  ') + String(item.itemId || '');
+        draw(itemLabel, 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
+        draw(idLabel, 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
+      }
     });
-    draw(mode === 'catalog' ? 'SELECT A BOOK ID TO OPEN NOVEL DETAIL AND CHAPTER DIRECTORY' : mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : mode === 'action' ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID' : mode === 'open' ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO' : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
-    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  RIN IMUP  ·  PUBLIC PREVIEW IDS', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
+    draw(libraryMode ? 'SELECT A ROW IN WHATSAPP TO OPEN THE CATEGORY OR COPY A BOOK ID' : mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : mode === 'action' ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID' : mode === 'open' ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO' : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  PUBLIC BOOK DIRECTORY', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
     return canvas.toBuffer('image/png');
   }
   async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {
