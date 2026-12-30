@@ -364,6 +364,91 @@ export function extractFizzoBookCandidates(results = []) {
   return found;
 }
 
+const FIZZO_DISCOVERY_PROVIDERS = ['google', 'ddg', 'bing'];
+const FIZZO_DISCOVERY_PAGE_SIZE = 6;
+
+function uniqueBookCandidates(items = []) {
+  const seen = new Set();
+  return items.filter(item => {
+    if (!item?.bookId || seen.has(item.bookId)) return false;
+    seen.add(item.bookId);
+    return true;
+  });
+}
+
+/**
+ * Search the public index using more than one engine.
+ * SearchEngine's "auto" mode stops at the first provider with any results,
+ * even when none of those results contain a Fizzo share URL. Query each
+ * supported public engine explicitly and keep only verified Fizzo share URLs.
+ */
+export async function discoverFizzoBookCandidates(search, {
+  query = '',
+  page = 1,
+  limit = FIZZO_DISCOVERY_PAGE_SIZE,
+  timeoutMs = 9000
+} = {}) {
+  if (typeof search !== 'function') throw new TypeError('Fizzo discovery search function is required.');
+  const keyword = String(query || '').trim().replace(/[\\r\\n]+/g, ' ').slice(0, 120);
+  const queries = keyword
+    ? [
+        'site:www.fizzo.org/page/share/ ' + keyword,
+        'inurl:/page/share/ site:fizzo.org ' + keyword
+      ]
+    : [
+        'site:www.fizzo.org/page/share/',
+        'inurl:/page/share/ site:fizzo.org novel cerita Indonesia'
+      ];
+  const attempts = [];
+  const collected = [];
+  let hasNextPage = false;
+
+  for (let queryIndex = 0; queryIndex < queries.length; queryIndex++) {
+    const searchQuery = queries[queryIndex];
+    for (const provider of FIZZO_DISCOVERY_PROVIDERS) {
+      try {
+        const found = await search(searchQuery, {
+          mode: 'web',
+          provider,
+          limit: 20,
+          page,
+          timeoutMs
+        });
+        const results = Array.isArray(found?.results) ? found.results : [];
+        const candidates = extractFizzoBookCandidates(results);
+        collected.push(...candidates);
+        hasNextPage ||= Boolean(found?.meta?.hasNextPage);
+        attempts.push({
+          provider,
+          queryIndex: queryIndex + 1,
+          status: candidates.length ? 'fizzo_matches' : results.length ? 'no_fizzo_match' : 'empty',
+          resultCount: results.length,
+          bookCount: candidates.length
+        });
+      } catch (error) {
+        attempts.push({
+          provider,
+          queryIndex: queryIndex + 1,
+          status: 'error',
+          message: String(error?.message || error).slice(0, 160)
+        });
+      }
+
+      if (uniqueBookCandidates(collected).length >= Math.max(1, Math.min(6, Number(limit) || 6))) break;
+    }
+
+    if (uniqueBookCandidates(collected).length >= Math.max(1, Math.min(6, Number(limit) || 6))) break;
+  }
+
+  return {
+    query: keyword,
+    page,
+    results: uniqueBookCandidates(collected).slice(0, 24),
+    hasNextPage,
+    attempts
+  };
+}
+
 function fizzoCatalogButton(items, page, hasNext, query = '') {
   const rows = items.map((item, index) => ({
     header: 'BOOK ' + String((page - 1) * 6 + index + 1).padStart(2, '0') + ' · PUBLIC SHARE LINK',
@@ -531,20 +616,25 @@ export default {
 
     if (parsed.catalog || !parsed.input) {
       const query = parsed.input.trim();
-      const searchQuery = 'site:www.fizzo.org/page/share/ ' + (query || 'novel populer Indonesia');
+      const searchQuery = query ? 'Fizzo share discovery · ' + query : 'Fizzo public Book ID discovery';
       try {
         await ctx.react('🔎');
         const search = ctx.app.googleSearch || googleSearch;
-        const found = await search(searchQuery, {
-          mode: 'web',
-          provider: 'auto',
-          limit: 20,
+        const found = await discoverFizzoBookCandidates(search, {
+          query,
           page: parsed.page,
-          timeoutMs: 12_000
+          limit: FIZZO_DISCOVERY_PAGE_SIZE,
+          timeoutMs: 9000
         });
-        const candidates = extractFizzoBookCandidates(found.results || []);
-        const pageItems = candidates.slice(0, 6);
-        const hasNext = Boolean(found.meta?.hasNextPage && candidates.length > 0);
+        const candidates = found.results;
+        const pageItems = candidates.slice(0, FIZZO_DISCOVERY_PAGE_SIZE);
+        const hasNext = Boolean(found.hasNextPage && candidates.length > 0);
+        ctx.app.logger.info({
+          page: parsed.page,
+          queryLength: query.length,
+          candidateCount: candidates.length,
+          attempts: found.attempts
+        }, 'Fizzo public multi-provider discovery completed');
         const message = pageItems.length
           ? [
             '*FIZZO NOVEL · BOOK DISCOVERY*',
