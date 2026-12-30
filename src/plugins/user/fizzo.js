@@ -565,7 +565,8 @@ export async function discoverFizzoBookCandidates(search, {
   query = '',
   page = 1,
   limit = FIZZO_DISCOVERY_PAGE_SIZE,
-  timeoutMs = 9000
+  timeoutMs = 9000,
+  providers = FIZZO_DISCOVERY_PROVIDERS
 } = {}) {
   if (typeof search !== 'function') throw new TypeError('Fizzo discovery search function is required.');
   const keyword = String(query || '').trim().replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').slice(0, 120);
@@ -589,7 +590,7 @@ export async function discoverFizzoBookCandidates(search, {
     const searchQuery = queries[queryIndex];
     // Run independent engines for the same search pattern together. SearchEngine
     // still applies its per-provider limiter, cache, and circuit breaker.
-    const outcomes = await Promise.allSettled(FIZZO_DISCOVERY_PROVIDERS.map(provider =>
+    const outcomes = await Promise.allSettled(providers.map(provider =>
       search(searchQuery, {
         mode: 'web',
         provider,
@@ -600,7 +601,7 @@ export async function discoverFizzoBookCandidates(search, {
     ));
 
     outcomes.forEach((outcome, index) => {
-      const provider = FIZZO_DISCOVERY_PROVIDERS[index];
+      const provider = providers[index];
       if (outcome.status === 'rejected') {
         attempts.push({
           provider, queryIndex: queryIndex + 1, status: 'error',
@@ -634,7 +635,7 @@ export async function discoverFizzoBookCandidates(search, {
   };
 }
 
-function fizzoCatalogButton(items, page, hasNext, query = '') {
+function fizzoCatalogButton(items, page, hasNext, query = '', searchOptions = {}) {
   const rows = items.map((item, index) => ({
     header: 'BOOK ' + String((page - 1) * 6 + index + 1).padStart(2, '0') + ' · PUBLIC SHARE LINK',
     title: String(item.title || 'Novel Fizzo').replace(/[\r\n]+/g, ' ').trim().slice(0, 72),
@@ -645,13 +646,13 @@ function fizzoCatalogButton(items, page, hasNext, query = '') {
     header: 'NAVIGATION · PREVIOUS PAGE',
     title: '← Halaman sebelumnya',
     description: 'Kembali ke halaman ' + (page - 1) + '.',
-    id: '.fizzo ' + (query || 'list') + ' --page ' + (page - 1)
+    id: '.fizzo search ' + (query || 'novel') + ' --page ' + (page - 1) + ' --pages ' + (searchOptions.pages || 2) + ' --provider ' + (searchOptions.provider || 'auto')
   });
   if (hasNext) rows.push({
     header: 'NAVIGATION · NEXT PAGE',
     title: 'Halaman berikutnya →',
     description: 'Lanjutkan pencarian pada halaman ' + (page + 1) + '.',
-    id: '.fizzo ' + (query || 'list') + ' --page ' + (page + 1)
+    id: '.fizzo search ' + (query || 'novel') + ' --page ' + (page + 1) + ' --pages ' + (searchOptions.pages || 2) + ' --provider ' + (searchOptions.provider || 'auto')
   });
   return {
     name: 'single_select',
