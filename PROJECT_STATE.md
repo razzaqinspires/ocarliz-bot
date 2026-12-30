@@ -961,3 +961,60 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added a geometry regression test validating all three lanes remain inside the supplied panel and do not overlap.
 - Changed files: `src/services/profile-card-renderer.js`, `test/profile-card-renderer.test.js`.
 - Verification pending: run `npm run check`, `npm test`, inspect CI for the exact final commit, then confirm visual rendering on Termux/WhatsApp. The screenshot is a reference, but pixel-level verification still requires a generated runtime card from the deployed assets.
+
+
+## Fizzo Novel curated library, public index scraper, and internal remake metadata — 30 December 2026
+
+### User-facing attribution policy
+- Fizzo remake/source attribution is represented only by `FIZZO_REMAKE_METADATA` in `src/providers/fizzo-novel/public-index/index.js`, with `visibility: 'internal-only'`.
+- Do not render the internal source/remake attribution in WhatsApp messages, native-flow labels/descriptions, quick replies, command menus, Canvas/PNG cards, website HTML/CSS/JS, captions, or command output.
+- Regression tests scan the visible Fizzo command renderer, Canvas renderer section, web page, and web client for internal attribution strings. Separate metadata test confirms the internal metadata values and visibility policy.
+
+### Curated Fizzo library
+- `assets/fizzo/fizzo-curated-catalog.json` remains the source of truth for 21 manually supplied Book IDs and titles in seven categories. Every entry has a validated HTTPS share URL whose `bid` matches the numeric Book ID.
+- `src/services/fizzo-curated-catalog.js` validates category IDs, titles, unique Book IDs, share host/path, and pagination. The first/last page uses a six-book page size.
+- `src/plugins/user/fizzo.js` now exposes the stable local search action `.fizzo catalog search <keyword> [--page n]`, matching title, Book ID, and category names without requiring an external search provider.
+- The default `.fizzo` opens the curated Library home. Its interactive button list includes:
+  - Browse the seven categories.
+  - View all 21 curated titles and Book IDs.
+  - Search the saved curated library.
+  - Search public Fizzo share pages.
+  - Open Chapter ID guidance and the command guide.
+- Each native `single_select` section has a populated `highlight_label`. Book rows show title plus Book ID and open the canonical `.fizzo <book_id>` detail flow. Category/all/search result rows preserve filters during Previous/Next pagination.
+- Fizzo home Canvas is an overview card (one visual page); it no longer implies a second page when the card itself is not paginated. The SVG icon shell and 1600 × 900 landscape Canvas renderer remain used for home, categories, curated results, public search, detail, and chapter lists.
+
+### Public-index scraping provider
+- Added the provider intake record at `src/providers/fizzo-novel/public-index/INTAKE.md`. The ESM DDG HTML/Lite provider is deliberately separate from the existing Rin imup metadata/chapter-preview provider.
+- The user-supplied CommonJS/HTML-scraping sample was adapted into the project's ESM and built-in Node Fetch conventions. No new Axios or Cheerio dependency was added.
+- `src/providers/fizzo-novel/public-index/index.js` parses DDG HTML and Lite result pages and extracts title, description/snippet, canonical Fizzo share URL, and numeric Book ID. It normalizes DDG redirect URLs and HTML-escaped values before domain validation.
+- Safety/limits: maximum five index pages, bounded delay (minimum 1,200 ms), bounded timeout, maximum 1.5 MB response body, and maximum 60 deduplicated results. Share-page verification follows only a bounded redirect chain while staying on official HTTPS Fizzo hosts.
+- Auto fallback to DDG Lite now covers ordinary DDG HTML failures and empty result pages. HTTP 202/403/429 and anti-bot/CAPTCHA challenges stop the DDG flow without attempting to bypass the challenge or switching endpoints.
+- The public-index search is an index of discoverable public share pages, not Fizzo's private/internal catalogue; its results can be incomplete, delayed, region-dependent, or absent. The 21 curated books remain available independently of public index availability.
+- Chapter detail and Chapter ID previews still use the existing Rin imup provider. The provider exposes public book metadata, chapter titles, and `item_id`; it does not expose a verified chapter-body endpoint. Full reading remains on the official Fizzo share page/app; OCARLIZ does not download or reproduce chapter text.
+
+### Fizzo Studio website
+- `/fizzo` now includes an explicit mode toggle to build either `.fizzo search <keyword>` for public web discovery or `.fizzo catalog search <keyword>` for the saved 21-book library.
+- A keyword in curated mode cannot be combined with Chapter ID mode or a Book ID/share URL. Book ID/share input still opens detail or Chapter ID list mode.
+- The web page reads the same validated curated catalog JSON, displays title and Book ID, supports category/title/ID filters and Copy Book ID, and opens only official Fizzo share links.
+- Website copy describes public metadata and official-app reading; it does not claim the integration is a full chapter reader.
+
+### Changed files
+- `src/plugins/user/fizzo.js`
+- `src/providers/fizzo-novel/public-index/index.js`
+- `src/providers/fizzo-novel/public-index/INTAKE.md`
+- `src/providers/fizzo-novel/rin-imup/README.md`
+- `src/web/public/fizzo.html`
+- `src/web/public/fizzo.js`
+- `test/fizzo-command.test.js`
+- `test/fizzo-curated-catalog.test.js`
+- `test/fizzo-public-index.test.js`
+- `test/fizzo-web.test.js`
+
+### Verification
+- GitHub Actions run #52720460918 for code/docs commit `50e205b0a9ee3f4dc0b642d88f9d5c370a12e9c7` completed SUCCESS.
+- `npm run check`: 143/143 JavaScript files passed.
+- `npm test`: 378 tests passed; 0 failed.
+- Isolated NEXORA suite: 150/150 passed.
+- OCARLIZ Engine Python source validation: passed.
+- Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- Remaining runtime checks: Android Termux/WhatsApp rendering of the landscape Canvas and native `highlight_label`, live DDG HTML/Lite availability/rate-limits, Fizzo metadata endpoint compatibility, Copy Book ID/Chapter ID, and official-app handoff. CI uses mocked search responses and does not prove live third-party availability or WhatsApp device rendering.
