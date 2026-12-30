@@ -878,3 +878,66 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source validation: passed.
 - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - Remaining runtime verification: native-flow `highlight_label` rendering on WhatsApp Android, real public Fizzo title-search yield across providers, Fizzo upstream compatibility, actual Book ID/Chapter ID copy behavior, and official-app handoff must still be smoke-tested in Termux/WhatsApp. Mocked CI does not verify live provider availability or WhatsApp device rendering.
+
+
+## Loadout single-message equipped selection, asset-driven Store, and Fizzo discovery — 30 December 2026
+
+### Loadout / single-message response
+- Root cause of duplicate messages: `src/plugins/user/loadout.js` set `hdImage: true` on equip, reset, font update, and inventory responses. The shared command sender intentionally sends a standard image, a separate associated HD image, then an interactive list. This is useful for HD preview flows but violates the Loadout requirement for a single combined response.
+- Removed the HD-copy request from all Loadout response branches. Loadout now uses the common interactive image header and one native-flow relay for each equip/reset/font/inventory response. The image, result text, and list are attached to the same message; the common helper retains its existing HD-copy behavior for other features.
+- Reworked the Loadout selection list into two explicitly labeled sections:
+  - `CURRENTLY EQUIPPED` / `CURRENTLY EQUIPPED · ACTIVE`: shows the equipped SKU and marks it with a check. The action opens `.profile`.
+  - `OWNED SKINS · EQUIPMENT` / `OWNED SKINS · SELECT TO EQUIP`: lists the other owned skins on the current five-item page, with dotted `.loadout equip <SKU>` actions.
+- The same list is included after `.loadout equip` and `.loadout reset`, not only the inventory view. Pagination Quick Replies remain focused on previous/next pages when multiple pages exist.
+- Restored the row builder after an initial CI failure showed that the helper had been accidentally removed during the section split.
+
+### Store catalogue and asset manifests
+- Store home category descriptions now derive asset counts and formats from `ctx.app.store.catalog()`, which is backed by the installed physical asset scan. The summary reports the actual total instead of hard-coded category counts.
+- Current verified repository asset inventory:
+  - Type 1: 23 PNG.
+  - Type 2: 23 PNG.
+  - Type 3: 26 GIF with 26 poster PNG files.
+  - Type 4: 1 GIF prototype.
+  - Type 5: 1 GIF prototype.
+  - Total Store entries: 74 physical profile skins.
+- Type 4 and Type 5 remain explicitly labeled as prototypes with one installed item each. Their counts are not inflated.
+- Fixed both `assets/profile/type2/catalog_type2.json` and `catalog_type2_qhd.json`: removed the stale `_QHD` filename suffix so manifest entries match the 23 PNG files physically stored in `assets/profile/type2/`.
+- Added `assets/profile/type4/catalog_type4.json` and `assets/profile/type5/catalog_type5.json` to describe the single actual prototype GIF in each directory.
+- Added `test/profile-skin-catalog.test.js` to verify the physical counts, manifest/file correspondence, and Type 4/5 prototype cardinality.
+
+### Fizzo public Book ID directory
+- The team provider remains the source for book detail and preview chapter titles / `item_id` values. It does not expose chapter body text or a documented full-text reading endpoint; the supported read action continues to hand off to the official Fizzo share page/app. No unverified chapter endpoint or alternate app-platform API was introduced.
+- `src/plugins/user/fizzo.js` discovery is now broader:
+  - Keyword search tries domain-scoped, quoted share-page, and `inurl:page/share/` query patterns.
+  - Default discovery uses three general public share-page patterns instead of a single generic phrase.
+  - Google, DuckDuckGo, and Bing are queried explicitly for each pattern. Results are merged, deduplicated by numeric Book ID, and then restricted to HTTPS `fizzo.org` / `www.fizzo.org` URLs with exact `/page/share/` path and a numeric `bid` or `book_id`.
+  - Candidate extraction checks URL/link/display URL and snippet/content fields; HTML-escaped ampersands, JSON-escaped slashes, and common Google/DDG redirect parameters are normalized before validation.
+  - Search attempts are retained as structured diagnostics without logging message contents or arbitrary scraped page payloads.
+- Search result selection continues to show title and Book ID. A selected Book ID opens the provider-validated detail card, Copy Book ID action, and chapter list. Chapter entries continue to show their title and Chapter ID, with copy action and official Fizzo app handoff.
+- Empty result pages no longer discard pagination: if a public search provider indicates more index results, the list provides a Next Page row even when the current page contains no validated Fizzo Book ID. A later empty page still provides Previous Page navigation.
+- Fizzo page card copy now distinguishes page index from a known total; it says whether more results are available or the current index reports the last page.
+- Public index search is not a Fizzo catalogue API. Results remain limited to share pages indexed by search providers and can be incomplete, delayed, regional, or absent. The feature is designed to surface discoverable Book IDs, not to guarantee all books in Fizzo's library.
+
+### Changed files
+- `src/plugins/user/loadout.js`
+- `src/plugins/user/store.js`
+- `src/plugins/user/fizzo.js`
+- `assets/profile/type2/catalog_type2.json`
+- `assets/profile/type2/catalog_type2_qhd.json`
+- `assets/profile/type4/catalog_type4.json`
+- `assets/profile/type5/catalog_type5.json`
+- `test/loadout-pagination.test.js`
+- `test/player-store-navigation.test.js`
+- `test/profile-skin-catalog.test.js`
+- `test/fizzo-command.test.js`
+
+### Verification
+- GitHub Actions run #52691409880 for exact code commit `cbad0247639a0ed975f3bc5df9596fb48c2f542e` completed SUCCESS.
+- `npm ci`: passed.
+- `npm run check`: 141/141 JavaScript files passed.
+- `npm test`: 355 tests passed; 0 failed.
+- Isolated NEXORA suite: 150/150 passed.
+- OCARLIZ Engine Python source validation: passed.
+- Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- Remaining runtime verification: Termux/WhatsApp must confirm actual single-bubble image+native-flow rendering, active-skin section rendering, Store counts after the local asset installer, and live indexed Fizzo title-search yield / Book ID copy / Chapter ID copy / official-app handoff. CI uses fixture results for web discovery and does not prove current external search-provider availability.
+- Profile Canvas text-coordinate correction remains pending the annotated profile screenshot; no coordinates were changed speculatively.
