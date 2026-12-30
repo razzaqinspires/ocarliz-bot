@@ -34,13 +34,13 @@
   <div class="cards">
     <article><div class="number">05</div><h3>Standard tag all</h3><code>.tagall [pesan]</code><p>Menampilkan mention peserta secara individual.</p><button data-copy=".tagall">Copy command</button></article>
     <article><div class="number">06</div><h3>Compact @semua</h3><code>.tagallv2</code><p>Label yang terlihat adalah <b>@semua</b>. Notifikasi menggunakan metadata mention anggota, bukan tag khusus tingkat platform.</p><button data-copy=".tagallv2">Copy command</button></article>
-    <article class="wide"><div class="number">07</div><h3>Private message fan-out</h3><code>.tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2</code><p>Setiap target menerima DM terpisah. Pesan tidak diposting ke grup, dan anggota lain tidak menerima DM milik target tersebut. Maksimal 10 target per operasi.</p><button data-copy=".tagallv3 @tag1|pesan pribadi 1; @tag2|pesan pribadi 2">Copy format</button></article>
+    <article class="wide"><div class="number">07</div><h3>Private delivery session</h3><code>.tagallv3 @tag1 @tag2</code><p>Pilih penerima saja di grup. Setelah session ID dibuat, buka DM bot dan kirim tiap pesan secara terpisah: <code>.tagallv3 &lt;session_id&gt; &lt;slot&gt;|&lt;pesan&gt;</code>. Maksimal 10 target, masa sesi 10 menit, dan setiap slot hanya dapat dikirim sekali.</p><button data-copy=".tagallv3 @tag1 @tag2">Copy group stage</button></article>
   </div>
 </section>
 <section class="notice">
   <div class="eyebrow">PRIVACY BOUNDARY</div>
   <h2>Private means private DM.</h2>
-  <p>WhatsApp tidak menyediakan cara agar satu pesan di grup hanya terlihat oleh satu anggota sambil menyembunyikannya dari anggota lain. Fitur personalisasi pesan menggunakan pengiriman direct message terpisah kepada target yang dipilih. Ringkasan grup hanya menampilkan jumlah pengiriman berhasil dan gagal, bukan isi pesan atau daftar penerima.</p>
+  <p>WhatsApp tidak menyediakan cara agar satu pesan di grup hanya terlihat oleh satu anggota sambil menyembunyikannya dari anggota lain. Pilih penerima tanpa isi pesan di grup, lalu kirim setiap isi pesan hanya melalui DM bot. Bot memvalidasi ulang pemilik sesi, status admin, dan keanggotaan target. Konfirmasi pengiriman hanya dikirim ke DM admin pemilik sesi; isi pesan dan identitas penerima tidak ditampilkan di grup.</p>
 </section>
 </main>
 <footer><span>© <span id="year"></span> OCARLIZ BOT</span><span>GROUP OPERATIONS · PERMISSION-GATED</span><a href="/">Back to Control Center ↑</a></footer>
