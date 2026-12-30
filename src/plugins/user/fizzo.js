@@ -884,6 +884,7 @@ export default {
       let ddgResults = { items: [], hasNextPage: false, blocked: false, error: null, attempts: [] };
 
       try {
+        const publicIndex = ctx.app.fizzoPublicIndex || PUBLIC_INDEX;
         if (['auto', 'google', 'bing', 'ddg'].includes(parsed.provider)) {
           const providers = parsed.provider === 'auto'
             ? ['google', 'ddg', 'bing']
@@ -897,7 +898,7 @@ export default {
           });
         }
         if (['auto', 'ddg', 'ddg-html', 'ddg-lite'].includes(parsed.provider)) {
-          ddgResults = await PUBLIC_INDEX.search(query, {
+          ddgResults = await publicIndex.search(query, {
             pages: parsed.pages,
             delayMs: parsed.delayMs,
             timeoutMs: 15000,
@@ -934,7 +935,7 @@ export default {
       if (parsed.verify && candidates.length) {
         const verified = [];
         for (const item of candidates.slice(0, 6)) {
-          try { verified.push(await PUBLIC_INDEX.verifySharePage({ ...item, url: item.shareUrl })); }
+          try { verified.push(await publicIndex.verifySharePage({ ...item, url: item.shareUrl })); }
           catch { verified.push(item); }
         }
         const verifiedMap = new Map(verified.map(item => [item.bookId, item]));
