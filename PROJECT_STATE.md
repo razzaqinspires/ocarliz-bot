@@ -1035,3 +1035,18 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source validation passed. Python foundation suite: 9 tests run, 8 passed and 1 skipped because the optional PyTorch training extra is not installed.
 - Two earlier intermediate CI attempts failed only on the new PN JID display assertion; the suffix-normalization implementation was corrected, PN/LID distinction was added, and the final CI run above passed.
 - Termux image generation and WhatsApp visual inspection remain pending; CI does not verify the final visual appearance on a connected device.
+
+
+## Owner CLI safe shell syntax expansion — 30 December 2026
+
+- Root cause: src/services/owner-cli.js rejected shell metacharacters before parsing commands. This blocked quoted echo labels and grep -E patterns containing | in owner diagnostics.
+- Expanded the Owner CLI into a constrained shell-like parser while retaining spawn with shell:false and executable allowlists.
+- Supported syntax: single/double quotes, escaped characters, &&, ; sequential chaining, pipelines (|), safe input/output redirection (<, >, >>), 2>&1, $HOME/$PWD, backtick command substitution, and $(...) substitution. Substitution is limited to one read-only allowlisted command per expression and at most two nesting levels.
+- Added bounded read-only Git commands for current branch, HEAD, and short status, plus safe echo, cat, grep, head, tail, and wc. Git fetch/pull remain restricted to origin and fast-forward-only pulls.
+- Paths remain rooted inside the repository. Dotfiles, .env, config.local.js, node_modules, Git internals, database/runtime directories, sessions, auth material, backups, secrets, and symlink targets are not accessible through file operations. > refuses to overwrite an existing file; >> appends without truncation.
+- Background execution (&), ||, arbitrary executable names, shell evaluation, and unrestricted environment-variable expansion remain blocked. Commands continue to use direct process spawning without a shell.
+- Increased batch capacity from 8 to 12 steps for a complete labelled diagnostic report in one WhatsApp message.
+- Changed files: src/services/owner-cli.js, src/plugins/owner/safeconsole.js, test/owner-cli.test.js, PROJECT_STATE.md.
+- Added regression coverage for the exact requested diagnostic block, quoted pipe characters, pipelines, redirects, substitutions, and Git diagnostic allowlisting.
+- Verification pending: npm run check, npm test, exact-commit GitHub Actions inspection, and a private-chat Termux smoke test. No Git pull, restart, repository data write, or secret-file access was performed by this implementation.
+
