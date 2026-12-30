@@ -69,7 +69,10 @@ function createContext({ prefix = '.', args = [] } = {}) {
 function rowsOf(message) {
   const button = message.options.nativeButtons?.find(item => item.name === 'single_select');
   assert.ok(button, 'expected a native single-select button');
-  return JSON.parse(button.buttonParamsJson).sections.flatMap(section => section.rows || []);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.ok(params.sections.length > 0);
+  assert.ok(params.sections.every(section => typeof section.highlight_label === 'string' && section.highlight_label.trim()));
+  return params.sections.flatMap(section => section.rows || []);
 }
 
 test('payment home menu exposes all settings as button actions', async () => {
