@@ -67,8 +67,8 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
   assert.deepEqual(rows.map(row => row.id), ['.store', '.premium', '.rpg']);
   assert.deepEqual(rows.map(row => row.title), ['Store Game', 'Premium & Membership', 'RPG World']);
   for (const row of rows) {
-    assert.ok(row.title.startsWith('.'));
-    assert.equal(row.id, row.title);
+    assert.ok(row.id.startsWith('.'));
+    assert.ok(row.title.length > 3);
     assert.ok(row.description.length > 12);
     assert.ok(row.header.length > 4);
   }
