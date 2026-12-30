@@ -47,6 +47,7 @@
       <label for="book-input">Keyword, Book ID or Fizzo share link</label>
       <input id="book-input" name="book" type="text" autocomplete="off" spellcheck="false" placeholder="contoh: romance fantasy atau 7715522812051455230">
       <p class="hint">Keyword mencari indeks share publik. Book ID atau link share membuka detail novel secara langsung.</p>
+      <label class="toggle curated-mode"><input id="curated-mode" type="checkbox"><span class="toggle-ui"></span><span><b>Search saved 21-book library</b><small>Cari judul, Book ID, atau kategori di katalog pilihan internal.</small></span></label>
       <div class="mode-row">
         <label class="toggle"><input id="chapters-mode" type="checkbox"><span class="toggle-ui"></span><span><b>Chapter ID List</b><small>Judul bab, Chapter ID, CTA Copy, dan handoff baca resmi.</small></span></label>
         <div class="limit-field"><label for="chapter-limit">Preview limit</label><select id="chapter-limit" disabled><option value="5">5 titles</option><option value="10" selected>10 titles</option><option value="15">15 titles</option><option value="23">23 titles · maximum</option></select></div>
@@ -57,7 +58,7 @@
     </form>
     <aside class="guide panel">
       <div class="guide-icon">✦</div><p class="eyebrow">ONE COMMAND · FOUR ENTRY POINTS</p><h3>Discover.<br>Select. Read.</h3>
-      <div class="guide-item"><span>01</span><div><b>Curated library</b><p>.fizzo catalog membuka tujuh kategori, dan .fizzo catalog all menampilkan seluruh judul serta Book ID.</p></div></div>
+      <div class="guide-item"><span>01</span><div><b>Curated library</b><p>.fizzo catalog membuka tujuh kategori, .fizzo catalog all menampilkan seluruh judul, dan .fizzo catalog search <keyword> mencari di daftar kurasi.</p></div></div>
       <div class="guide-item"><span>02</span><div><b>Public discovery</b><p>.fizzo search mencari judul atau tema di halaman share Fizzo yang terindeks.</p></div></div>
       <div class="guide-item"><span>03</span><div><b>Book and chapter IDs</b><p>Pilih buku untuk membuka detail, daftar judul bab preview, dan CTA Copy untuk Book ID maupun Chapter ID.</p></div></div>
       <div class="guide-item"><span>04</span><div><b>Read on Fizzo</b><p>Isi chapter tidak disalin ke bot. Buka link resmi dan lanjutkan membaca di aplikasi Fizzo.</p></div></div>
