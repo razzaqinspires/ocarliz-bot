@@ -86,3 +86,19 @@ test('Menfess help includes a landscape card and complete list highlight label',
   assert.ok(params.sections[0].highlight_label);
   assert.equal(params.sections[0].rows.length, 4);
 });
+
+
+test('Menfess keeps the session and warns against resend when transport outcome is ambiguous', async () => {
+  const f = fixture({ args: ['send', '6282222222222', 'Possible delivery message'] });
+  f.ctx.sock.sendMessage = async (jid, content) => {
+    f.deliveries.push({ jid, content });
+    throw new Error('Connection Closed after relay');
+  };
+  await menfess.execute(f.ctx);
+  assert.equal(f.deliveries.length, 1);
+  assert.equal(f.sessions.size, 1);
+  assert.equal([...f.sessions.values()][0].status, 'active');
+  assert.match(f.replies[0].text, /Status pengiriman belum dapat dipastikan/);
+  assert.match(f.replies[0].text, /Jangan kirim ulang dahulu/);
+  assert.doesNotMatch(JSON.stringify(f.logs), /Possible delivery message/);
+});
