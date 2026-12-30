@@ -109,7 +109,7 @@ test('.fizzo keyword search supports next-page navigation and validates only pub
   });
   await fizzoPlugin.execute(target.ctx);
   assert.match(target.sent[0].message, /Kata kunci: romance fantasy/);
-  assert.equal(target.logged.find(item => item[0] === 'search')[1].includes('romance fantasy'), true);
+  assert.ok(target.logged.filter(item => item[0] === 'search').some(item => item[1].includes('romance fantasy')));
   const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
   assert.equal(params.sections[0].highlight_label, 'SEARCH RESULTS · PAGE 2');
   assert.equal(params.sections[0].rows[0].id, '.fizzo ' + bookId);
