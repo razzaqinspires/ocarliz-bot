@@ -259,6 +259,35 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
 
 
 
+export function getPlayerIdentityTextLayout(slot) {
+  const x = Number(slot?.x) || 0;
+  const y = Number(slot?.y) || 0;
+  const width = Number(slot?.width || slot?.w) || 0;
+  const height = Number(slot?.height || slot?.h) || 0;
+  const inset = Math.min(28, width * 0.035);
+  const usableX = x + inset;
+  const usableWidth = Math.max(0, width - inset * 2);
+  const weights = [0.46, 0.27, 0.27];
+  let cursor = usableX;
+  const lanes = weights.map((weight, index) => {
+    const laneWidth = index === weights.length - 1
+      ? usableX + usableWidth - cursor
+      : usableWidth * weight;
+    const lane = {
+      x: cursor,
+      width: laneWidth,
+      labelY: y + height * 0.57,
+      valueY: y + height * 0.78
+    };
+    cursor += laneWidth;
+    return lane;
+  });
+  return {
+    title: { x: x + width / 2, y: y + height * 0.19, width: usableWidth },
+    lanes
+  };
+}
+
 function drawType2(ctx, p, coords, avatarImage) {
   const r = coords.regions || {};
   const safe = coords.text_safe_areas || {};
@@ -348,8 +377,37 @@ function drawType2(ctx, p, coords, avatarImage) {
   ];
   details.forEach((entry, index) => {
     const slot = secondary[index] || r.secondary_cards?.[index];
-    if (slot) card(ctx, slot, entry[0], entry[1], '#79DDF2', {
-      safe: true, titleSize: 19, lineSize: 17, lineGap: 24
+    if (!slot) return;
+    if (entry[0] !== 'PLAYER IDENTITY') {
+      card(ctx, slot, entry[0], entry[1], '#79DDF2', {
+        safe: true, titleSize: 19, lineSize: 17, lineGap: 24
+      });
+      return;
+    }
+
+    // The wide Player Identity plate has three visual lanes separated by
+    // decorative dividers. Keep each value in its own lane instead of
+    // stacking all three strings beneath the title.
+    const layout = getPlayerIdentityTextLayout(slot);
+    text(ctx, 'PLAYER IDENTITY', layout.title.x, layout.title.y, {
+      size: 19, color: '#79DDF2', maxWidth: layout.title.width,
+      align: 'center', weight: '700'
+    });
+    const identityValues = [
+      { label: 'SKIN TIER', value: p.skinTier || 'STARTER' },
+      { label: 'PREMIUM TIME', value: p.premiumRemaining || '—' },
+      { label: 'PREMIUM UNTIL', value: p.premiumExpiry || '—' }
+    ];
+    identityValues.forEach((item, lane) => {
+      const area = layout.lanes[lane];
+      text(ctx, item.label, area.x + area.width / 2, area.labelY, {
+        size: 13, color: '#9BC9DC', maxWidth: area.width - 18,
+        align: 'center', weight: '600'
+      });
+      text(ctx, item.value, area.x + area.width / 2, area.valueY, {
+        size: 16, color: '#F3F7FF', maxWidth: area.width - 18,
+        align: 'center', weight: '700'
+      });
     });
   });
 
