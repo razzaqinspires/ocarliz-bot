@@ -13,6 +13,8 @@ test('Fizzo Studio static page is present and exposes one-command input builder'
   assert.match(html, /CTA Copy/);
   assert.match(css, /fizzo-card-shell\.svg/);
   assert.match(js, /kind: 'search'/);
+  assert.ok(js.includes(String.raw`/^\d{10,30}$/`), 'numeric Book IDs must use a digit-class regex');
+  assert.ok(!js.includes(String.raw`/^\\d{10,30}$/`), 'numeric Book ID regex must not match a literal backslash-d sequence');
   assert.match(js, /--list/);
   assert.match(js, /--limit/);
   assert.match(js, /fizzo\.org/);
