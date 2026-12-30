@@ -389,7 +389,7 @@ export async function discoverFizzoBookCandidates(search, {
   timeoutMs = 9000
 } = {}) {
   if (typeof search !== 'function') throw new TypeError('Fizzo discovery search function is required.');
-  const keyword = String(query || '').trim().replace(/[\\r\\n]+/g, ' ').slice(0, 120);
+  const keyword = String(query || '').trim().replace(/[\r\n]+/g, ' ').slice(0, 120);
   const queries = keyword
     ? [
         'site:www.fizzo.org/page/share/ ' + keyword,
