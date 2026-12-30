@@ -30,6 +30,7 @@ export function parseMenfessRecipient(value) {
 export class MenfessService {
   constructor(databases, logger = null) {
     this.sessions = databases.get('menfess-sessions');
+    this.preferences = databases.get('menfess-preferences');
     this.logger = logger;
   }
 
@@ -56,6 +57,8 @@ export class MenfessService {
 
     const now = Date.now();
     await this.pruneExpired(now);
+    const recipientPreferences = this.preferences.get(recipientId, { optOut: false });
+    if (recipientPreferences.optOut === true) throw new Error('Penerima menonaktifkan penerimaan Menfess. Pesan tidak dikirim.');
     const records = this.sessions.values();
     const dailySent = records.filter(item => item?.senderId === senderId && Number(item.createdAt) >= now - 24 * 60 * 60 * 1000).length;
     if (dailySent >= DAILY_SEND_LIMIT) throw new Error('Batas pengiriman tercapai: maksimal 5 sesi baru dalam 24 jam.');
@@ -63,6 +66,8 @@ export class MenfessService {
       item?.recipientId === recipientId && item.status === 'active' && Number(item.expiresAt) > now
     ).length;
     if (activeToRecipient >= 10) throw new Error('Penerima memiliki terlalu banyak sesi aktif. Coba lagi nanti.');
+    const receivedToday = records.filter(item => item?.recipientId === recipientId && Number(item.createdAt) >= now - 24 * 60 * 60 * 1000).length;
+    if (receivedToday >= 10) throw new Error('Batas penerimaan Menfess untuk nomor tujuan tercapai hari ini.');
 
     let id = makeSessionId();
     for (let attempt = 0; this.sessions.has(id) && attempt < 5; attempt++) id = makeSessionId();
@@ -119,6 +124,21 @@ export class MenfessService {
     }
     const next = { ...session, status: 'closed', closedAt: Date.now(), updatedAt: Date.now() };
     await this.sessions.set(session.id, next);
+    return next;
+  }
+
+  getPreferences(userId) {
+    const actorId = cleanActor(userId);
+    if (!actorId) throw new Error('Identitas PN WhatsApp tidak tersedia.');
+    return this.preferences.get(actorId, { optOut: false });
+  }
+
+  async setOptOut(userId, enabled) {
+    const actorId = cleanActor(userId);
+    if (!actorId) throw new Error('Identitas PN WhatsApp tidak tersedia.');
+    const current = this.getPreferences(actorId);
+    const next = { ...current, optOut: Boolean(enabled), updatedAt: Date.now() };
+    await this.preferences.set(actorId, next);
     return next;
   }
 
