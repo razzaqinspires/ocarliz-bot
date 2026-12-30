@@ -243,7 +243,7 @@ function helpText(prefix = '.') {
     '',
     'Pencarian publik hanya dapat menemukan halaman share yang terindeks.',
     'Isi chapter dibaca melalui aplikasi resmi Fizzo.'
-  ].join('\\n');
+  ].join('\n');
 }
 
 
@@ -843,7 +843,7 @@ export default {
           'Masukkan minimal dua karakter setelah `.fizzo catalog search`.',
           'Pencarian memeriksa judul, Book ID, dan nama kategori pada 21 judul kurasi.',
           'Contoh: `.fizzo catalog search Terikat Obsesimu`'
-        ].join('\\n'), {
+        ].join('\n'), {
           mode: 'curated', title: 'SEARCH CURATED LIBRARY', items: [],
           nativeButtons: [menuButton()],
           quickReplies: [{ text: 'All 21 Books', id: '.fizzo catalog all' }]
@@ -865,7 +865,9 @@ export default {
           : 'Seluruh judul pilihan Fizzo';
       return renderAndReply([
         '*FIZZO LIBRARY · BOOK DIRECTORY*',
-        'Kategori: ' + categoryTitle,
+        parsed.view === 'curated-search'
+          ? 'Pencarian katalog: ' + parsed.catalogQuery
+          : 'Kategori: ' + categoryTitle,
         'Halaman: ' + pageData.page + '/' + pageData.pageCount,
         'Judul ditemukan: ' + pageData.total,
         '',
@@ -903,7 +905,7 @@ export default {
         'Contoh: .fizzo search romance fantasy',
         '',
         'Pencarian memeriksa halaman share publik yang terindeks. Untuk daftar 21 judul pilihan, buka .fizzo catalog.'
-      ].join('\\n'), {
+      ].join('\n'), {
         mode: 'catalog',
         title: 'SEARCH PUBLIC FIZZO',
         nativeButtons: [menuButton()],
@@ -1268,7 +1270,7 @@ export default {
               '',
               'Metadata lengkap belum dapat diambil dari Fizzo saat ini. Book ID dan tautan share resmi tetap tersedia.',
               'Kirim .fizzo ' + book.bookId + ' --list untuk mencoba daftar chapter preview.'
-            ].join('\\n'), {
+            ].join('\n'), {
               mode: 'detail',
               title: book.title,
               category: book.categoryTitle,
