@@ -96,7 +96,11 @@ export class MenfessService {
   async recordDelivery(id, actor) {
     const session = this.getSession(id);
     const actorId = cleanActor(actor);
-    if (!session || session.status !== 'active' || Number(session.expiresAt) <= Date.now()) {
+    if (!session || session.status !== 'active') {
+      throw new Error('Sesi Menfess tidak ditemukan atau sudah kedaluwarsa.');
+    }
+    if (Number(session.expiresAt) <= Date.now()) {
+      await this.sessions.set(session.id, { ...session, status: 'expired', expiredAt: Date.now(), updatedAt: Date.now() });
       throw new Error('Sesi Menfess tidak ditemukan atau sudah kedaluwarsa.');
     }
     if (![session.senderId, session.recipientId].includes(actorId)) {
@@ -119,6 +123,10 @@ export class MenfessService {
     const session = this.getSession(id);
     const actorId = cleanActor(actor);
     if (!session || session.status !== 'active') throw new Error('Sesi aktif tidak ditemukan.');
+    if (Number(session.expiresAt) <= Date.now()) {
+      await this.sessions.set(session.id, { ...session, status: 'expired', expiredAt: Date.now(), updatedAt: Date.now() });
+      throw new Error('Sesi sudah kedaluwarsa.');
+    }
     if (![session.senderId, session.recipientId].includes(actorId)) {
       throw new Error('Hanya peserta sesi yang dapat menutup percakapan.');
     }
