@@ -59,11 +59,13 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
   const button = sentOptions.nativeButtons.find(item => item.name === 'single_select');
   assert.ok(button, 'Menu must expose its native command selector');
   const params = JSON.parse(button.buttonParamsJson);
-  assert.equal(params.sections.length, 3);
-  assert.deepEqual(params.sections.map(section => section.highlight_label), ['CORE', 'POPULAR', 'QUICK GUIDE']);
+  assert.equal(params.sections.length, 1);
+  assert.deepEqual(params.sections.map(section => section.highlight_label), ['THREE CORE DESTINATIONS']);
   assert.ok(params.sections.every(section => section.highlight_label.trim().length > 0));
   const rows = params.sections.flatMap(section => section.rows || []);
-  assert.equal(rows.length, 10);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map(row => row.id), ['.store', '.premium', '.rpg']);
+  assert.deepEqual(rows.map(row => row.title), ['Store Game', 'Premium & Membership', 'RPG World']);
   for (const row of rows) {
     assert.ok(row.title.startsWith('.'));
     assert.equal(row.id, row.title);
