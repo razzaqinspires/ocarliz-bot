@@ -941,3 +941,15 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - Remaining runtime verification: Termux/WhatsApp must confirm actual single-bubble image+native-flow rendering, active-skin section rendering, Store counts after the local asset installer, and live indexed Fizzo title-search yield / Book ID copy / Chapter ID copy / official-app handoff. CI uses fixture results for web discovery and does not prove current external search-provider availability.
 - Profile Canvas text-coordinate correction remains pending the annotated profile screenshot; no coordinates were changed speculatively.
+
+
+### Final asset-manifest alignment and verification — 30 December 2026
+- Type 4 and Type 5 prototype manifest IDs now match the exact IDs returned by `listProfileSkins()` after the physical filename prefix is removed (`01_arcanum_sovereign`). Added a test assertion to prevent the manifest and Loadout resolver from diverging again.
+- Final verified code/test commit: `3f1f4278bfbae84d75febf69edb9cefadee6c40e`.
+- GitHub Actions run #52692048819 for that exact commit completed SUCCESS:
+  - `npm run check`: 141/141 JavaScript files passed.
+  - `npm test`: 355/355 passed, 0 failed.
+  - Isolated NEXORA suite: 150/150 passed.
+  - OCARLIZ Engine Python source validation: passed.
+  - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- The profile Canvas coordinate/layout correction remains intentionally unmodified until the annotated reference image is attached; existing coordinates are not guessed or overwritten.
