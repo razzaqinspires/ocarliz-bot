@@ -18,6 +18,14 @@ const GENERIC_TITLES = new Set([
 ]);
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
+function parseRetryAfter(value, now = Date.now()) {
+  if (value === null || value === undefined || value === '') return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 60 * 60_000);
+  const date = Date.parse(String(value));
+  return Number.isFinite(date) ? Math.max(0, Math.min(date - now, 60 * 60_000)) : null;
+}
+
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
 }
@@ -30,7 +38,7 @@ function decodeHtml(value) {
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&nbsp;/gi, ' ')
-    .replace(/&#(\\d+);/g, (_, number) => {
+    .replace(/&#(\d+);/g, (_, number) => {
       const code = Number(number);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
     })
@@ -41,19 +49,19 @@ function decodeHtml(value) {
 }
 
 function normalizeText(value, max = 300) {
-  return decodeHtml(String(value ?? '').replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+  return decodeHtml(String(value ?? '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]*>/g, ' '))
-    .replace(/[\\r\\n\\t]+/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
 }
 
 function attributes(openTag) {
   const output = {};
-  const source = String(openTag || '').replace(/^<\\/?[a-z0-9:-]+/i, '').replace(/\\/?\\s*>$/, '');
-  const pattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g;
+  const source = String(openTag || '').replace(/^<\/?[a-z0-9:-]+/i, '').replace(/\/?\s*>$/, '');
+  const pattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
   let match;
   while ((match = pattern.exec(source))) {
     output[match[1].toLowerCase()] = decodeHtml(match[2] ?? match[3] ?? match[4] ?? '');
@@ -62,12 +70,13 @@ function attributes(openTag) {
 }
 
 function hasClass(openTag, className) {
-  const classes = String(attributes(openTag).class || '').split(/\\s+/);
+  const classes = String(attributes(openTag).class || '').split(/\s+/);
   return classes.includes(className);
 }
 
 function findTagBlocks(source, tagName, className = '') {
   const html = String(source || '');
+  const normalizedTag = String(tagName).toLowerCase();
   const opening = new RegExp('<' + tagName + '\\b[^>]*>', 'gi');
   const token = new RegExp('<\\/?' + tagName + '\\b[^>]*>', 'gi');
   const blocks = [];
@@ -75,32 +84,30 @@ function findTagBlocks(source, tagName, className = '') {
   while ((open = opening.exec(html))) {
     if (className && !hasClass(open[0], className)) continue;
     const start = open.index;
+    if (VOID_TAGS.has(normalizedTag) || /\/\\s*>$/.test(open[0])) {
+      blocks.push({ html: open[0], openTag: open[0], start, end: opening.lastIndex });
+      continue;
+    }
     let depth = 1;
     token.lastIndex = opening.lastIndex;
     let current;
     let end = -1;
     while ((current = token.exec(html))) {
-      const closing = /^<\\//.test(current[0]);
-      const selfClosing = /\\/\\s*>$/.test(current[0]);
+      const closing = /^<\//.test(current[0]);
+      const selfClosing = /\/\s*>$/.test(current[0]);
       if (closing) depth--;
-      else if (!selfClosing && !VOID_TAGS.has(tagName.toLowerCase())) depth++;
+      else if (!selfClosing && !VOID_TAGS.has(normalizedTag)) depth++;
       if (depth === 0) {
         end = token.lastIndex;
         break;
       }
     }
     if (end < 0) continue;
-    blocks.push({
-      html: html.slice(start, end),
-      openTag: open[0],
-      start,
-      end
-    });
+    blocks.push({ html: html.slice(start, end), openTag: open[0], start, end });
     opening.lastIndex = end;
   }
   return blocks;
 }
-
 function firstTagBlock(source, tagName, className) {
   return findTagBlocks(source, tagName, className)[0] || null;
 }
@@ -110,8 +117,12 @@ function tagText(source, tagName, className) {
   return block ? normalizeText(block.html) : '';
 }
 
-function tagAttribute(source, tagName, className, attribute) {
-  const block = firstTagBlock(source, tagName, className);
+function tagAttribute(source, tagName, selector, attribute) {
+  const block = findTagBlocks(source, tagName).find(item => {
+    const attrs = attributes(item.openTag);
+    return !selector || hasClass(item.openTag, selector)
+      || attrs.property === selector || attrs.name === selector;
+  });
   return block ? String(attributes(block.openTag)[String(attribute).toLowerCase()] || '') : '';
 }
 
@@ -158,13 +169,13 @@ function isFizzoHost(value) {
 
 export function extractBookId(rawInput) {
   const value = unwrapRedirectUrl(rawInput).trim();
-  if (/^\\d{10,30}$/.test(value)) return value;
+  if (/^\d{10,30}$/.test(value)) return value;
   if (!value) return null;
   try {
     const parsed = new URL(ensureHttps(value));
     if (!isFizzoHost(parsed.toString()) || parsed.pathname !== '/page/share/') return null;
     const id = parsed.searchParams.get('bid') || parsed.searchParams.get('book_id') || '';
-    return /^\\d{10,30}$/.test(id) ? id : null;
+    return /^\d{10,30}$/.test(id) ? id : null;
   } catch {
     return null;
   }
@@ -174,8 +185,8 @@ export function cleanTitle(raw) {
   const title = normalizeText(raw, 200);
   if (!title) return null;
   const cleaned = title
-    .replace(/\\s*[-|–—]\\s*(?:baca\\s+novel(?:\\s+gratis)?\\s+di\\s+)?fizzo(?:\\s+novel)?(?:\\s*[:|-].*)?$/i, '')
-    .replace(/^fizzo(?:\\s+novel)?\\s*[-|–—:]\\s*/i, '')
+    .replace(/\s*[-|–—]\s*(?:baca\s+novel(?:\s+gratis)?\s+di\s+)?fizzo(?:\s+novel)?(?:\s*[:|-].*)?$/i, '')
+    .replace(/^fizzo(?:\s+novel)?\s*[-|–—:]\s*/i, '')
     .trim();
   if (!cleaned || GENERIC_TITLES.has(cleaned.toLowerCase())) return null;
   return cleaned;
@@ -242,7 +253,7 @@ function parseDdgHtmlResults(html, rawQuery, searchQuery) {
     const target = unwrapRedirectUrl(href);
     const id = extractBookId(target) || extractBookId(tagText(block.html, 'a', 'result__url')) || extractBookId(href);
     if (!id) {
-      if (isFizzoHost(target) || /fizzo\\.org/i.test(href)) skippedNoId++;
+      if (isFizzoHost(target) || /fizzo\.org/i.test(href)) skippedNoId++;
       continue;
     }
     const title = cleanTitle(anchor.html);
@@ -278,7 +289,7 @@ function parseDdgLiteResults(html, rawQuery, searchQuery) {
     const target = unwrapRedirectUrl(href);
     const id = extractBookId(target) || extractBookId(tagText(row.html, 'span', 'link-text')) || extractBookId(href);
     if (!id) {
-      if (isFizzoHost(target) || /fizzo\\.org/i.test(href)) skippedNoId++;
+      if (isFizzoHost(target) || /fizzo\.org/i.test(href)) skippedNoId++;
       continue;
     }
     let snippet = tagText(row.html, 'td', 'result-snippet');
@@ -325,7 +336,7 @@ function uniqueByBookId(items) {
 
 function extractNextPageForm(html, baseEndpoint) {
   for (const form of findTagBlocks(html, 'form')) {
-    const inputMatches = [...form.html.matchAll(/<input\\b[^>]*>/gi)];
+    const inputMatches = [...form.html.matchAll(/<input\b[^>]*>/gi)];
     const params = new URLSearchParams();
     let offset = 0;
     let query = '';
@@ -513,7 +524,7 @@ export class FizzoPublicIndexService {
   async verifySharePage(item, timeoutMs = this.timeoutMs) {
     const bookId = String(item?.bookId || '');
     const url = String(item?.url || '');
-    if (!/^\\d{10,30}$/.test(bookId) || extractBookId(url) !== bookId) {
+    if (!/^\d{10,30}$/.test(bookId) || extractBookId(url) !== bookId) {
       throw new Error('Book ID atau share URL tidak lolos validasi.');
     }
     const response = await fetchSearchPage(url, { timeoutMs, fetchImpl: this.dependencies.fetchImpl });
