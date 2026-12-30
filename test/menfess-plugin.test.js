@@ -85,6 +85,7 @@ test('Menfess help includes a landscape card and complete list highlight label',
   const params = JSON.parse(f.replies[0].options.nativeButtons[0].buttonParamsJson);
   assert.ok(params.sections[0].highlight_label);
   assert.equal(params.sections[0].rows.length, 4);
+  assert.equal(params.sections[0].rows[0].id, '.menfess send');
 });
 
 
