@@ -198,36 +198,30 @@ export default {
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
           title: 'Player Center',
-          sections: [
-            {
-              title: '01 · PLAYER CENTER',
-              highlight_label: 'CORE',
-              rows: [
-                { header: 'ACCOUNT · PROFILE', title: '.profile', description: 'Lihat identitas, rank, XP, energy, dan statistik akun.', id: '.profile' },
-                { header: 'SYSTEM · STATUS', title: '.status', description: 'Periksa status akun, resource, dan koneksi layanan.', id: '.status' },
-                { header: 'STORE · MARKET', title: '.store', description: 'Jelajahi katalog skin dan item yang tersedia.', id: '.store' },
-                { header: 'LOADOUT · EQUIPMENT', title: '.loadout', description: 'Kelola dan pasang skin yang sudah dimiliki.', id: '.loadout' }
-              ]
-            },
-            {
-              title: '02 · DISCOVERY & PROGRESSION',
-              highlight_label: 'POPULAR',
-              rows: [
-                { header: 'QUEST · MISSIONS', title: '.quest', description: 'Buka Quest Journal, misi, achievement, dan reward.', id: '.quest' },
-                { header: 'NOVEL · FICTION CATALOG', title: '.fizzo', description: 'Jelajahi detail novel dan chapter preview Fizzo.', id: '.fizzo' },
-                { header: 'YOUTUBE · SEARCH', title: '.ytsearch', description: 'Cari video YouTube dan pilih aksi media.', id: '.ytsearch' },
-                { header: 'WEB · SEARCH', title: '.gsearch', description: 'Cari informasi web dengan sumber dan ringkasan.', id: '.gsearch' }
-              ]
-            },
-            {
-              title: '03 · NAVIGATION & HELP',
-              highlight_label: 'QUICK GUIDE',
-              rows: [
-                { header: 'HELP · COMMAND GUIDE', title: '.help', description: 'Baca cara penggunaan dan detail command.', id: '.help' },
-                { header: 'SYSTEM · COMMAND DIRECTORY', title: '.menu', description: 'Muat ulang direktori command utama OCARLIZ.', id: '.menu' }
-              ]
-            }
-          ]
+          sections: [{
+            title: '01 · PLAYER CENTER',
+            highlight_label: 'THREE CORE DESTINATIONS',
+            rows: [
+              {
+                header: 'STORE · GAME COSMETICS',
+                title: 'Store Game',
+                description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.',
+                id: '.store'
+              },
+              {
+                header: 'PREMIUM · MEMBERSHIP',
+                title: 'Premium & Membership',
+                description: 'Lihat status, benefit, masa aktif, dan pilihan upgrade premium.',
+                id: '.premium'
+              },
+              {
+                header: 'RPG · GAME WORLD',
+                title: 'RPG World',
+                description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.',
+                id: '.rpg'
+              }
+            ]
+          }]
         })
       }]
     };
