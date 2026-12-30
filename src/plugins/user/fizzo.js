@@ -1,82 +1,179 @@
 import { FizzoNovelError, parseFizzoBookId } from '../../services/fizzo-novel-service.js';
 import { googleSearch } from '../../services/google-search.js';
+import { loadFizzoCuratedCatalog, getFizzoCatalogPage } from '../../services/fizzo-curated-catalog.js';
+import { FizzoPublicIndexService } from '../../providers/fizzo-novel/public-index/index.js';
 
 const MAX_LIMIT = 23;
-const FOOTER = 'OCARLIZ BOT · FIZZO NOVEL · RIN IMUP';
+const FOOTER = 'OCARLIZ BOT · FIZZO NOVEL';
+const PUBLIC_INDEX = new FizzoPublicIndexService();
 
 export function parseFizzoCommandArgs(args = []) {
   const tokens = [...args].map(value => String(value));
+  let view = tokens.length ? 'search' : 'home';
   let action = 'detail';
+  let help = false;
   let helpTopic = '';
   let legacyAction = false;
+  let categoryId = '';
   let limit = MAX_LIMIT;
-  let hasLimit = false;
+  let page = 1;
+  let pages = 2;
+  let delayMs = 2500;
+  let provider = 'auto';
+  let exact = false;
+  let scope = 'share';
+  let verify = false;
   let list = false;
-  let catalog = tokens.length === 0 || ['list', 'search'].includes(String(tokens[0] || '').toLowerCase()) || ['--page', '--page='].some(flag => String(tokens[0] || '').startsWith(flag))
-    || Boolean(tokens[0] && !tokens[0].startsWith('--') && !['help', 'detail', 'chapters'].includes(tokens[0].toLowerCase()) && !/^\d{10,30}$/.test(tokens[0]) && !/^https?:\/\//i.test(tokens[0]));
   let copyId = '';
   let openId = '';
-  let page = 1;
-  let hasPage = false;
   let error = null;
-  let help = false;
+  const positional = [];
+  let index = 0;
 
-  if (tokens[0] && !tokens[0].startsWith('--')) {
-    const first = tokens[0].toLowerCase();
-    if (first === 'help') {
-      help = true;
-      helpTopic = String(tokens[1] || '').toLowerCase();
-      tokens.splice(0, Math.min(2, tokens.length));
-    } else if (first === 'list' || first === 'search') {
-      catalog = true;
-      tokens.shift();
-    } else if (first === 'detail') {
-      legacyAction = true;
-      tokens.shift();
-    } else if (first === 'chapters') {
-      legacyAction = true;
-      action = 'chapters';
-      tokens.shift();
+  const first = String(tokens[0] || '').toLowerCase();
+  if (first === 'help') {
+    help = true;
+    helpTopic = String(tokens[1] || '').toLowerCase();
+    index = Math.min(2, tokens.length);
+  } else if (first === 'catalog' || first === 'categories') {
+    view = 'categories';
+    index = 1;
+    const next = String(tokens[index] || '').toLowerCase();
+    if (next === 'all') {
+      view = 'curated';
+      index++;
+    } else if (/^[a-z0-9-]{2,60}$/.test(next) && !next.startsWith('--')) {
+      categoryId = next;
+      view = 'category';
+      index++;
     }
+  } else if (first === 'category') {
+    view = 'category';
+    categoryId = String(tokens[1] || '').toLowerCase();
+    index = 2;
+  } else if (first === 'search') {
+    view = 'search';
+    index = 1;
+  } else if (first === 'list') {
+    view = 'curated';
+    index = 1;
+    if (String(tokens[index] || '').toLowerCase() === 'search') {
+      view = 'search';
+      index++;
+    }
+  } else if (first === 'detail') {
+    legacyAction = true;
+    view = 'book';
+    index = 1;
+  } else if (first === 'chapters') {
+    legacyAction = true;
+    action = 'chapters';
+    view = 'book';
+    index = 1;
+  } else if (/^\d{10,30}$/.test(first) || /^https?:\/\//i.test(tokens[0] || '')) {
+    view = 'book';
+  } else if (first.startsWith('--')) {
+    view = 'search';
   }
 
-  const positional = [];
-  for (let index = 0; index < tokens.length; index++) {
+  for (; index < tokens.length; index++) {
     const token = tokens[index];
-    if (token === '-h' || token === '--help') {
+    const lower = token.toLowerCase();
+    if (token === '-h' || lower === '--help') {
       help = true;
       continue;
     }
-    if (token === '--chapters') { action = 'chapters'; continue; }
-    if (token === '--list') { action = 'chapters'; list = true; continue; }
-    if (token === '--open' || token.startsWith('--open=')) {
+    if (lower === '--chapters') {
+      action = 'chapters';
+      continue;
+    }
+    if (lower === '--list') {
+      action = 'chapters';
+      list = true;
+      continue;
+    }
+    if (lower === '--exact') {
+      exact = true;
+      continue;
+    }
+    if (lower === '--verify') {
+      verify = true;
+      continue;
+    }
+    if (lower === '--open' || lower.startsWith('--open=')) {
       openId = token.includes('=') ? token.slice(token.indexOf('=') + 1) : String(tokens[++index] || '');
-      if (!/^[A-Za-z0-9_-]{1,80}$/.test(openId)) { error = 'Chapter ID tidak valid untuk dibuka.'; break; }
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(openId)) error = 'Chapter ID tidak valid untuk dibuka.';
       continue;
     }
-    if (token === '--copy' || token.startsWith('--copy=')) {
+    if (lower === '--copy' || lower.startsWith('--copy=')) {
       copyId = token.includes('=') ? token.slice(token.indexOf('=') + 1) : String(tokens[++index] || '');
-      if (!/^[A-Za-z0-9_-]{1,80}$/.test(copyId)) { error = 'ID bab tidak valid untuk disalin.'; break; }
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(copyId)) error = 'Chapter ID tidak valid untuk disalin.';
       continue;
     }
-    if (token === '--page' || token.startsWith('--page=')) {
-      const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
-      if (raw === undefined || !/^\d+$/.test(String(raw))) { error = 'Nilai --page harus berupa angka positif.'; break; }
-      page = Number(raw); hasPage = true;
-      const maxPage = catalog ? 20 : 4;
-      if (page < 1 || page > maxPage) { error = catalog ? 'Halaman katalog tersedia dari 1 sampai 20.' : 'Halaman Fizzo List tersedia dari 1 sampai 4.'; break; }
-      continue;
-    }
-    if (token === '--limit' || token.startsWith('--limit=')) {
+    if (lower === '--page' || lower.startsWith('--page=')) {
       const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
       if (raw === undefined || !/^\d+$/.test(String(raw))) {
-        error = 'Nilai --limit harus berupa angka 1 sampai 23.';
+        error = 'Nilai --page harus berupa angka positif.';
+        break;
+      }
+      page = Number(raw);
+      if (page < 1 || page > 20) {
+        error = 'Halaman katalog/pencarian tersedia dari 1 sampai 20.';
+        break;
+      }
+      continue;
+    }
+    if (lower === '--pages' || lower.startsWith('--pages=')) {
+      const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
+      if (raw === undefined || !/^\d+$/.test(String(raw))) {
+        error = 'Nilai --pages harus berupa angka 1 sampai 5.';
+        break;
+      }
+      pages = Number(raw);
+      if (pages < 1 || pages > 5) {
+        error = 'Jumlah halaman scraper maksimal 5.';
+        break;
+      }
+      continue;
+    }
+    if (lower === '--delay' || lower.startsWith('--delay=')) {
+      const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
+      if (raw === undefined || !/^\d+$/.test(String(raw))) {
+        error = 'Nilai --delay harus berupa milidetik.';
+        break;
+      }
+      delayMs = Number(raw);
+      if (delayMs < 1200 || delayMs > 15000) {
+        error = 'Jeda request harus 1.200–15.000 ms untuk menjaga batas provider.';
+        break;
+      }
+      continue;
+    }
+    if (lower === '--provider' || lower.startsWith('--provider=')) {
+      provider = token.includes('=') ? token.slice(token.indexOf('=') + 1).toLowerCase() : String(tokens[++index] || '').toLowerCase();
+      if (!['auto', 'google', 'ddg', 'bing', 'ddg-html', 'ddg-lite'].includes(provider)) {
+        error = 'Provider harus auto, google, ddg, bing, ddg-html, atau ddg-lite.';
+        break;
+      }
+      continue;
+    }
+    if (lower === '--scope' || lower.startsWith('--scope=')) {
+      scope = token.includes('=') ? token.slice(token.indexOf('=') + 1).toLowerCase() : String(tokens[++index] || '').toLowerCase();
+      if (!['share', 'all'].includes(scope)) {
+        error = 'Scope scraper harus share atau all.';
+        break;
+      }
+      continue;
+    }
+    if (lower === '--limit' || lower.startsWith('--limit=')) {
+      const raw = token.includes('=') ? token.slice(token.indexOf('=') + 1) : tokens[++index];
+      if (raw === undefined || !/^\d+$/.test(String(raw))) {
+        error = 'Nilai --limit harus 1 sampai 23.';
         break;
       }
       limit = Number(raw);
-      hasLimit = true;
       if (limit < 1 || limit > MAX_LIMIT) {
-        error = 'Batas --limit adalah 1 sampai 23 bab.';
+        error = 'Preview bab dibatasi 1 sampai 23 judul.';
         break;
       }
       continue;
@@ -88,27 +185,40 @@ export function parseFizzoCommandArgs(args = []) {
     positional.push(token);
   }
 
-  if (help && positional.length) error = 'Mode bantuan tidak menerima ID novel.';
-  if (legacyAction && !positional.length) error ||= 'Masukkan Book ID/link share. Contoh: .fizzo 7334240270306753786';
-  if ((list || action === 'chapters' || copyId || openId) && !positional.length) error ||= 'Masukkan Book ID/link share sebelum memilih mode bab.';
-  if (hasLimit && action !== 'chapters') error = '--limit hanya digunakan bersama --chapters atau --list.';
-  if (catalog && (list || action === 'chapters' || copyId || openId)) error = 'Mode katalog tidak dapat digabung dengan aksi bab.';
-  if (['detail', 'chapters'].includes(tokens[0]?.toLowerCase()) && !positional.length) error ||= 'Masukkan Book ID/link share. Contoh: .fizzo 7334240270306753786';
-  if (positional.length && !catalog && !/^\d{10,30}$/.test(positional[0]) && !/^https?:\/\//i.test(positional[0])) catalog = true;
-  if (hasPage && !list && !catalog) error = '--page hanya digunakan bersama katalog atau --list.';
-  if (copyId && (list || action === 'chapters' || hasLimit || hasPage || openId)) error = '--copy tidak dapat digabung dengan mode daftar, buka, atau batas preview.';
-  if (openId && (list || action === 'chapters' || hasLimit || hasPage || copyId)) error = '--open hanya digunakan bersama Book ID dan satu Chapter ID.';
-  if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
-  if (!copyId && tokens.some(token => token.toLowerCase() === 'chapters' || token.toLowerCase() === 'detail') && !legacyAction) {
-    error ||= 'Pilih mode menggunakan flag --chapters, bukan subcommand terpisah.';
+  const input = positional.join(' ').trim();
+  if (help && input) error = 'Mode bantuan tidak menerima query atau ID.';
+  if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) {
+    error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
   }
-
+  if (view === 'search' && !input && !help) view = 'home';
+  if (view === 'category' && !/^[a-z0-9-]{2,60}$/.test(categoryId)) {
+    error = 'Pilih kategori dari daftar Fizzo Catalog.';
+  }
+  if (view === 'book' && !input) error = 'Masukkan Book ID atau link share Fizzo.';
+  if (view === 'book' && input && !/^\d{10,30}$/.test(input) && !/^https?:\/\//i.test(input)) {
+    view = 'search';
+  }
+  if (['categories', 'curated', 'category'].includes(view)
+    && (action === 'chapters' || list || copyId || openId || verify || exact || provider !== 'auto' || scope !== 'share' || pages !== 2 || delayMs !== 2500)) {
+    error = 'Parameter scraper/chapter tidak dapat digabung dengan katalog lokal.';
+  }
+  if (view !== 'search' && (exact || verify || provider !== 'auto' || scope !== 'share' || pages !== 2 || delayMs !== 2500)) {
+    error = 'Opsi scraper hanya digunakan pada pencarian judul.';
+  }
+  if (view !== 'book' && (action === 'chapters' || list || copyId || openId)) {
+    error = 'Book ID/link share diperlukan untuk mode chapter.';
+  }
+  if (view !== 'book' && limit !== MAX_LIMIT) error = '--limit hanya digunakan untuk preview chapter.';
+  if (list && action !== 'chapters') error = 'Mode --list tidak valid.';
+  if (copyId && (list || action === 'chapters' || openId)) error = '--copy tidak dapat digabung dengan daftar atau aksi buka.';
+  if (openId && (list || action === 'chapters' || copyId)) error = '--open hanya digunakan bersama Book ID.';
+  if (view === 'book' && page !== 1) error = '--page hanya digunakan pada katalog dan pencarian.';
+  if (view === 'search' && !input) error = 'Masukkan kata kunci pencarian.';
   return {
-    action, input: positional.join(' ').trim(), limit, list, catalog, copyId, openId, page,
-    help, helpTopic, error, legacyAction
+    view, action, input, query: input, categoryId, limit, list, copyId, openId,
+    page, pages, delayMs, provider, exact, scope, verify, help, helpTopic, error, legacyAction
   };
 }
-
 function helpText(prefix = '.', topic = '') {
   const usage = prefix + 'fizzo [keyword|book_id/link] [--page n] [--list|--chapters] [--limit 1-23]';
   if (topic === 'chapters') {
