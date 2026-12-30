@@ -13,6 +13,32 @@ const FLOW_NODE = [{
   }]
 }];
 
+function ensureSingleSelectHighlight(button) {
+  if (button?.name !== 'single_select' || typeof button.buttonParamsJson !== 'string') return button;
+  try {
+    const params = JSON.parse(button.buttonParamsJson);
+    if (!Array.isArray(params.sections)) return button;
+    params.sections = params.sections.map(section => {
+      const title = String(section?.title || 'AVAILABLE OPTIONS')
+        .replace(/[\\r\\n]+/g, ' ')
+        .replace(/\\s+/g, ' ')
+        .trim();
+      const supplied = String(section?.highlight_label || '')
+        .replace(/[\\r\\n]+/g, ' ')
+        .replace(/\\s+/g, ' ')
+        .trim();
+      const fallback = ('SELECT · ' + title).slice(0, 48);
+      return {
+        ...section,
+        highlight_label: (supplied || fallback || 'AVAILABLE OPTIONS').slice(0, 48)
+      };
+    });
+    return { ...button, buttonParamsJson: JSON.stringify(params) };
+  } catch {
+    return button;
+  }
+}
+
 function validHttpUrl(value) {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); }
   catch { return false; }
@@ -64,7 +90,9 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     text: 'Buka perintah', url: commandUrl
   }]).filter(button => button?.url && validHttpUrl(button.url)).slice(0, 1);
   const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text);
-  const nativeButtons = (options.nativeButtons || []).filter(button => button?.name && button?.buttonParamsJson);
+  const nativeButtons = (options.nativeButtons || [])
+    .filter(button => button?.name && button?.buttonParamsJson)
+    .map(ensureSingleSelectHighlight);
   const buttons = [
     ...nativeButtons,
     ...urlButtons.map(button => ({
@@ -181,7 +209,8 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         const params = JSON.parse(button.buttonParamsJson);
         if (params.title) fallbackLines.push(params.title);
         for (const section of params.sections || []) {
-          if (section.title) fallbackLines.push('▸ ' + section.title + (section.highlight_label ? ' · ' + section.highlight_label : ''));
+          if (section.title) fallbackLines.push('▸ ' + section.title);
+          if (section.highlight_label) fallbackLines.push('  ' + section.highlight_label);
           for (const item of section.rows || []) {
             fallbackLines.push('› ' + item.title
               + (item.description ? '\n  ' + item.description : '')
