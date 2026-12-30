@@ -499,7 +499,7 @@ export async function discoverFizzoBookCandidates(search, {
 function fizzoCatalogButton(items, page, hasNext, query = '') {
   const rows = items.map((item, index) => ({
     header: 'BOOK ' + String((page - 1) * 6 + index + 1).padStart(2, '0') + ' · PUBLIC SHARE LINK',
-    title: String(item.title || 'Novel Fizzo').slice(0, 72),
+    title: String(item.title || 'Novel Fizzo').replace(/[\r\n]+/g, ' ').trim().slice(0, 72),
     description: 'BOOK ID: ' + item.bookId + (item.description ? ' · ' + item.description : ''),
     id: '.fizzo ' + item.bookId
   }));
@@ -521,7 +521,7 @@ function fizzoCatalogButton(items, page, hasNext, query = '') {
       title: 'Fizzo Book Catalog · Pilih Novel',
       sections: [{
         title: '01 · PUBLIC BOOK ID DIRECTORY',
-        highlight_label: 'SEARCH RESULTS · PAGE ' + page,
+        highlight_label: 'BOOK DIRECTORY · PAGE ' + page,
         rows
       }]
     })
@@ -674,7 +674,7 @@ export default {
         });
         const candidates = found.results;
         const pageItems = candidates.slice(0, FIZZO_DISCOVERY_PAGE_SIZE);
-        const hasNext = Boolean(found.hasNextPage && candidates.length > 0);
+        const hasNext = Boolean(found.hasNextPage);
         ctx.app.logger.info({
           page: parsed.page,
           queryLength: query.length,
@@ -685,20 +685,25 @@ export default {
           ? [
             '*FIZZO NOVEL · BOOK DISCOVERY*',
             'Kata kunci: ' + (query || 'Novel populer Indonesia'),
-            'Halaman: ' + parsed.page,
+            'Halaman indeks: ' + parsed.page + (hasNext ? ' · masih ada hasil berikutnya' : ' · halaman terakhir'),
             'Book ID ditemukan: ' + pageItems.length,
             '',
-            'Setiap baris menampilkan judul dan Book ID dari halaman share Fizzo yang terindeks.',
-            'Pilih novel untuk membuka detail, menyalin Book ID, atau masuk ke daftar bab.'
-          ].join('\n')
+            'Setiap baris menampilkan judul hasil indeks dan Book ID dari halaman share Fizzo yang tervalidasi.',
+            'Pilih novel untuk membuka detail resmi, menyalin Book ID, atau masuk ke daftar bab.'
+          ].join('\\n')
           : [
             '*FIZZO NOVEL · BOOK DISCOVERY*',
             'Kata kunci: ' + (query || 'Novel populer Indonesia'),
+            'Halaman indeks: ' + parsed.page,
             '',
-            'Belum ditemukan halaman share Fizzo yang memuat Book ID valid pada hasil indeks web ini.',
-            'Coba kata kunci lain atau kirim Book ID/link share Fizzo secara langsung.',
-            'Catatan: ini pencarian indeks web publik, bukan katalog internal lengkap Fizzo.'
-          ].join('\n');
+            hasNext
+              ? 'Belum ada Book ID Fizzo yang valid pada halaman indeks ini. Hasil web berikutnya masih tersedia; gunakan tombol halaman berikutnya.'
+              : parsed.page > 1
+                ? 'Tidak ada Book ID valid pada halaman ini. Gunakan tombol halaman sebelumnya atau ubah kata kunci.'
+                : 'Belum ditemukan halaman share Fizzo dengan Book ID valid pada indeks publik untuk pencarian ini.',
+            'Pencarian ini menggunakan indeks web publik, bukan katalog internal Fizzo yang lengkap.',
+            'Kamu juga dapat memasukkan Book ID atau link share resmi secara langsung.'
+          ].join('\\n');
         return renderAndReply(message, {
           cardMode: 'list',
           mode: 'catalog',
@@ -711,7 +716,7 @@ export default {
           page: parsed.page,
           pageCount: parsed.page,
           hasNext,
-          nativeButtons: pageItems.length
+          nativeButtons: (pageItems.length || hasNext || parsed.page > 1)
             ? [fizzoCatalogButton(pageItems, parsed.page, hasNext, query)]
             : [menuButton()],
           quickReplies: [
