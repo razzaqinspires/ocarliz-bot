@@ -197,9 +197,10 @@ test('.fizzo search merges public web results and the new DDG scraper provider',
   assert.match(response.message, /romance CEO/);
   assert.match(response.message, /Book ID ditemukan: 2/);
   const params = listParams(response);
-  assert.equal(params.sections[0].rows.length, 2);
+  assert.equal(params.sections[0].rows.length, 3, 'two books plus one pagination action');
   assert.equal(params.sections[0].rows[0].id, '.fizzo 7411111111111111111');
   assert.equal(params.sections[0].rows[1].id, '.fizzo 7422222222222222222');
+  assert.equal(params.sections[0].rows[2].id, '.fizzo search romance CEO --page 2 --pages 2 --provider auto');
   assert.ok(target.logged.some(item => item[0] === 'ddg'));
   assert.ok(response.options.quickReplies.some(item => item.id === '.fizzo catalog'));
 });
@@ -230,7 +231,7 @@ test('.fizzo search reports DDG challenge/rate limits without hiding the curated
   });
   await fizzoPlugin.execute(target.ctx);
   assert.match(target.sent[0].message, /meminta verifikasi|membatasi permintaan/i);
-  assert.match(target.sent[0].message, /\\.fizzo catalog/);
+  assert.ok(target.sent[0].message.includes('.fizzo catalog'));
   assert.ok(listParams(target.sent[0]).sections.length);
 });
 
