@@ -756,6 +756,237 @@ export default {
       return ctx.reply(message, options);
     };
 
+    if (parsed.view === 'home') {
+      const catalog = await loadFizzoCuratedCatalog();
+      const categories = catalog.categories.slice(0, 6).map((category, index) => ({
+        no: index + 1,
+        title: category.title,
+        itemId: category.books.length + ' BOOKS',
+        subtitle: category.description,
+        iconIndex: index
+      }));
+      return renderAndReply([
+        '*FIZZO NOVEL · LIBRARY*',
+        'Katalog pilihan: ' + catalog.totalBooks + ' judul · ' + catalog.categories.length + ' kategori.',
+        '',
+        'Pilih kategori atau buka seluruh daftar judul untuk melihat Book ID.',
+        'Gunakan pencarian publik jika judul yang kamu cari belum ada dalam katalog pilihan.',
+        '',
+        'Command utama: .fizzo'
+      ].join('\n'), {
+        cardMode: 'list',
+        mode: 'home',
+        title: 'FIZZO NOVEL LIBRARY',
+        items: categories,
+        page: 1,
+        pageCount: 2,
+        nativeButtons: [menuButton()],
+        quickReplies: [
+          { text: 'Browse Categories', id: '.fizzo catalog' },
+          { text: 'All 21 Books', id: '.fizzo catalog all' }
+        ],
+        urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+      });
+    }
+
+    if (parsed.view === 'categories') {
+      const catalog = await loadFizzoCuratedCatalog();
+      const pageSize = 6;
+      const pageCount = Math.max(1, Math.ceil(catalog.categories.length / pageSize));
+      if (parsed.page > pageCount) return ctx.reply('Halaman kategori tidak tersedia. Total halaman: ' + pageCount + '.');
+      const pageCategories = catalog.categories.slice((parsed.page - 1) * pageSize, parsed.page * pageSize);
+      return renderAndReply([
+        '*FIZZO LIBRARY · CATEGORY DIRECTORY*',
+        'Kategori: ' + catalog.categories.length + ' · Judul terdaftar: ' + catalog.totalBooks,
+        'Halaman: ' + parsed.page + '/' + pageCount,
+        '',
+        'Pilih kategori untuk melihat daftar judul novel dan Book ID.'
+      ].join('\n'), {
+        cardMode: 'list',
+        mode: 'categories',
+        title: 'FIZZO NOVEL CATEGORIES',
+        items: pageCategories.map((category, index) => ({
+          no: (parsed.page - 1) * pageSize + index + 1,
+          title: category.title,
+          itemId: category.books.length + ' NOVELS',
+          subtitle: category.description,
+          iconIndex: (parsed.page - 1) * pageSize + index
+        })),
+        page: parsed.page,
+        pageCount,
+        nativeButtons: [categoryDirectoryButton(pageCategories, parsed.page, pageCount)],
+        quickReplies: [
+          { text: 'All 21 Books', id: '.fizzo catalog all' },
+          { text: 'Fizzo Home', id: '.fizzo' }
+        ],
+        urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+      });
+    }
+
+    if (parsed.view === 'curated' || parsed.view === 'category') {
+      const pageData = await getFizzoCatalogPage({
+        categoryId: parsed.categoryId,
+        page: parsed.page,
+        pageSize: 6
+      });
+      if (parsed.view === 'category' && !pageData.category) {
+        return ctx.reply('Kategori tidak ditemukan. Buka .fizzo catalog untuk melihat kategori yang tersedia.');
+      }
+      if (!pageData.total) return ctx.reply('Tidak ada judul pada halaman katalog ini.');
+      const categoryTitle = pageData.category?.title || 'Semua kategori';
+      const title = parsed.view === 'category' ? categoryTitle : 'Seluruh judul pilihan Fizzo';
+      return renderAndReply([
+        '*FIZZO LIBRARY · BOOK DIRECTORY*',
+        'Kategori: ' + categoryTitle,
+        'Halaman: ' + pageData.page + '/' + pageData.pageCount,
+        'Judul ditemukan: ' + pageData.total,
+        '',
+        'Setiap baris menampilkan judul dan Book ID. Pilih buku untuk melihat detail dan daftar bab.'
+      ].join('\n'), {
+        cardMode: 'list',
+        mode: 'curated',
+        title,
+        bookId: '',
+        items: pageData.items.map((book, index) => ({
+          no: (pageData.page - 1) * 6 + index + 1,
+          title: book.title,
+          itemId: book.bookId,
+          subtitle: book.categoryTitle || categoryTitle
+        })),
+        page: pageData.page,
+        pageCount: pageData.pageCount,
+        nativeButtons: [curatedBookButton(pageData)],
+        quickReplies: [
+          { text: 'Browse Categories', id: '.fizzo catalog' },
+          { text: 'Search Titles', id: '.fizzo search' }
+        ],
+        urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+      });
+    }
+
+    if (parsed.view === 'search') {
+      const query = parsed.query;
+      const search = ctx.app.googleSearch || googleSearch;
+      let webResults = { results: [], hasNextPage: false, attempts: [] };
+      let ddgResults = { items: [], hasNextPage: false, blocked: false, error: null, attempts: [] };
+
+      try {
+        if (['auto', 'google', 'bing', 'ddg'].includes(parsed.provider)) {
+          const providers = parsed.provider === 'auto'
+            ? ['google', 'ddg', 'bing']
+            : [parsed.provider];
+          webResults = await discoverFizzoBookCandidates(search, {
+            query,
+            page: parsed.page,
+            limit: 6,
+            timeoutMs: 9000,
+            providers
+          });
+        }
+        if (['auto', 'ddg', 'ddg-html', 'ddg-lite'].includes(parsed.provider)) {
+          ddgResults = await PUBLIC_INDEX.search(query, {
+            pages: parsed.pages,
+            delayMs: parsed.delayMs,
+            timeoutMs: 15000,
+            exact: parsed.exact,
+            scope: parsed.scope,
+            provider: parsed.provider === 'ddg-html' || parsed.provider === 'ddg-lite'
+              ? parsed.provider
+              : 'auto'
+          });
+        }
+      } catch (error) {
+        ctx.app.logger.warn({ code: error.code || null, page: parsed.page }, 'Fizzo index search provider failed');
+        ddgResults.error ||= String(error.message || error).slice(0, 180);
+      }
+
+      const combined = new Map();
+      for (const item of [...(webResults.results || []), ...(ddgResults.items || [])]) {
+        const bookId = String(item.bookId || '');
+        if (!/^\d{10,30}$/.test(bookId)) continue;
+        const shareUrl = safePublicUrl(item.shareUrl || item.url);
+        if (!shareUrl) continue;
+        const host = new URL(shareUrl).hostname.toLowerCase();
+        if (!['fizzo.org', 'www.fizzo.org'].includes(host)
+          || new URL(shareUrl).pathname !== '/page/share/') continue;
+        const previous = combined.get(bookId);
+        combined.set(bookId, {
+          bookId,
+          title: String(item.title || previous?.title || 'Novel Fizzo').replace(/[\r\n]+/g, ' ').trim().slice(0, 100),
+          description: String(item.description || previous?.description || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 140),
+          shareUrl: 'https://www.fizzo.org/page/share/?bid=' + bookId
+        });
+      }
+      let candidates = [...combined.values()];
+      if (parsed.verify && candidates.length) {
+        const verified = [];
+        for (const item of candidates.slice(0, 6)) {
+          try { verified.push(await PUBLIC_INDEX.verifySharePage({ ...item, url: item.shareUrl })); }
+          catch { verified.push(item); }
+        }
+        const verifiedMap = new Map(verified.map(item => [item.bookId, item]));
+        candidates = candidates.map(item => verifiedMap.get(item.bookId) || item);
+      }
+
+      const offset = (parsed.page - 1) * FIZZO_DISCOVERY_PAGE_SIZE;
+      const pageItems = candidates.slice(offset, offset + FIZZO_DISCOVERY_PAGE_SIZE);
+      const hasNext = candidates.length > offset + FIZZO_DISCOVERY_PAGE_SIZE
+        || Boolean(webResults.hasNextPage)
+        || Boolean(ddgResults.hasNextPage);
+      ctx.app.logger.info({
+        page: parsed.page,
+        pagesRequested: parsed.pages,
+        provider: parsed.provider,
+        candidateCount: candidates.length,
+        webAttempts: webResults.attempts || [],
+        ddgBlocked: Boolean(ddgResults.blocked),
+        ddgFetchedPages: ddgResults.fetchedPages || 0
+      }, 'Fizzo public search completed');
+
+      const message = pageItems.length
+        ? [
+          '*FIZZO NOVEL · PUBLIC DISCOVERY*',
+          'Kata kunci: ' + query,
+          'Book ID ditemukan: ' + pageItems.length,
+          'Halaman hasil: ' + parsed.page + (hasNext ? ' · ada hasil lanjutan' : ' · halaman saat ini'),
+          '',
+          'Pilih judul untuk membuka detail buku. Book ID tersedia pada deskripsi setiap baris.',
+          ddgResults.blocked ? 'Sebagian indeks DDG meminta verifikasi atau membatasi permintaan; hasil lain tetap ditampilkan.' : ''
+        ].filter(Boolean).join('\n')
+        : [
+          '*FIZZO NOVEL · PUBLIC DISCOVERY*',
+          'Kata kunci: ' + query,
+          '',
+          ddgResults.blocked
+            ? 'Indeks DuckDuckGo sedang membatasi permintaan atau meminta verifikasi. Pencarian dihentikan tanpa melewati challenge.'
+            : 'Belum ditemukan halaman share Fizzo dengan Book ID valid untuk kata kunci ini.',
+          'Katalog pilihan 21 judul tetap tersedia melalui .fizzo catalog.',
+          ddgResults.error ? 'Status provider: ' + String(ddgResults.error).slice(0, 150) : ''
+        ].filter(Boolean).join('\n');
+      return renderAndReply(message, {
+        cardMode: 'list',
+        mode: 'search',
+        title: query,
+        items: pageItems.map((item, index) => ({
+          no: offset + index + 1,
+          title: item.title,
+          itemId: item.bookId,
+          subtitle: item.description
+        })),
+        page: parsed.page,
+        pageCount: Math.max(parsed.page, Math.ceil(candidates.length / FIZZO_DISCOVERY_PAGE_SIZE) || 1),
+        hasNext,
+        nativeButtons: pageItems.length || hasNext || parsed.page > 1
+          ? [fizzoCatalogButton(pageItems, parsed.page, hasNext, query, { pages: parsed.pages, provider: parsed.provider })]
+          : [menuButton()],
+        quickReplies: [
+          { text: 'Curated Library', id: '.fizzo catalog' },
+          { text: 'Search Again', id: '.fizzo search' }
+        ],
+        urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
+      });
+    }
+
     if (parsed.openId) {
       let bookId;
       try { bookId = parseFizzoBookId(parsed.input); }
