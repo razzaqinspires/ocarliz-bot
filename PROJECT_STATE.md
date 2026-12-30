@@ -1056,3 +1056,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Exact CI run #52780428709 passed `npm run check` but failed one stale test assertion that still expected every pipe to be rejected. Safe pipes are now a supported feature, so the negative test now targets a pipeline containing the non-allowlisted `rm` executable.
 - Updated Owner Diagnostics help to show the new 12-step batch limit.
 - Re-run CI on the updated test/help commit before marking Owner CLI shell expansion verified.
+
+
+### Owner CLI parser edge-case hardening — 30 December 2026
+- Restricted npm start to the standalone coordinated-restart step; it can no longer bypass restart orchestration through redirection, stderr merging, or a pipeline.
+- Command substitution now resolves only substitution expressions referenced by the current sequential segment. A different substitution in a later && segment is no longer executed early or redundantly.
+- Added regression tests for segment-local substitution execution and the standalone restart guard.
+- Verification for this hardening commit is pending GitHub Actions; Termux/WhatsApp private-chat smoke testing remains pending.
