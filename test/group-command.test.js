@@ -66,6 +66,7 @@ function fixture({ mentions = [], query = '', participants = null, botAdmin = tr
         if (name === 'jid-mappings') return { get() { return null; } };
         if (name === 'group-private-delivery') return {
           get(key) { return databaseStore.get(key); },
+          entries() { return [...databaseStore.entries()]; },
           async set(key, value) { databaseStore.set(key, value); return value; },
           async delete(key) { return databaseStore.delete(key); }
         };
