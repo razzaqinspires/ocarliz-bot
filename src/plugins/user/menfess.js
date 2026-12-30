@@ -108,9 +108,8 @@ export default {
       try {
         await ctx.sock.sendMessage(session.recipientId, { text: forwarded });
       } catch (error) {
-        await ctx.app.databases.get('menfess-sessions').delete(session.id).catch(() => {});
-        ctx.app.logger.warn({ sessionId: session.id, code: 'MENFESS_INITIAL_DELIVERY_FAILED' }, 'Menfess initial delivery failed');
-        return ctx.reply('Pesan tidak dapat dikirim ke nomor tujuan. Periksa nomor WhatsApp penerima dan coba kembali.');
+        ctx.app.logger.warn({ sessionId: session.id, code: 'MENFESS_INITIAL_DELIVERY_UNCERTAIN' }, 'Menfess initial delivery outcome is uncertain');
+        return ctx.reply('Status pengiriman belum dapat dipastikan. Jangan kirim ulang dahulu karena pesan mungkin sudah diterima. Session ID: *' + session.id + '*. Periksa dengan penerima; sesi tetap tersedia selama masa berlakunya.');
       }
       let tracking = 'Delivery tercatat.';
       try { await service.recordDelivery(session.id, actor); }
@@ -153,7 +152,7 @@ export default {
         });
       } catch (error) {
         ctx.app.logger.warn({ sessionId: id, code: 'MENFESS_REPLY_DELIVERY_FAILED' }, 'Menfess reply delivery failed');
-        return ctx.reply('Balasan belum terkirim. Sesi tetap aktif selama belum kedaluwarsa.');
+        return ctx.reply('Status pengiriman balasan belum dapat dipastikan. Jangan kirim ulang otomatis karena pesan mungkin sudah diterima. Sesi tetap aktif selama belum kedaluwarsa.');
       }
       try { await service.recordDelivery(id, actor); }
       catch (error) {
