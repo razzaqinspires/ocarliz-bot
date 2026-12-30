@@ -3,7 +3,6 @@ import { safeMentionJid, resolveParticipantIdentity, isGroupJid } from '../utils
 
 const MAX_MUTATION_TARGETS = 10;
 const MAX_DM_TARGETS = 10;
-const DM_DELAY_MS = 300;
 const GROUP_FOOTER = 'OCARLIZ BOT · GROUP OPERATIONS';
 
 export function groupToolsButton() {
@@ -467,6 +466,5 @@ export async function runTagAllV3(ctx) {
 
 export const GROUP_COMMAND_LIMITS = Object.freeze({
   mutationTargets: MAX_MUTATION_TARGETS,
-  privateDmTargets: MAX_DM_TARGETS,
-  privateDmDelayMs: DM_DELAY_MS
+  privateDmTargets: MAX_DM_TARGETS
 });
