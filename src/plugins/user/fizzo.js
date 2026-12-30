@@ -219,65 +219,26 @@ export function parseFizzoCommandArgs(args = []) {
     page, pages, delayMs, provider, exact, scope, verify, help, helpTopic, error, legacyAction
   };
 }
-function helpText(prefix = '.', topic = '') {
-  const usage = prefix + 'fizzo [keyword|book_id/link] [--page n] [--list|--chapters] [--limit 1-23]';
-  if (topic === 'chapters') {
-    return [
-      '*FIZZO NOVEL · CHAPTER PREVIEW*',
-      usage,
-      '',
-      'Tambahkan --chapters untuk menampilkan judul bab preview.',
-      'Tambahkan --limit 10 untuk membatasi jumlah judul (maksimal 23).',
-      'Tidak ada teks isi bab yang diambil atau dikirim.'
-    ].join('\n');
-  }
-  if (topic === 'list') {
-    return [
-      '*FIZZO LIST · CHAPTER ID DIRECTORY*',
-      prefix + 'fizzo <book_id/link> --list [--limit 1-23] [--page n]',
-      '',
-      'Tampilkan judul dan ID bab preview publik dalam daftar interaktif.',
-      'Pilih satu bab untuk menerima tombol CTA Copy yang menyalin ID-nya.',
-      'Daftar dibagi maksimal 6 bab per halaman.',
-    'Pilih judul untuk melihat aksi baca, Book ID, dan CTA Copy.'
-    ].join('\n');
-  }
-  if (topic === 'source') {
-    return [
-      '*FIZZO NOVEL · SOURCE & ATTRIBUTION*',
-      'Creator: Rin imup',
-      'Base: https://www.fizzo.org',
-      'Source: https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m',
-      'Watermark: preserve; gambar cover tidak diubah.'
-    ].join('\n');
-  }
-  if (topic === 'input') {
-    return [
-      '*FIZZO NOVEL · INPUT GUIDE*',
-      usage,
-      '',
-      'Masukkan kata kunci/judul untuk mencari link share Fizzo yang terindeks, atau masukkan Book ID/link share.',
-      'Tanpa input, bot menampilkan pencarian novel populer yang terindeks.',
-      'Dengan --chapters, bot menampilkan judul bab preview. Dengan --list, bot menampilkan judul dan ID bab interaktif.',
-    'Kirim .fizzo <chapter_id> untuk membuka aksi bab yang sudah dipilih dari Fizzo List.'
-    ].join('\n');
-  }
+function helpText(prefix = '.') {
   return [
-    '*FIZZO NOVEL · PUBLIC CATALOG*',
-    usage,
+    '*FIZZO NOVEL · LIBRARY & SEARCH*',
+    prefix + 'fizzo',
     '',
-    'Tanpa input: cari novel publik yang share page-nya terindeks.',
-    'Keyword: cari judul atau tema novel pada indeks web publik.',
-    'Book ID/link: buka detail novel, CTA Copy Book ID, dan shortcut Daftar Bab.',
-    '--list: daftar judul bab dan Chapter ID dengan CTA Copy.',
-    '--chapters: preview teks judul bab.',
-    '--page: pindah halaman hasil pencarian atau Fizzo List.',
-    '--limit: batas 1 sampai 23 bab pada mode chapter.',
+    'Tanpa parameter: buka Fizzo Library dengan 21 judul pilihan.',
+    prefix + 'fizzo catalog',
+    'Telusuri 7 kategori novel.',
+    prefix + 'fizzo catalog all [--page n]',
+    'Tampilkan seluruh judul dan Book ID dari katalog pilihan.',
+    prefix + 'fizzo search <keyword> [--pages 1-5] [--exact]',
+    'Cari halaman share publik melalui indeks web dan DuckDuckGo.',
+    prefix + 'fizzo <book_id/link> [--list|--chapters]',
+    'Buka detail buku, Chapter ID, dan tombol salin.',
     '',
-    'Hasil pencarian hanya link share Fizzo publik yang terindeks, bukan katalog internal lengkap.',
-    'Gunakan .fizzo help input, .fizzo help list, atau .fizzo help source.'
-  ].join('\n');
+    'Pencarian publik hanya dapat menemukan halaman share yang terindeks.',
+    'Isi chapter dibaca melalui aplikasi resmi Fizzo.'
+  ].join('\\n');
 }
+
 
 function safePublicUrl(value) {
   try {
@@ -303,34 +264,100 @@ function featureWebsiteUrl(ctx) {
 function menuButton() {
   const sections = [
     {
-      title: '01 · KATALOG NOVEL',
-      highlight_label: 'POPULAR',
+      title: '01 · CURATED LIBRARY',
+      highlight_label: '21 TITLES · 7 CATEGORIES',
       rows: [
-        { header: 'HELP CENTER · OVERVIEW', title: '.fizzo help', description: 'Lihat format command, mode, dan panduan katalog novel.', id: '.fizzo help' },
-        { header: 'INPUT GUIDE · BOOK ID', title: '.fizzo help input', description: 'Pelajari ID buku dan link share Fizzo yang didukung.', id: '.fizzo help input' }
+        { header: 'LIBRARY · CATEGORY DIRECTORY', title: 'Browse 7 novel categories', description: 'Buka kategori Romansa, Fantasi, Isekai, Kerajaan, Mafia, Horor, dan Remaja.', id: '.fizzo catalog' },
+        { header: 'LIBRARY · ALL TITLES', title: 'View all 21 curated books', description: 'Lihat judul novel dan Book ID dengan pagination.', id: '.fizzo catalog all' }
       ]
     },
     {
-      title: '02 · READING PREVIEW',
-      highlight_label: 'CHAPTER MODE',
+      title: '02 · PUBLIC DISCOVERY',
+      highlight_label: 'DDG HTML · DDG LITE · WEB INDEX',
       rows: [
-        { header: 'CHAPTER IDS · INTERACTIVE LIST', title: '.fizzo help list', description: 'Buka panduan Fizzo List, ID bab, pagination, dan CTA Copy.', id: '.fizzo help list' },
-        { header: 'CHAPTERS · TEXT PREVIEW', title: '.fizzo help chapters', description: 'Lihat format preview judul bab tanpa daftar interaktif.', id: '.fizzo help chapters' }
+        { header: 'SEARCH · TITLE / GENRE', title: 'Search public Fizzo pages', description: 'Cari judul atau tema novel dan kumpulkan Book ID dari halaman share yang ditemukan.', id: '.fizzo search' }
       ]
     },
     {
-      title: '03 · CREATOR & SOURCE',
-      highlight_label: 'OFFICIAL SOURCE',
+      title: '03 · BOOK & CHAPTER',
+      highlight_label: 'BOOK ID · CHAPTER ID · COPY',
       rows: [
-        { header: 'RIN IMUP · ATTRIBUTION', title: '.fizzo help source', description: 'Informasi creator, sumber modul, dan kebijakan watermark.', id: '.fizzo help source' }
+        { header: 'READING · CHAPTER DIRECTORY', title: 'Chapter ID guide', description: 'Pelajari daftar bab preview, pagination, CTA Copy, dan handoff ke aplikasi Fizzo.', id: '.fizzo help list' },
+        { header: 'HELP · COMMAND GUIDE', title: 'Fizzo command guide', description: 'Lihat seluruh mode dalam satu command .fizzo.', id: '.fizzo help' }
       ]
     }
   ];
   return {
     name: 'single_select',
-    buttonParamsJson: JSON.stringify({ title: 'Buka Fizzo Journal', sections })
+    buttonParamsJson: JSON.stringify({ title: 'Fizzo Novel · Library', sections })
   };
 }
+
+function categoryDirectoryButton(categories, page, pageCount) {
+  const pageSize = 6;
+  const rows = categories.map((category, index) => ({
+    header: 'CATEGORY ' + String((page - 1) * pageSize + index + 1).padStart(2, '0') + ' · ' + category.books.length + ' BOOKS',
+    title: category.title,
+    description: category.description || (category.books.length + ' novel tersedia · buka daftar Book ID.'),
+    id: '.fizzo category ' + category.id
+  }));
+  if (page > 1) rows.push({
+    header: 'NAVIGATION · PREVIOUS PAGE',
+    title: '← Kategori sebelumnya',
+    description: 'Kembali ke halaman ' + (page - 1) + '.',
+    id: '.fizzo catalog --page ' + (page - 1)
+  });
+  if (page < pageCount) rows.push({
+    header: 'NAVIGATION · NEXT PAGE',
+    title: 'Kategori berikutnya →',
+    description: 'Lanjut ke halaman ' + (page + 1) + '.',
+    id: '.fizzo catalog --page ' + (page + 1)
+  });
+  return {
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: 'Fizzo Library · Categories',
+      sections: [{
+        title: '01 · NOVEL GENRES',
+        highlight_label: 'CATEGORY PAGE ' + page + '/' + pageCount,
+        rows
+      }]
+    })
+  };
+}
+
+function curatedBookButton(pageData) {
+  const rows = pageData.items.map((book, index) => ({
+    header: 'BOOK ' + String((pageData.page - 1) * 6 + index + 1).padStart(2, '0') + ' · ' + book.categoryTitle,
+    title: book.title.slice(0, 72),
+    description: 'BOOK ID: ' + book.bookId + ' · Pilih untuk melihat detail novel.',
+    id: '.fizzo ' + book.bookId
+  }));
+  if (pageData.hasPrevious) rows.push({
+    header: 'NAVIGATION · PREVIOUS PAGE',
+    title: '← Buku sebelumnya',
+    description: 'Kembali ke halaman ' + (pageData.page - 1) + '.',
+    id: '.fizzo catalog all --page ' + (pageData.page - 1)
+  });
+  if (pageData.hasNext) rows.push({
+    header: 'NAVIGATION · NEXT PAGE',
+    title: 'Buku berikutnya →',
+    description: 'Lanjut ke halaman ' + (pageData.page + 1) + '.',
+    id: '.fizzo catalog all --page ' + (pageData.page + 1)
+  });
+  return {
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: 'Fizzo Library · Book IDs',
+      sections: [{
+        title: '01 · CURATED BOOK DIRECTORY',
+        highlight_label: 'BOOK PAGE ' + pageData.page + '/' + pageData.pageCount + ' · ' + pageData.total + ' TITLES',
+        rows
+      }]
+    })
+  };
+}
+
 
 function formatDetail(data) {
   const lines = [
