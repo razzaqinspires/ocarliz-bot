@@ -171,13 +171,14 @@ test('tagallv2 shows only @semua while mention metadata covers every cached part
 });
 
 test('tagallv3 stages recipients in group and delivers each private body only from the initiator DM', async () => {
-  const databaseStore = new Map();
+  const databaseStore = new Map([['EXPIRED01', { expiresAt: Date.now() - 1000 }]]);
   const groupStage = fixture({ mentions: [A, B], databaseStore });
   await tagallv3.execute(groupStage.ctx);
 
   const sessionText = groupStage.replies.at(-1).message;
   const sessionId = sessionText.match(/Session ID: ([A-F0-9]{8})/)?.[1];
   assert.ok(sessionId, 'group stage returns a session identifier');
+  assert.equal(databaseStore.has('EXPIRED01'), false, 'expired sessions are pruned on new session creation');
   assert.doesNotMatch(sessionText, /Pesan rahasia|Pesan berbeda/);
   assert.equal(databaseStore.get(sessionId).targets.length, 2);
 
