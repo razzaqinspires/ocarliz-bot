@@ -2,14 +2,54 @@ import { isGroupJid, resolveMessageIdentity, jidNumber, isPnJid, normalizeJid } 
 
 function unwrap(message) {
   let current = message || {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     if (current.ephemeralMessage?.message) current = current.ephemeralMessage.message;
     else if (current.viewOnceMessage?.message) current = current.viewOnceMessage.message;
     else if (current.viewOnceMessageV2?.message) current = current.viewOnceMessageV2.message;
+    else if (current.viewOnceMessageV2Extension?.message) current = current.viewOnceMessageV2Extension.message;
     else if (current.documentWithCaptionMessage?.message) current = current.documentWithCaptionMessage.message;
-    else break;
+    else if (current.deviceSentMessage?.message) current = current.deviceSentMessage.message;
+    else if (current.botForwardedMessage?.message) current = current.botForwardedMessage.message;
+    else if (current.associatedChildMessage?.message) current = current.associatedChildMessage.message;
+    else if (current.groupStatusMessage?.message) current = current.groupStatusMessage.message;
+    else if (current.groupStatusMessageV2?.message) current = current.groupStatusMessageV2.message;
+    else if (current.editedMessage?.message) current = current.editedMessage.message;
+    else if (current.protocolMessage?.editedMessage) current = current.protocolMessage.editedMessage;
+    else {
+      const template = current.templateMessage?.hydratedTemplate
+        || current.templateMessage?.hydratedFourRowTemplate
+        || current.templateMessage?.fourRowTemplate;
+      if (template) {
+        if (template.imageMessage) current = { imageMessage: template.imageMessage };
+        else if (template.videoMessage) current = { videoMessage: template.videoMessage };
+        else if (template.documentMessage) current = { documentMessage: template.documentMessage };
+        else if (template.locationMessage) current = { locationMessage: template.locationMessage };
+        else current = { conversation: template.contentText || template.hydratedContentText || '' };
+      } else break;
+    }
   }
   return current;
+}
+
+function parseNativeFlowParams(value) {
+  if (!value) return {};
+  if (typeof value === 'object') return value;
+  try {
+    const parsed = JSON.parse(String(value));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function selectedNativeFlowId(content) {
+  const response = content?.interactiveResponseMessage?.nativeFlowResponseMessage;
+  const params = parseNativeFlowParams(response?.paramsJson);
+  return String(
+    params.id || params.row_id || params.selected_id
+    || params.selectedRowId || params.selectedButtonId
+    || response?.selectedButtonId || response?.name || ''
+  ).trim();
 }
 
 export function extractText(message = {}) {
@@ -23,12 +63,15 @@ export function extractText(message = {}) {
   const template = content.templateButtonReplyMessage?.selectedId;
   const list = content.listResponseMessage?.singleSelectReply?.selectedRowId;
   const interactiveBody = content.interactiveMessage?.body?.text;
-  const interactive = content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
-  let nativeId = '';
-  if (interactive) {
-    try { nativeId = JSON.parse(interactive)?.id || JSON.parse(interactive)?.row_id || ''; } catch { /* ignore malformed interactive payload */ }
-  }
-  return String(conversation || extended || imageCaption || videoCaption || documentCaption || button || template || list || interactiveBody || nativeId || '').trim();
+  const nativeId = selectedNativeFlowId(content);
+  const richTexts = content.richResponseMessage?.submessages
+    ?.filter(item => item?.messageText)
+    ?.map(item => item.messageText)
+    ?.join('\n');
+  return String(
+    conversation || extended || imageCaption || videoCaption || documentCaption
+    || button || template || list || nativeId || interactiveBody || richTexts || ''
+  ).trim();
 }
 
 export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' } = {}) {
@@ -51,7 +94,8 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
     content.buttonsResponseMessage?.contextInfo,
     content.templateButtonReplyMessage?.contextInfo,
     content.listResponseMessage?.contextInfo,
-    content.interactiveResponseMessage?.contextInfo
+    content.interactiveResponseMessage?.contextInfo,
+    content.richResponseMessage?.contextInfo
   ].find(Boolean) || {};
   const mentioned = (context.mentionedJid || []).filter(Boolean);
   const quotedRaw = context.quotedMessage || null;
@@ -67,14 +111,19 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
     context.remoteJidAlt,
     context.remoteJid
   ].filter(Boolean).map(normalizeJid);
-  const quotedSender = quotedSenderCandidates.find(isPnJid)
-    || quotedSenderCandidates[0]
+  const quotedSenderPn = quotedSenderCandidates.find(isPnJid) || null;
+  const quotedSenderLid = quotedSenderCandidates.find(value => value.endsWith('@lid')) || null;
+  const quotedSender = quotedSenderPn
+    || quotedSenderLid
     || (!isGroup ? identity.senderPn || identity.senderId : null);
   const quoted = quotedRaw ? {
     text: extractText({ message: quotedRaw }),
     stanzaId: context.stanzaId || null,
     participant: context.participant || null,
     senderId: quotedSender,
+    senderPn: quotedSenderPn,
+    senderLid: quotedSenderLid,
+    senderAlternate: quotedSenderPn && quotedSenderLid ? quotedSenderLid : null,
     remoteJid: context.remoteJid || identity.chatId,
     chatId: identity.chatId,
     type: quotedType,
@@ -100,6 +149,11 @@ export function serializeMessage(message, { prefix = '.', prefixes, botJid = '' 
     isFromMe: Boolean(message.key?.fromMe),
     pushName: message.pushName || 'Pengguna',
     text,
+    selectedButtonId: selectedNativeFlowId(content)
+      || content.buttonsResponseMessage?.selectedButtonId
+      || content.templateButtonReplyMessage?.selectedId
+      || content.listResponseMessage?.singleSelectReply?.selectedRowId
+      || null,
     isCommand,
     prefixUsed,
     command: command.toLowerCase(),
