@@ -953,3 +953,11 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
   - OCARLIZ Engine Python source validation: passed.
   - Python foundation suite: 9 tests run; 1 optional dependency test skipped.
 - The profile Canvas coordinate/layout correction remains intentionally unmodified until the annotated reference image is attached; existing coordinates are not guessed or overwritten.
+
+### Type 2 profile card — Player Identity text layout correction — 30 December 2026
+- Reviewed the user-provided 2560×1440 Type 2 profile screenshot against `assets/profile/type2/coordinates_type2.json` and `src/services/profile-card-renderer.js`.
+- Root cause: the wide `PLAYER IDENTITY` panel was passed through the generic stacked `card()` renderer. Skin tier, premium remaining time, and premium expiry were all drawn in one left-aligned text column, causing the strings to collide visually with the baked decorative icons/dividers.
+- Added `getPlayerIdentityTextLayout()` and a dedicated Type 2 Player Identity renderer. The title is centered; SKIN TIER, PREMIUM TIME, and PREMIUM UNTIL are drawn in three bounded horizontal lanes with separate label/value baselines. Other secondary cards retain their existing renderer.
+- Added a geometry regression test validating all three lanes remain inside the supplied panel and do not overlap.
+- Changed files: `src/services/profile-card-renderer.js`, `test/profile-card-renderer.test.js`.
+- Verification pending: run `npm run check`, `npm test`, inspect CI for the exact final commit, then confirm visual rendering on Termux/WhatsApp. The screenshot is a reference, but pixel-level verification still requires a generated runtime card from the deployed assets.
