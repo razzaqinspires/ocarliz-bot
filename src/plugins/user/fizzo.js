@@ -336,7 +336,7 @@ function decodeFizzoSearchText(value) {
 
 function normalizeFizzoShareUrl(value, depth = 0) {
   if (depth > 2) return null;
-  const raw = decodeFizzoSearchText(value).trim().replace(/[),.;!?\\]]+$/, '');
+  const raw = decodeFizzoSearchText(value).trim().replace(/[),.;!?]+$/, '');
   let url;
   try {
     url = new URL(raw.startsWith('//') ? 'https:' + raw : raw);
@@ -362,7 +362,7 @@ function normalizeFizzoShareUrl(value, depth = 0) {
   if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(host)
     || url.pathname !== '/page/share/') return null;
   const bookId = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
-  if (!/^\\d{10,30}$/.test(bookId)) return null;
+  if (!/^\d{10,30}$/.test(bookId)) return null;
   return {
     bookId,
     shareUrl: 'https://www.fizzo.org/page/share/?bid=' + bookId
@@ -380,8 +380,9 @@ export function extractFizzoBookCandidates(results = []) {
     const candidateUrls = [];
     for (const source of sources) {
       const decoded = decodeFizzoSearchText(source);
-      if (/^https?:\\/\\//i.test(decoded.trim())) candidateUrls.push(decoded.trim());
-      const matches = decoded.match(/https?:\\/\\/[^\\s<>"']+/gi) || [];
+      const trimmed = decoded.trim();
+      if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) candidateUrls.push(trimmed);
+      const matches = decoded.match(/https?:\/\/[^\s<>"']+/gi) || [];
       candidateUrls.push(...matches);
     }
 
@@ -393,9 +394,9 @@ export function extractFizzoBookCandidates(results = []) {
     if (!candidate || seen.has(candidate.bookId)) continue;
     seen.add(candidate.bookId);
     const title = String(result?.title || result?.name || 'Novel Fizzo')
-      .replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100);
+      .replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
     const description = String(result?.snippet || result?.description || result?.content || result?.excerpt || '')
-      .replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 140);
+      .replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
     found.push({
       bookId: candidate.bookId,
       shareUrl: candidate.shareUrl,
@@ -430,7 +431,7 @@ export async function discoverFizzoBookCandidates(search, {
   timeoutMs = 9000
 } = {}) {
   if (typeof search !== 'function') throw new TypeError('Fizzo discovery search function is required.');
-  const keyword = String(query || '').trim().replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').slice(0, 120);
+  const keyword = String(query || '').trim().replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').slice(0, 120);
   const queries = keyword
     ? [
         'site:fizzo.org/page/share/ ' + keyword,
