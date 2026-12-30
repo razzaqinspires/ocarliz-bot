@@ -691,3 +691,37 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #52566232471 on commit 4f5a063841d5f693bef11b0e8e63e02ee4f2c348 completed SUCCESS: npm ci passed; npm run check passed 134/134 JavaScript files; npm test passed 311/311 root tests; NEXORA tests passed 150/150; OCARLIZ Engine Python source validation passed; Python foundation tests passed 8 with 1 optional PyTorch-dependent test skipped.
 - That passing CI covers the feature suite before the final Fizzo HTTPS/pagination-label regression additions. A fresh full CI run for the latest final HEAD is pending.
 - Live Google/DDG/Bing discovery of Fizzo share pages, Android WhatsApp native buttons/PNG, member changes, @semua rendering, clipboard CTA, private DM delivery, and group web route on Termux remain runtime/device verification tasks.
+
+
+## tagallv3 staged private delivery hardening — 30 December 2026
+
+### Root cause
+- The first staged-delivery revision introduced a dedicated `group-private-delivery` store but did not register that database in `DATABASE_NAMES`.
+- The plugin still declared `groupOnly: true` and `adminOnly: true`, so the message dispatcher rejected the private-chat stage before the service could validate the session owner.
+- The previous tests still expected private message bodies to be submitted from the group, which conflicts with the required privacy boundary.
+
+### Implementation
+- `src/database/database-manager.js`: registered the dedicated `group-private-delivery` JSON database. It stores short-lived delivery sessions independently from JID mappings and other group data.
+- `src/plugins/group/tagallv3.js`: kept one canonical `.tagallv3` command and allowed dispatch in group and private chats. The plugin metadata does not provide authorization; the service performs stage-specific checks.
+- `src/services/group-command-service.js`: implemented two stages:
+  1. Group stage accepts only validated member mentions from an admin and creates a 10-minute session. A private message body is rejected in group chat.
+  2. DM stage accepts one slot and one message body in the initiator's private chat with the bot. It validates session ownership through PN/LID aliases, re-checks that the initiator is still a group admin, re-checks that the target remains a group member, rejects expired/reused slots, and sends the body only to the indexed target.
+- DM confirmation is sent only to the initiating admin's private chat and does not repeat the body or recipient identity. The group-stage message contains the session ID and slot syntax, but no recipient list or private message content.
+- Each session supports at most 10 targets and each message body is limited to 1,200 characters. Sessions expire after 10 minutes.
+- This is separate direct messaging, not a hidden group message. WhatsApp itself and the recipient still receive/know the delivered message.
+
+### Changed files
+- `src/database/database-manager.js`
+- `src/plugins/group/tagallv3.js`
+- `src/services/group-command-service.js`
+- `test/group-command.test.js`
+
+### Verification
+- GitHub Actions run #52642361977 for commit `230cb79a9b5e4efc153444c649eb1000dc4d6a39` completed SUCCESS.
+- `npm ci`: passed.
+- `npm run check`: 134/134 JavaScript files passed.
+- `npm test`: 311/311 root tests passed; 0 failed.
+- Isolated NEXORA suite: 150/150 passed.
+- OCARLIZ Engine Python source validation passed.
+- Python foundation suite: 9 tests run; 1 optional dependency test skipped.
+- Live Termux/WhatsApp verification is still pending: group recipient selection, DM session handoff, real PN/LID mapping, actual target delivery, session expiry, and behavior after bot restart.
