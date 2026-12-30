@@ -616,7 +616,6 @@ export default {
 
     if (parsed.catalog || !parsed.input) {
       const query = parsed.input.trim();
-      const searchQuery = query ? 'Fizzo share discovery · ' + query : 'Fizzo public Book ID discovery';
       try {
         await ctx.react('🔎');
         const search = ctx.app.googleSearch || googleSearch;
