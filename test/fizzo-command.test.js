@@ -96,6 +96,7 @@ test('.fizzo defaults to a public Book ID discovery list with a complete highlig
   assert.deepEqual(response.options.urlButtons, [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]);
   assert.equal(target.logged.find(item => item[0] === 'list-image')[1].mode, 'catalog');
   assert.ok(target.logged.find(item => item[0] === 'search')[1].includes('site:www.fizzo.org/page/share/'));
+  assert.deepEqual(target.logged.filter(item => item[0] === 'search').slice(0, 3).map(item => item[2].provider), ['google', 'ddg', 'bing']);
 });
 
 test('.fizzo keyword search supports next-page navigation and validates only public Fizzo share links', async () => {
