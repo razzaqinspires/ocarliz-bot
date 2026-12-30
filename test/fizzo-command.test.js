@@ -159,7 +159,7 @@ test('.fizzo discovery queries independent public search engines when the first 
   assert.equal(calls[0].provider, 'google');
   assert.ok(calls.some(call => call.provider === 'ddg'));
   assert.ok(calls.some(call => call.provider === 'bing'));
-  assert.ok(calls.some(call => call.query.includes('inurl:/page/share/')));
+  assert.ok(calls.some(call => call.query.includes('inurl:page/share/')));
   assert.match(target.sent[0].message, /Book ID ditemukan: 3/);
   const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
   assert.deepEqual(params.sections[0].rows.slice(0, 3).map(row => row.id), [
@@ -178,7 +178,7 @@ test('.fizzo discovery default uses a broad Book ID directory query, not an assu
   });
   await fizzoPlugin.execute(target.ctx);
   const firstSearch = target.logged.find(item => item[0] === 'search');
-  assert.ok(firstSearch[1].includes('site:www.fizzo.org/page/share/'));
+  assert.ok(firstSearch[1].includes('site:fizzo.org/page/share/'));
   assert.doesNotMatch(firstSearch[1], /novel populer Indonesia/i);
   assert.match(target.sent[0].message, /Book ID ditemukan: 1/);
 });
@@ -355,4 +355,62 @@ test('Fizzo List parser validates pagination, list-only page flag and copy ID sy
   const help = context(['help', 'list'], () => { throw new Error('Help must not call provider.'); });
   await fizzoPlugin.execute(help.ctx);
   assert.match(help.sent[0].message, /CTA Copy/);
+});
+
+
+test('Fizzo extraction normalizes HTML-encoded share URLs and indexed redirect parameters', () => {
+  const idA = '7403134581370502394';
+  const idB = '7403134581370502395';
+  const candidates = extractFizzoBookCandidates([
+    {
+      title: 'Encoded share link',
+      link: 'https://www.fizzo.org/page/share/?bid=' + idA + '&amp;isNew=1',
+      snippet: 'Public novel result'
+    },
+    {
+      title: 'Search redirect',
+      url: 'https://www.google.com/url?q=' + encodeURIComponent('https://www.fizzo.org/page/share/?bid=' + idB)
+    },
+    {
+      title: 'Invalid host',
+      url: 'https://not-fizzo.example/page/share/?bid=7403134581370502396'
+    }
+  ]);
+  assert.deepEqual(candidates.map(item => item.bookId), [idA, idB]);
+  assert.equal(candidates[0].shareUrl, 'https://www.fizzo.org/page/share/?bid=' + idA);
+  assert.equal(candidates[1].title, 'Search redirect');
+});
+
+test('.fizzo keeps next-page navigation when the current public-index page has no valid Book IDs', async () => {
+  const target = context(['romance fantasy'], () => {
+    throw new Error('No direct book detail expected.');
+  }, new Map(), async () => ({
+    results: [{ title: 'Unrelated result', url: 'https://example.org/article' }],
+    meta: { hasNextPage: true }
+  }));
+  await fizzoPlugin.execute(target.ctx);
+  const response = target.sent[0];
+  assert.match(response.message, /Belum ada Book ID Fizzo yang valid/);
+  assert.match(response.message, /Hasil web berikutnya masih tersedia/);
+  const button = response.options.nativeButtons.find(item => item.name === 'single_select');
+  assert.ok(button);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.equal(params.sections[0].highlight_label, 'BOOK DIRECTORY · PAGE 1');
+  assert.equal(params.sections[0].rows.length, 1);
+  assert.equal(params.sections[0].rows[0].id, '.fizzo romance fantasy --page 2');
+});
+
+test('.fizzo keeps previous-page navigation if a later page contains no Fizzo share matches', async () => {
+  const target = context(['romance fantasy', '--page', '2'], () => {
+    throw new Error('No direct book detail expected.');
+  }, new Map(), async () => ({
+    results: [{ title: 'Unrelated result', url: 'https://example.org/article' }],
+    meta: { hasNextPage: false }
+  }));
+  await fizzoPlugin.execute(target.ctx);
+  const button = target.sent[0].options.nativeButtons.find(item => item.name === 'single_select');
+  assert.ok(button);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.equal(params.sections[0].rows.length, 1);
+  assert.equal(params.sections[0].rows[0].id, '.fizzo romance fantasy --page 1');
 });
