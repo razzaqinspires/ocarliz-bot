@@ -95,7 +95,7 @@ test('.fizzo defaults to a public Book ID discovery list with a complete highlig
   assert.deepEqual(response.options.quickReplies, [{ text: 'Cari Novel Fizzo', id: '.fizzo' }]);
   assert.deepEqual(response.options.urlButtons, [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]);
   assert.equal(target.logged.find(item => item[0] === 'list-image')[1].mode, 'catalog');
-  assert.ok(target.logged.find(item => item[0] === 'search')[1].includes('site:www.fizzo.org/page/share/'));
+  assert.ok(target.logged.find(item => item[0] === 'search')[1].includes('site:fizzo.org/page/share/'));
   assert.deepEqual(target.logged.filter(item => item[0] === 'search').slice(0, 3).map(item => item[2].provider), ['google', 'ddg', 'bing']);
 });
 
@@ -160,7 +160,7 @@ test('.fizzo discovery queries independent public search engines when the first 
   assert.ok(calls.some(call => call.provider === 'ddg'));
   assert.ok(calls.some(call => call.provider === 'bing'));
   assert.ok(calls.some(call => call.query.includes('inurl:page/share/')));
-  assert.match(target.sent[0].message, /Book ID ditemukan: 2/);
+  assert.match(target.sent[0].message, /Book ID ditemukan: 3/);
   const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
   assert.deepEqual(params.sections[0].rows.slice(0, 3).map(row => row.id), [
     '.fizzo ' + bookB,
