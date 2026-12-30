@@ -564,3 +564,52 @@ test('owner CLI allows only bounded read-only Git commands required for reposito
   }
 });
 
+
+
+test('owner CLI resolves each chained command substitution only in its own segment', async () => {
+  const calls = [];
+  const spawnImpl = (command, args, options) => {
+    calls.push({ command, args, shell: options.shell, cwd: options.cwd });
+    const child = new EventEmitter();
+    child.pid = 9700 + calls.length;
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    const output = args[0] === 'branch' ? 'feature/demo\n' : 'abc123\n';
+    process.nextTick(() => {
+      child.stdout.end(output);
+      child.stderr.end();
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+
+  const result = await runOwnerCli({}, 'echo "$(git branch --show-current)" && echo "$(git rev-parse HEAD)"', {
+    root, home, spawnImpl
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls.map(call => call.args), [
+    ['branch', '--show-current'],
+    ['rev-parse', 'HEAD']
+  ]);
+  assert.ok(calls.every(call => call.shell === false && call.cwd === root));
+  assert.ok(result.text.includes('feature/demo'));
+  assert.ok(result.text.includes('abc123'));
+});
+
+test('owner CLI blocks npm start when hidden behind redirects or a pipeline', () => {
+  for (const source of [
+    'npm start > start-output.txt',
+    'npm start >> start-output.txt',
+    'npm start | cat',
+    'npm start 2>&1'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.ok(parsed.error, 'expected coordinated restart guard for: ' + source);
+  }
+
+  const standalone = parseOwnerCli('npm start', { root, home });
+  assert.equal(standalone.error, undefined);
+  assert.equal(standalone.steps[0].type, 'restart');
+});
