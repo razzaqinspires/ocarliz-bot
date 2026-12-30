@@ -73,7 +73,7 @@ function fixture({ mentions = [], query = '', participants = null, botAdmin = tr
       } },
       groups: {
         isAdmin(record, ...ids) {
-          return ids.some(id => id === A);
+          return ids.includes(A) || (botAdmin && ids.includes(BOT));
         },
         get() { return group; },
         async ensure() { return group; },
