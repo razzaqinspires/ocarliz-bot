@@ -1,6 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const input = $('#book-input');
 const chapters = $('#chapters-mode');
+const curatedMode = $('#curated-mode');
 const limit = $('#chapter-limit');
 const preview = $('#command-preview');
 const errorBox = $('#form-error');
@@ -47,8 +48,11 @@ function updatePreview() {
     let command;
     if (parsed.kind === 'search') {
       if (chapters.checked) throw new Error('Masukkan Book ID atau link share untuk membuka daftar bab.');
-      command = '.fizzo search ' + parsed.query;
+      command = curatedMode.checked
+        ? '.fizzo catalog search ' + parsed.query
+        : '.fizzo search ' + parsed.query;
     } else {
+      if (curatedMode.checked) throw new Error('Search saved library hanya menerima judul atau kata kunci, bukan Book ID/link.');
       shareUrl = parsed.share;
       const args = ['.fizzo', parsed.id];
       if (chapters.checked) {
@@ -188,7 +192,8 @@ async function loadCatalog() {
 }
 
 input.addEventListener('input', updatePreview);
-chapters.addEventListener('change', () => { limit.disabled = !chapters.checked; updatePreview(); });
+chapters.addEventListener('change', () => { limit.disabled = !chapters.checked; if (chapters.checked) curatedMode.checked = false; updatePreview(); });
+curatedMode.addEventListener('change', () => { if (curatedMode.checked) chapters.checked = false; limit.disabled = !chapters.checked; updatePreview(); });
 limit.addEventListener('change', updatePreview);
 bookSearch.addEventListener('input', renderCatalog);
 categoryFilter.addEventListener('change', renderCatalog);
