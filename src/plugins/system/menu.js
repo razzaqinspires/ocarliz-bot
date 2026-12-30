@@ -191,8 +191,8 @@ export default {
       ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
-    // Classic WhatsApp message: one image banner with the complete text directory.
-    // No carouselMessage, native-flow buttons, or extra interactive messages.
+    // Classic WhatsApp message: one image banner with the complete text directory
+    // and one focused Player Center native-flow list.
     const quickAccess = {
       nativeButtons: [{
         name: 'single_select',
