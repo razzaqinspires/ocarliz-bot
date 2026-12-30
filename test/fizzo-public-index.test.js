@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   FizzoPublicIndexService,
   FIZZO_PUBLIC_INDEX_LIMITS,
+  FIZZO_REMAKE_METADATA,
   buildSearchQuery,
   cleanTitle,
   extractBookId,
@@ -250,4 +251,11 @@ test('public index output is capped at sixty unique Book IDs', async () => {
   });
   const result = await service.search('novel', { provider: 'ddg-html', pages: 1 });
   assert.equal(result.items.length, 60);
+});
+
+
+test('remake attribution metadata remains internal and explicitly non-displayable', () => {
+  assert.equal(FIZZO_REMAKE_METADATA.source, 'by Arifi Razzaq');
+  assert.equal(FIZZO_REMAKE_METADATA.remake, 'Remake by Arifi Razzaq');
+  assert.equal(FIZZO_REMAKE_METADATA.visibility, 'internal-only');
 });
