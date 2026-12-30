@@ -446,8 +446,9 @@ async function runDdgProvider(providerName, rawQuery, options, dependencies) {
       ? parseDdgLiteResults(response.html, rawQuery, searchQuery)
       : parseDdgHtmlResults(response.html, rawQuery, searchQuery);
     totalSkippedNoId += parsed.skippedNoId;
-    collected.push(...parsed.items);
+    collected.push(...parsed.items.slice(0, Math.max(0, MAX_ITEMS - collected.length)));
     nextForm = extractNextPageForm(response.html, baseEndpoint);
+    if (collected.length >= MAX_ITEMS) break;
     if (!nextForm) break;
     if (page < maxPages) await sleepImpl(boundedDelay);
   }
@@ -509,7 +510,7 @@ export class FizzoPublicIndexService {
     // Do not switch endpoints when the source explicitly rate-limits or challenges us.
     // Fallback is reserved for ordinary upstream/network errors, not an anti-bot bypass.
     if (primary.blocked) return primary;
-    if (primary.items.length > 0 || !primary.error) return primary;
+    if (primary.items.length > 0) return primary;
     const fallback = await runDdgProvider('ddg-lite', normalized, config, this.dependencies);
     if (fallback.items.length > 0 || (!fallback.blocked && !fallback.error)) {
       return {
