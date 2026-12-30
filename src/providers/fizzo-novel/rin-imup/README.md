@@ -11,7 +11,6 @@
 
 ~~~text
 .fizzo
-.fizzo
 .fizzo catalog search <keyword> [--page n]
 .fizzo search <keyword> [--pages 1-5] [--provider auto|ddg-html|ddg-lite]
 .fizzo <book_id/link>
@@ -26,7 +25,7 @@ Bare .fizzo opens the 21-title, seven-category curated library. `.fizzo catalog 
 
 ## What it returns
 
-- Default .fizzo mode: public web-indexed novel discovery with title and verified Book ID rows. Selecting a row opens .fizzo <book_id>.
+- Default `.fizzo` mode: open the curated library home with 21 manually supplied books in seven categories. The interactive list offers category browsing, all curated titles, curated keyword search, public web discovery, chapter ID guidance, and command guide. Selecting a curated book opens `.fizzo <book_id>`.
 - Curated search mode: `.fizzo catalog search <keyword> [--page n]` filters the 21 locally supplied books by title, Book ID, or category.
 - Public keyword mode: `.fizzo search <keyword> [--pages 1-5] [--exact] [--provider auto|ddg-html|ddg-lite]` searches indexed Fizzo share pages; each row is restricted to HTTPS `fizzo.org` / `www.fizzo.org` `/page/share/` URLs with a numeric `bid`/`book_id`.
 - Book detail mode: public title, author, synopsis, cover URL, language, categories, preview count, and Fizzo share URL. The detail card provides CTA Copy for Book ID and a Daftar Bab quick reply.
