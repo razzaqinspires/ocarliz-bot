@@ -20,7 +20,7 @@ const BOT = '6280000000000@s.whatsapp.net';
 const A = '6281111111111@s.whatsapp.net';
 const B = '6282222222222@s.whatsapp.net';
 
-function fixture({ mentions = [], query = '', participants = null, botAdmin = true, actionResult = null } = {}) {
+function fixture({ mentions = [], query = '', participants = null, botAdmin = true, actionResult = null, chatId = GROUP, senderId = A, isGroup = true, databaseStore = new Map() } = {}) {
   const sent = [];
   const replies = [];
   const actions = [];
@@ -37,14 +37,14 @@ function fixture({ mentions = [], query = '', participants = null, botAdmin = tr
     participantCount: participantRows.length
   };
   const ctx = {
-    chatId: GROUP,
-    senderId: A,
+    chatId,
+    senderId,
     senderName: 'Admin Tester',
     isAdmin: true,
     prefix: '.',
     query,
-    serialized: { mentions, quoted: null, text: '.tagallv3 ' + query },
-    group,
+    serialized: { mentions, quoted: null, text: '.tagallv3 ' + query, senderPn: senderId, senderLid: null },
+    group: isGroup ? group : null,
     publicUrl: 'https://bot.example',
     sock: {
       user: { id: BOT },
@@ -63,13 +63,20 @@ function fixture({ mentions = [], query = '', participants = null, botAdmin = tr
     },
     app: {
       databases: { get(name) {
-        assert.equal(name, 'jid-mappings');
-        return { get() { return null; } };
+        if (name === 'jid-mappings') return { get() { return null; } };
+        if (name === 'group-private-delivery') return {
+          get(key) { return databaseStore.get(key); },
+          async set(key, value) { databaseStore.set(key, value); return value; },
+          async delete(key) { return databaseStore.delete(key); }
+        };
+        throw new Error('Unexpected database: ' + name);
       } },
       groups: {
         isAdmin(record, ...ids) {
-          return botAdmin && ids.some(id => id === BOT);
+          return ids.some(id => id === A);
         },
+        get() { return group; },
+        async ensure() { return group; },
         participantJids(record) {
           return record.participants.map(item => item.phoneNumber || item.id);
         },
@@ -163,45 +170,74 @@ test('tagallv2 shows only @semua while mention metadata covers every cached part
   assert.ok(deliveries.every(item => item.content.text === '@semua'));
 });
 
-test('tagallv3 sends separate personalized DMs and never copies DM contents into group reply', async () => {
-  const target = fixture({
-    mentions: [A, B],
-    query: '@6281111111111|Pesan rahasia untuk A; @6282222222222|Pesan berbeda untuk B'
+test('tagallv3 stages recipients in group and delivers each private body only from the initiator DM', async () => {
+  const databaseStore = new Map();
+  const groupStage = fixture({ mentions: [A, B], databaseStore });
+  await tagallv3.execute(groupStage.ctx);
+
+  const sessionText = groupStage.replies.at(-1).message;
+  const sessionId = sessionText.match(/Session ID: ([A-F0-9]{8})/)?.[1];
+  assert.ok(sessionId, 'group stage returns a session identifier');
+  assert.doesNotMatch(sessionText, /Pesan rahasia|Pesan berbeda/);
+  assert.equal(databaseStore.get(sessionId).targets.length, 2);
+
+  const firstDm = fixture({
+    chatId: A, senderId: A, isGroup: false, databaseStore,
+    query: sessionId + ' 1|Pesan rahasia untuk A'
   });
-  await tagallv3.execute(target.ctx);
-  const dms = target.sent.filter(item => item.chatId && item.chatId !== GROUP);
-  assert.deepEqual(dms.map(item => item.chatId), [A, B]);
-  assert.deepEqual(dms.map(item => item.content.text), [
-    'Pesan rahasia untuk A',
-    'Pesan berbeda untuk B'
-  ]);
-  const groupReply = target.replies.at(-1).message;
-  assert.match(groupReply, /DM berhasil: 2/);
-  assert.doesNotMatch(groupReply, /Pesan rahasia|Pesan berbeda|6281111111111|6282222222222/);
-  assert.equal(target.replies.at(-1).options.mentions, undefined);
+  await tagallv3.execute(firstDm.ctx);
+  assert.deepEqual(firstDm.sent.filter(item => item.chatId).map(item => item.chatId), [A]);
+  assert.equal(firstDm.sent.find(item => item.chatId)?.content.text, 'Pesan rahasia untuk A');
+  assert.match(firstDm.replies.at(-1).message, /Slot penerima: 1\/2/);
+  assert.doesNotMatch(firstDm.replies.at(-1).message, /Pesan rahasia|6281111111111/);
+
+  const secondDm = fixture({
+    chatId: A, senderId: A, isGroup: false, databaseStore,
+    query: sessionId + ' 2|Pesan berbeda untuk B'
+  });
+  await tagallv3.execute(secondDm.ctx);
+  assert.deepEqual(secondDm.sent.filter(item => item.chatId).map(item => item.chatId), [B]);
+  assert.equal(secondDm.sent.find(item => item.chatId)?.content.text, 'Pesan berbeda untuk B');
+  assert.equal(databaseStore.has(sessionId), false);
+  assert.equal(groupStage.sent.filter(item => item.chatId === GROUP).length, 0);
 });
 
-test('tagallv3 requires one message segment per selected group member and refuses unmentioned targets', async () => {
-  const wrongCount = fixture({ mentions: [A, B], query: '@a|satu pesan saja' });
-  await runTagAllV3(wrongCount.ctx);
-  assert.equal(wrongCount.sent.filter(item => item.chatId !== GROUP).length, 0);
-  assert.match(wrongCount.replies[0].message, /Jumlah segmen pesan/);
+test('tagallv3 rejects private message bodies in group and refuses non-owner DM sessions', async () => {
+  const unsafeGroup = fixture({ mentions: [A, B], query: '@a|isi yang tidak boleh terlihat di grup' });
+  await tagallv3.execute(unsafeGroup.ctx);
+  assert.match(unsafeGroup.replies[0].message, /Jangan tulis isi pesan privat/);
+  assert.equal(unsafeGroup.sent.filter(item => item.chatId).length, 0);
+
+  const databaseStore = new Map();
+  const groupStage = fixture({ mentions: [B], databaseStore });
+  await tagallv3.execute(groupStage.ctx);
+  const sessionId = groupStage.replies.at(-1).message.match(/Session ID: ([A-F0-9]{8})/)?.[1];
+  assert.ok(sessionId);
+
+  const unauthorized = fixture({
+    chatId: B, senderId: B, isGroup: false, databaseStore,
+    query: sessionId + ' 1|Tidak boleh dikirim'
+  });
+  await tagallv3.execute(unauthorized.ctx);
+  assert.match(unauthorized.replies[0].message, /dibuat oleh admin lain/);
+  assert.equal(unauthorized.sent.filter(item => item.chatId).length, 0);
 
   const nonMember = fixture({
-    mentions: ['6289999999999@s.whatsapp.net'],
-    query: '@orang|isi pesan'
+    mentions: ['6289999999999@s.whatsapp.net']
   });
-  await runTagAllV3(nonMember.ctx);
-  assert.equal(nonMember.sent.filter(item => item.chatId && item.chatId !== GROUP).length, 0);
+  await tagallv3.execute(nonMember.ctx);
   assert.match(nonMember.replies[0].message, /tidak terdaftar/);
 });
 
 test('group command metadata and compact mention behavior are registered as admin group tools', () => {
-  for (const plugin of [add, kick, promote, demote, revoke, tagall, tagallv2, tagallv3]) {
+  for (const plugin of [add, kick, promote, demote, revoke, tagall, tagallv2]) {
     assert.equal(plugin.groupOnly, true, plugin.name);
     assert.equal(plugin.adminOnly, true, plugin.name);
     assert.equal(plugin.category, 'GROUP', plugin.name);
   }
+  assert.equal(tagallv3.groupOnly, false, 'private delivery stage must be callable in DM');
+  assert.equal(tagallv3.adminOnly, false, 'session owner and live group-admin checks run inside the service');
+  assert.equal(tagallv3.category, 'GROUP');
 });
 
 test('tagall helper uses the same all-participants cache list as v2', async () => {
