@@ -121,6 +121,9 @@ test('.fizzo opens the actual curated library instead of a help-only list', asyn
   assert.match(response.message, /FIZZO NOVEL · LIBRARY/);
   assert.match(response.message, /21 judul · 7 kategori/);
   assert.ok(Buffer.isBuffer(response.options.image));
+  const homeCanvas = target.logged.find(item => item[0] === 'list-image')?.[1];
+  assert.equal(homeCanvas.pageCount, 1);
+  assert.equal(homeCanvas.subtitle, '21 CURATED TITLES · 7 CATEGORIES · PUBLIC DISCOVERY');
   const params = listParams(response);
   const ids = params.sections.flatMap(section => section.rows.map(row => row.id));
   assert.ok(ids.includes('.fizzo catalog'));
