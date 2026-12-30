@@ -1,6 +1,7 @@
 import { prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
 import { createCanvas } from '@napi-rs/canvas';
 import { safeText } from '../utils/text.js';
+import { createFreplyQuote, normalizeReplyMode, FREPLY_TEMPLATES, buildQuotedContextInfo } from '../utils/reply-style.js';
 
 const FLOW_NODE = [{
   tag: 'biz',
@@ -34,6 +35,27 @@ async function withTimeout(task, timeoutMs, label) {
 
 export async function sendCommandMessage({ app, sock, chatId, message, commandUrl, text, options = {} }) {
   const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
+  const ownerSettings = app.databases.get('owner-config').get('global', {});
+  const replyMode = normalizeReplyMode(options.replyMode || ownerSettings.replyMode || 'quoted');
+  const botJid = sock.authState?.creds?.me?.id || sock.user?.id || '';
+  const quoteReference = replyMode === 'quoted'
+    ? message
+    : replyMode === 'freply'
+      ? createFreplyQuote({
+          chatId,
+          botJid,
+          template: options.freplyTemplate || ownerSettings.freplyTemplate || FREPLY_TEMPLATES.text,
+          botName: app.config.botName || 'OCARLIZ BOT',
+          ownerName: app.config.ownerName || 'Arifi Razzaq',
+          command: options.command || ''
+        })
+      : null;
+  const quoteOptions = quoteReference ? { quoted: quoteReference } : {};
+  const quoteContext = buildQuotedContextInfo(quoteReference, {
+    chatId,
+    isGroup: String(chatId || '').endsWith('@g.us'),
+    botJid
+  });
   const customUrls = options.urlButtons || (options.urlButton ? [options.urlButton] : []);
   const urlButtons = (customUrls.length ? customUrls : options.cta === false ? [] : [{
     text: 'Buka perintah', url: commandUrl
@@ -69,7 +91,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         image: imageBuffer,
         caption,
         ...(options.mentions?.length ? { mentions: options.mentions } : {})
-      }, { quoted: message, ...(options.messageOptions || {}) });
+      }, { ...quoteOptions, ...(options.messageOptions || {}) });
       highQualityImageSent = Boolean(standardMessage);
       if (standardMessage) {
         try {
@@ -118,7 +140,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
             : caption
         }),
         footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || app.config.botName || 'OCARLIZ BOT' }),
-        ...(options.mentions?.length ? { contextInfo: { mentionedJid: options.mentions } } : {}),
+        ...((quoteContext || options.mentions?.length) ? { contextInfo: { ...(quoteContext || {}), ...(options.mentions?.length ? { mentionedJid: options.mentions } : {}) } } : {}),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
           buttons,
           messageParamsJson: '{}',
@@ -182,7 +204,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
   const content = options.image && !highQualityImageSent && !textOnlyFallback
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
     : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
-  return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
+  return sock.sendMessage(chatId, content, { ...quoteOptions, ...(options.messageOptions || {}) });
 }
 
 
@@ -418,6 +440,12 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     msg: serialized.quoted.msg || null,
     fakeObj: quotedMessage
   } : null;
+  const createCustomReply = (text, templateOrOptions = {}, options = {}) => {
+    const settings = typeof templateOrOptions === 'string'
+      ? { ...options, freplyTemplate: templateOrOptions }
+      : { ...(templateOrOptions || {}) };
+    return send(String(text ?? ''), { ...settings, replyMode: 'freply' });
+  };
   const m = {
     ...message,
     chat: serialized.chatId,
@@ -425,7 +453,17 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     pushName: serialized.pushName,
     text: serialized.text,
     quoted,
-    reply: (text, options) => send(String(text ?? ''), options)
+    reply: (text, options) => send(String(text ?? ''), options),
+    freply: createCustomReply,
+    replyFake: createCustomReply,
+    getFake: (template, options = {}) => createFreplyQuote({
+      chatId: serialized.chatId,
+      botJid: sock.authState?.creds?.me?.id || sock.user?.id || '',
+      template: template || app.databases.get('owner-config').get('global', {}).freplyTemplate || FREPLY_TEMPLATES.text,
+      botName: app.config.botName || 'OCARLIZ BOT',
+      ownerName: app.config.ownerName || 'Arifi Razzaq',
+      ...options
+    })
   };
 
   return {
@@ -433,6 +471,9 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     chatId: serialized.chatId, senderId: serialized.senderId, senderName: serialized.pushName,
     args: serialized.args, query: serialized.query, prefix: serialized.prefixUsed || app.config.prefix, prefixes: app.config.prefixes,
     reply: (text, options) => send(text, options),
+    freply: createCustomReply,
+    replyFake: createCustomReply,
+    getFake: m.getFake,
     carousel: payload => sendCarouselMessage({
       app,
       sock,
