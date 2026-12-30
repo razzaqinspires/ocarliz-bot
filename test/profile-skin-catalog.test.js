@@ -38,6 +38,7 @@ test('Type 4 and Type 5 prototype manifests accurately declare their single GIF 
     const dir = path.join(root, 'type' + type, 'skins');
     const manifest = JSON.parse(await readFile(path.join(root, 'type' + type, 'catalog_type' + type + '.json'), 'utf8'));
     const gifs = (await readdir(dir)).filter(file => file.endsWith('.gif'));
+    const resolved = await listProfileSkins(type);
     assert.equal(manifest.prototype, true);
     assert.equal(manifest.count, 1);
     assert.equal(manifest.skins.length, 1);
