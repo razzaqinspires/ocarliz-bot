@@ -43,5 +43,6 @@ test('Type 4 and Type 5 prototype manifests accurately declare their single GIF 
     assert.equal(manifest.skins.length, 1);
     assert.deepEqual(gifs, [manifest.skins[0].file]);
     assert.equal(manifest.skins[0].sku, 'T' + type + '-01');
+    assert.equal(manifest.skins[0].id, resolved[0].id);
   }
 });
