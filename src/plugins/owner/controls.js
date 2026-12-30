@@ -23,21 +23,41 @@ export default {
     }
     if (action === 'limit') return ctx.reply('Limit belum memiliki consumer/enforcement di command mana pun; status kuota tidak dapat diaktifkan secara fungsional.');
     if (action === 'reply') {
-      const mode = String(ctx.args[1] || 'status').toLowerCase();
-      if (mode === 'status') return ctx.reply('Default reply mode: *' + replyMode.toUpperCase() + '*\\nTemplate: ' + String(cfg.freplyTemplate || 'OCARLIZ BOT · CUSTOM REPLY'));
-      if (!['quoted', 'false', 'freply'].includes(mode)) return ctx.reply({
-        text: 'Mode reply harus quoted, false, atau freply.',
-        nativeButtons: [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Reply Mode', sections: [{ title: '01 · DEFAULT REPLY STYLE', highlight_label: 'OWNER CONFIGURATION', rows: [
-          { header: 'STANDARD · QUOTED', title: 'quoted', description: 'Balasan mengutip pesan pemicu.', id: '.controls reply quoted' },
-          { header: 'CLEAN · NO QUOTE', title: 'false', description: 'Kirim balasan tanpa quoted message.', id: '.controls reply false' },
-          { header: 'CUSTOM · FREPLY', title: 'freply', description: 'Gunakan quoted envelope buatan OCARLIZ.', id: '.controls reply freply' }
-        ] }] }) }],
+      const mode = String(ctx.args[1] || '').toLowerCase();
+      const replyOptions = {
+        nativeButtons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: 'Reply Mode',
+            sections: [{
+              title: '01 · DEFAULT REPLY STYLE',
+              highlight_label: 'OWNER CONFIGURATION',
+              rows: [
+                { header: 'STANDARD · QUOTED', title: 'quoted', description: 'Balasan mengutip pesan pemicu.', id: '.controls reply quoted' },
+                { header: 'CLEAN · NO QUOTE', title: 'false', description: 'Kirim balasan tanpa quoted message.', id: '.controls reply false' },
+                { header: 'CUSTOM · FREPLY', title: 'freply', description: 'Gunakan quoted envelope kustom dari OCARLIZ.', id: '.controls reply freply' }
+              ]
+            }]
+          })
+        }],
         footer: 'OCARLIZ BOT · OWNER REPLY SETTINGS'
-      });
+      };
+      if (!mode) return ctx.reply(
+        'Mode reply aktif: *' + replyMode.toUpperCase() + '*\\nPilih mode default pada daftar berikut.',
+        replyOptions
+      );
+      if (mode === 'status') return ctx.reply(
+        'Default reply mode: *' + replyMode.toUpperCase() + '*\\nTemplate: ' + String(cfg.freplyTemplate || 'OCARLIZ BOT · CUSTOM REPLY'),
+        replyOptions
+      );
+      if (!['quoted', 'false', 'freply'].includes(mode)) return ctx.reply(
+        'Mode reply harus quoted, false, atau freply.',
+        replyOptions
+      );
       cfg.replyMode = mode;
       cfg.updatedAt = Date.now();
       await db.set('global', cfg);
-      return ctx.reply('Default reply mode berhasil diubah menjadi *' + mode.toUpperCase() + '*.');
+      return ctx.reply('Default reply mode berhasil diubah menjadi *' + mode.toUpperCase() + '*.'); 
     }
     if (action === 'reply-template') {
       const template = ctx.args.slice(1).join(' ').trim();
