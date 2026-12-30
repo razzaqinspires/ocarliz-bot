@@ -20,12 +20,12 @@ function ensureSingleSelectHighlight(button) {
     if (!Array.isArray(params.sections)) return button;
     params.sections = params.sections.map(section => {
       const title = String(section?.title || 'AVAILABLE OPTIONS')
-        .replace(/[\\r\\n]+/g, ' ')
-        .replace(/\\s+/g, ' ')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
       const supplied = String(section?.highlight_label || '')
-        .replace(/[\\r\\n]+/g, ' ')
-        .replace(/\\s+/g, ' ')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
       const fallback = ('SELECT · ' + title).slice(0, 48);
       return {
