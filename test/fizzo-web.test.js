@@ -13,6 +13,7 @@ test('Fizzo Studio presents the curated library, search filters, ID copy, and on
   assert.match(html, /id="book-search"/);
   assert.match(html, /id="category-filter"/);
   assert.match(html, /id="fizzo-form"/);
+  assert.match(html, /id="curated-mode"/);
   assert.match(html, /Keyword, Book ID or Fizzo share link/);
   assert.match(html, /Chapter ID List/);
   assert.match(html, /CTA Copy/);
@@ -24,6 +25,7 @@ test('Fizzo Studio presents the curated library, search filters, ID copy, and on
   assert.match(js, /navigator\.clipboard/);
   assert.match(js, /Copy Book ID/);
   assert.match(js, /\.fizzo search /);
+  assert.match(js, /\.fizzo catalog search /);
   assert.match(js, /--list/);
   assert.match(js, /--limit/);
   assert.equal(catalog.categories.length, 7);
