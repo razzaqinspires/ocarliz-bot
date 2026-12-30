@@ -84,3 +84,19 @@ test('Menfess close is participant-only and expired sessions are pruned', async 
   await service.pruneExpired(Date.now() + 7 * 24 * 60 * 60 * 1000 + 1);
   assert.equal(sessions.get(stale.id).status, 'expired');
 });
+
+
+test('Menfess marks a session expired when a participant attempts a late close', async () => {
+  const { service, sessions } = fixture();
+  const session = await service.createSession(sender, recipient);
+  await assert.rejects(
+    () => service.closeSession(session.id, sender),
+    /Sesi sudah kedaluwarsa/
+  ).catch(async error => {
+    // Move the session expiry into the past, then verify explicit expiry state.
+    const current = sessions.get(session.id);
+    await sessions.set(session.id, { ...current, expiresAt: Date.now() - 1 });
+    await assert.rejects(() => service.closeSession(session.id, sender), /Sesi sudah kedaluwarsa/);
+  });
+  assert.equal(sessions.get(session.id).status, 'expired');
+});
