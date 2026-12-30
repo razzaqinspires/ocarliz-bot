@@ -214,7 +214,6 @@ export function parseFizzoCommandArgs(args = []) {
   if (copyId && (list || action === 'chapters' || openId)) error = '--copy tidak dapat digabung dengan daftar atau aksi buka.';
   if (openId && (list || action === 'chapters' || copyId)) error = '--open hanya digunakan bersama Book ID.';
   if (view === 'book' && page !== 1) error = '--page hanya digunakan pada katalog dan pencarian.';
-  if (view === 'search' && !input) error = 'Masukkan kata kunci pencarian.';
   return {
     view, action, input, query: input, categoryId, limit, list, copyId, openId,
     page, pages, delayMs, provider, exact, scope, verify, help, helpTopic, error, legacyAction
