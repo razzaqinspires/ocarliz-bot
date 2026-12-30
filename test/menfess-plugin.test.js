@@ -96,7 +96,7 @@ test('Menfess keeps the session and warns against resend when transport outcome 
   };
   await menfess.execute(f.ctx);
   assert.equal(f.deliveries.length, 1);
-  assert.equal(f.sessions.size, 1);
+  assert.equal(f.sessions.values().length, 1);
   assert.equal([...f.sessions.values()][0].status, 'active');
   assert.match(f.replies[0].text, /Status pengiriman belum dapat dipastikan/);
   assert.match(f.replies[0].text, /Jangan kirim ulang dahulu/);
