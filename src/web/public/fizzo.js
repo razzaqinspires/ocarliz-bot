@@ -14,23 +14,23 @@ let catalogBooks = [];
 
 function normalizeInput(value) {
   const text = String(value || '').trim();
-  if (/^\\d{10,30}$/.test(text)) {
+  if (/^\d{10,30}$/.test(text)) {
     const url = new URL('https://www.fizzo.org/page/share/');
     url.searchParams.set('bid', text);
     return { kind: 'book', id: text, share: url.toString() };
   }
-  if (/^[a-z][a-z0-9+.-]*:\\/\\//i.test(text) || /(?:^|\\s)(?:www\\.)?fizzo\\.org\\b/i.test(text)) {
+  if (/^[a-z][a-z0-9+.-]*:\/\///i.test(text) || /(?:^|\s)(?:www\.)?fizzo\.org\b/i.test(text)) {
     let url;
-    try { url = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//i.test(text) ? text : 'https://' + text); }
+    try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\///i.test(text) ? text : 'https://' + text); }
     catch { throw new Error('Masukkan URL Fizzo yang valid.'); }
     if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(url.hostname.toLowerCase())
       || url.pathname !== '/page/share/') throw new Error('URL harus berupa halaman share resmi Fizzo.');
     const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
-    if (!/^\\d{10,30}$/.test(id)) throw new Error('Link share tidak memuat Book ID yang valid.');
+    if (!/^\d{10,30}$/.test(id)) throw new Error('Link share tidak memuat Book ID yang valid.');
     return { kind: 'book', id, share: 'https://www.fizzo.org/page/share/?bid=' + id };
   }
   if (text.length < 2 || text.length > 120) throw new Error('Kata kunci pencarian harus berisi 2–120 karakter.');
-  return { kind: 'search', query: text.replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ') };
+  return { kind: 'search', query: text.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ') };
 }
 
 function updatePreview() {
@@ -165,7 +165,7 @@ async function loadCatalog() {
       const option = new Option(category.title, category.id);
       categoryFilter.add(option);
       for (const book of Array.isArray(category.books) ? category.books : []) {
-        if (!/^\\d{10,30}$/.test(String(book.bookId || ''))) continue;
+        if (!/^\d{10,30}$/.test(String(book.bookId || ''))) continue;
         let url;
         try { url = new URL(book.shareUrl); } catch { continue; }
         if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(url.hostname)
