@@ -87,6 +87,8 @@ export class WebServer {
     server.use(express.json({ limit: '32kb' }));
     server.get('/fizzo', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'fizzo.html')));
     server.get('/group-tools', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'group-tools.html')));
+    server.get('/rpg', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'rpg.html')));
+    server.get('/menfess', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'menfess.html')));
     server.use('/assets', express.static(ASSETS_DIR, { maxAge: '7d', immutable: true, fallthrough: false, dotfiles: 'deny', index: false }));
     server.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: '1h', dotfiles: 'deny', index: 'index.html' }));
 
