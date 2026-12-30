@@ -690,7 +690,7 @@ export default {
             '',
             'Setiap baris menampilkan judul hasil indeks dan Book ID dari halaman share Fizzo yang tervalidasi.',
             'Pilih novel untuk membuka detail resmi, menyalin Book ID, atau masuk ke daftar bab.'
-          ].join('\\n')
+          ].join('\n')
           : [
             '*FIZZO NOVEL · BOOK DISCOVERY*',
             'Kata kunci: ' + (query || 'Novel populer Indonesia'),
@@ -703,7 +703,7 @@ export default {
                 : 'Belum ditemukan halaman share Fizzo dengan Book ID valid pada indeks publik untuk pencarian ini.',
             'Pencarian ini menggunakan indeks web publik, bukan katalog internal Fizzo yang lengkap.',
             'Kamu juga dapat memasukkan Book ID atau link share resmi secara langsung.'
-          ].join('\\n');
+          ].join('\n');
         return renderAndReply(message, {
           cardMode: 'list',
           mode: 'catalog',
