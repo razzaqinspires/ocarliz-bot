@@ -320,6 +320,9 @@ export async function runTagAllV3(ctx) {
 
     const sessionId = randomBytes(4).toString('hex').toUpperCase();
     const now = Date.now();
+    for (const [key, existing] of sessions.entries()) {
+      if (!existing || Number(existing.expiresAt) <= now) await sessions.delete(key);
+    }
     await sessions.set(sessionId, {
       sessionId,
       groupId: ctx.chatId,
