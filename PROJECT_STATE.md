@@ -1070,3 +1070,13 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Isolated NEXORA suite: 150 passed, 0 failed.
 - OCARLIZ Engine Python source validation passed. Python foundation suite: 9 tests run, 8 passed and 1 optional PyTorch test skipped.
 - Termux/WhatsApp private-chat smoke testing remains pending; CI does not exercise the connected bot runtime.
+
+
+## Owner CLI approved branch switch — 30 December 2026
+
+- Root cause: the Owner CLI already allowlisted `git fetch origin` and fast-forward-only `git pull`, but did not allow the intermediate `git switch fix/nexora-local-engine-bootstrap` command. The user therefore could not move the local checkout from the legacy branch to the intended development branch through the sandbox.
+- Added one exact Git switch allowlist entry for `fix/nexora-local-engine-bootstrap`. Other branch names, `-c`, force options, and `git checkout` remain blocked. Git still performs its native working-tree safety checks; the owner must inspect `git status -sb` and preserve local changes before switching.
+- Updated Owner Diagnostics help to include the approved branch switch and warn against switching with unreviewed local changes.
+- Changed files: `src/services/owner-cli.js`, `src/plugins/owner/safeconsole.js`, `test/owner-cli.test.js`, `PROJECT_STATE.md`.
+- Added parser rejection/acceptance coverage and updated the sequential fetch → switch → remote history → fast-forward pull workflow test.
+- Verification is pending for `npm run check`, `npm test`, and GitHub Actions on the exact implementation commit. Termux/WhatsApp runtime verification remains pending.
