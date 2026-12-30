@@ -37,5 +37,5 @@ test('Store catalog pages have a non-empty highlight label', async () => {
   await store.execute(f.ctx);
   const params = JSON.parse(f.replies[0].options.nativeButtons[0].buttonParamsJson);
   assert.ok(params.sections[0].highlight_label);
-  assert.equal(params.sections[0].rows[0].id, '.store buy T1-01');
+  assert.equal(params.sections[0].rows[0].id, '.loadout equip T1-01');
 });
