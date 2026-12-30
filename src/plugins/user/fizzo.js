@@ -323,42 +323,84 @@ function validStoredChapter(record, chapterId, now = Date.now()) {
 }
 
 
+function decodeFizzoSearchText(value) {
+  return String(value || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#0*38;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\\u0026/gi, '&')
+    .replace(/\\x26/gi, '&')
+    .replace(/\\\//g, '/');
+}
+
+function normalizeFizzoShareUrl(value, depth = 0) {
+  if (depth > 2) return null;
+  const raw = decodeFizzoSearchText(value).trim().replace(/[),.;!?\\]]+$/, '');
+  let url;
+  try {
+    url = new URL(raw.startsWith('//') ? 'https:' + raw : raw);
+  } catch {
+    return null;
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+
+  const host = url.hostname.toLowerCase();
+  if (['google.com', 'www.google.com', 'duckduckgo.com', 'html.duckduckgo.com'].includes(host)) {
+    for (const key of ['url', 'q', 'uddg', 'u']) {
+      const target = url.searchParams.get(key);
+      if (target) {
+        let decoded = target;
+        try { decoded = decodeURIComponent(decoded); } catch {}
+        const nested = normalizeFizzoShareUrl(decoded, depth + 1);
+        if (nested) return nested;
+      }
+    }
+    return null;
+  }
+
+  if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(host)
+    || url.pathname !== '/page/share/') return null;
+  const bookId = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
+  if (!/^\\d{10,30}$/.test(bookId)) return null;
+  return {
+    bookId,
+    shareUrl: 'https://www.fizzo.org/page/share/?bid=' + bookId
+  };
+}
+
 export function extractFizzoBookCandidates(results = []) {
   const found = [];
   const seen = new Set();
-  const sharePattern = /https?:\/\/(?:www\.)?fizzo\.org\/page\/share\/(?:[^\s<>"')\]]*)?/gi;
-  for (const result of results) {
-    const sources = [result.url, result.snippet, result.description].filter(Boolean);
-    const urls = [];
+  for (const result of Array.isArray(results) ? results : []) {
+    const sources = [
+      result?.url, result?.link, result?.displayUrl,
+      result?.snippet, result?.description, result?.content, result?.excerpt
+    ].filter(Boolean);
+    const candidateUrls = [];
     for (const source of sources) {
-      for (const match of String(source).matchAll(sharePattern)) {
-        const candidate = match[0].replace(/[.,;!?]+$/, '');
-        urls.push(candidate);
-      }
-      if (String(source).includes('bid=')) urls.push(String(source));
+      const decoded = decodeFizzoSearchText(source);
+      if (/^https?:\\/\\//i.test(decoded.trim())) candidateUrls.push(decoded.trim());
+      const matches = decoded.match(/https?:\\/\\/[^\\s<>"']+/gi) || [];
+      candidateUrls.push(...matches);
     }
-    let bookId = '';
-    let shareUrl = '';
-    for (const raw of urls) {
-      try {
-        const url = new URL(raw);
-        const host = url.hostname.toLowerCase();
-        const id = url.searchParams.get('bid') || url.searchParams.get('book_id') || '';
-        if (url.protocol !== 'https:' || !['fizzo.org', 'www.fizzo.org'].includes(host)
-          || url.pathname !== '/page/share/'
-          || !/^[0-9]{10,30}$/.test(id)) continue;
-        bookId = id;
-        shareUrl = 'https://www.fizzo.org/page/share/?bid=' + id;
-        break;
-      } catch {}
+
+    let candidate = null;
+    for (const url of candidateUrls) {
+      candidate = normalizeFizzoShareUrl(url);
+      if (candidate) break;
     }
-    if (!bookId || seen.has(bookId)) continue;
-    seen.add(bookId);
+    if (!candidate || seen.has(candidate.bookId)) continue;
+    seen.add(candidate.bookId);
+    const title = String(result?.title || result?.name || 'Novel Fizzo')
+      .replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100);
+    const description = String(result?.snippet || result?.description || result?.content || result?.excerpt || '')
+      .replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 140);
     found.push({
-      bookId,
-      shareUrl,
-      title: String(result.title || 'Novel Fizzo').replace(/[\r\n]+/g, ' ').slice(0, 100),
-      description: String(result.snippet || result.description || '').replace(/[\r\n]+/g, ' ').slice(0, 140)
+      bookId: candidate.bookId,
+      shareUrl: candidate.shareUrl,
+      title: title || 'Novel Fizzo',
+      description
     });
   }
   return found;
@@ -377,10 +419,9 @@ function uniqueBookCandidates(items = []) {
 }
 
 /**
- * Search the public index using more than one engine.
- * SearchEngine's "auto" mode stops at the first provider with any results,
- * even when none of those results contain a Fizzo share URL. Query each
- * supported public engine explicitly and keep only verified Fizzo share URLs.
+ * Query public web indexes explicitly. Each result must resolve to a verified
+ * HTTPS Fizzo share page with a numeric bid/book_id. Index results are not the
+ * private Fizzo catalogue and can be incomplete or change independently.
  */
 export async function discoverFizzoBookCandidates(search, {
   query = '',
@@ -389,55 +430,61 @@ export async function discoverFizzoBookCandidates(search, {
   timeoutMs = 9000
 } = {}) {
   if (typeof search !== 'function') throw new TypeError('Fizzo discovery search function is required.');
-  const keyword = String(query || '').trim().replace(/[\r\n]+/g, ' ').slice(0, 120);
+  const keyword = String(query || '').trim().replace(/[\\r\\n]+/g, ' ').replace(/\\s+/g, ' ').slice(0, 120);
   const queries = keyword
     ? [
-        'site:www.fizzo.org/page/share/ ' + keyword,
-        'inurl:/page/share/ site:fizzo.org ' + keyword
+        'site:fizzo.org/page/share/ ' + keyword,
+        '"fizzo.org/page/share/" ' + keyword,
+        'inurl:page/share/ fizzo ' + keyword
       ]
     : [
-        'site:www.fizzo.org/page/share/',
-        'inurl:/page/share/ site:fizzo.org novel cerita Indonesia'
+        'site:fizzo.org/page/share/ novel cerita Indonesia',
+        '"fizzo.org/page/share/?bid=" novel',
+        'inurl:page/share/ Fizzo novel Indonesia'
       ];
   const attempts = [];
   const collected = [];
   let hasNextPage = false;
+  const target = Math.max(1, Math.min(6, Math.trunc(Number(limit) || 6)));
 
   for (let queryIndex = 0; queryIndex < queries.length; queryIndex++) {
     const searchQuery = queries[queryIndex];
-    for (const provider of FIZZO_DISCOVERY_PROVIDERS) {
-      try {
-        const found = await search(searchQuery, {
-          mode: 'web',
-          provider,
-          limit: 20,
-          page,
-          timeoutMs
-        });
-        const results = Array.isArray(found?.results) ? found.results : [];
-        const candidates = extractFizzoBookCandidates(results);
-        collected.push(...candidates);
-        hasNextPage ||= Boolean(found?.meta?.hasNextPage);
+    // Run independent engines for the same search pattern together. SearchEngine
+    // still applies its per-provider limiter, cache, and circuit breaker.
+    const outcomes = await Promise.allSettled(FIZZO_DISCOVERY_PROVIDERS.map(provider =>
+      search(searchQuery, {
+        mode: 'web',
+        provider,
+        limit: 20,
+        page,
+        timeoutMs
+      })
+    ));
+
+    outcomes.forEach((outcome, index) => {
+      const provider = FIZZO_DISCOVERY_PROVIDERS[index];
+      if (outcome.status === 'rejected') {
         attempts.push({
-          provider,
-          queryIndex: queryIndex + 1,
-          status: candidates.length ? 'fizzo_matches' : results.length ? 'no_fizzo_match' : 'empty',
-          resultCount: results.length,
-          bookCount: candidates.length
+          provider, queryIndex: queryIndex + 1, status: 'error',
+          message: String(outcome.reason?.message || outcome.reason).slice(0, 160)
         });
-      } catch (error) {
-        attempts.push({
-          provider,
-          queryIndex: queryIndex + 1,
-          status: 'error',
-          message: String(error?.message || error).slice(0, 160)
-        });
+        return;
       }
+      const foundResult = outcome.value;
+      const results = Array.isArray(foundResult?.results) ? foundResult.results : [];
+      const candidates = extractFizzoBookCandidates(results);
+      collected.push(...candidates);
+      hasNextPage ||= Boolean(foundResult?.meta?.hasNextPage);
+      attempts.push({
+        provider,
+        queryIndex: queryIndex + 1,
+        status: candidates.length ? 'fizzo_matches' : results.length ? 'no_fizzo_match' : 'empty',
+        resultCount: results.length,
+        bookCount: candidates.length
+      });
+    });
 
-      if (uniqueBookCandidates(collected).length >= Math.max(1, Math.min(6, Number(limit) || 6))) break;
-    }
-
-    if (uniqueBookCandidates(collected).length >= Math.max(1, Math.min(6, Number(limit) || 6))) break;
+    if (uniqueBookCandidates(collected).length >= target) break;
   }
 
   return {
