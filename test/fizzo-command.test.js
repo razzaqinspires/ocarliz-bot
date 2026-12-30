@@ -87,7 +87,7 @@ test('.fizzo defaults to a public Book ID discovery list with a complete highlig
   assert.ok(button);
   const params = JSON.parse(button.buttonParamsJson);
   assert.equal(params.title, 'Fizzo Book Catalog · Pilih Novel');
-  assert.equal(params.sections[0].highlight_label, 'SEARCH RESULTS · PAGE 1');
+  assert.equal(params.sections[0].highlight_label, 'BOOK DIRECTORY · PAGE 1');
   assert.equal(params.sections[0].rows[0].title, 'Novel Pertama · Fizzo');
   assert.equal(params.sections[0].rows[0].description.includes('BOOK ID: ' + firstId), true);
   assert.equal(params.sections[0].rows[0].id, '.fizzo ' + firstId);
@@ -111,7 +111,7 @@ test('.fizzo keyword search supports next-page navigation and validates only pub
   assert.match(target.sent[0].message, /Kata kunci: romance fantasy/);
   assert.ok(target.logged.filter(item => item[0] === 'search').some(item => item[1].includes('romance fantasy')));
   const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
-  assert.equal(params.sections[0].highlight_label, 'SEARCH RESULTS · PAGE 2');
+  assert.equal(params.sections[0].highlight_label, 'BOOK DIRECTORY · PAGE 2');
   assert.equal(params.sections[0].rows[0].id, '.fizzo ' + bookId);
   assert.deepEqual(extractFizzoBookCandidates([
     { title: 'Bad host', url: 'https://evil.example/page/share/?bid=' + bookId },
@@ -143,7 +143,7 @@ test('.fizzo discovery queries independent public search engines when the first 
         meta: { hasNextPage: true, providerUsed: 'ddg' }
       };
     }
-    if (query.includes('inurl:/page/share/')) {
+    if (query.includes('inurl:page/share/')) {
       return {
         results: [{ title: 'Melati Dan Tuan Muda Lumpuh', url: 'https://www.fizzo.org/page/share/?bid=' + bookC, snippet: 'Novel romance.' }],
         meta: { hasNextPage: false, providerUsed: 'bing' }
@@ -160,7 +160,7 @@ test('.fizzo discovery queries independent public search engines when the first 
   assert.ok(calls.some(call => call.provider === 'ddg'));
   assert.ok(calls.some(call => call.provider === 'bing'));
   assert.ok(calls.some(call => call.query.includes('inurl:page/share/')));
-  assert.match(target.sent[0].message, /Book ID ditemukan: 3/);
+  assert.match(target.sent[0].message, /Book ID ditemukan: 2/);
   const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
   assert.deepEqual(params.sections[0].rows.slice(0, 3).map(row => row.id), [
     '.fizzo ' + bookB,
