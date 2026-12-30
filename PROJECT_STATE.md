@@ -1048,7 +1048,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Increased batch capacity from 8 to 12 steps for a complete labelled diagnostic report in one WhatsApp message.
 - Changed files: src/services/owner-cli.js, src/plugins/owner/safeconsole.js, test/owner-cli.test.js, PROJECT_STATE.md.
 - Added regression coverage for the exact requested diagnostic block, quoted pipe characters, pipelines, redirects, substitutions, and Git diagnostic allowlisting.
-- Verification pending: npm run check, npm test, exact-commit GitHub Actions inspection, and a private-chat Termux smoke test. No Git pull, restart, repository data write, or secret-file access was performed by this implementation.
+- Verification: GitHub Actions run [#52781265481](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/52781265481) passed on branch HEAD `923432e3578a08c6ceb333259f7b8272964ef38d`; `npm run check` 143/143, `npm test` 390/390, isolated NEXORA 150/150, Python source validation passed, Python foundation 8 passed with 1 optional skip.
+- Runtime follow-up on 30 December: the user still received the exact legacy rejection text. Inspection confirmed that remote `main` at `5bbddee78ddc7429619db1bd14deffb009dd35ed` still contains the old parser which rejects shell operators, while `fix/nexora-local-engine-bootstrap` contains the expanded parser. This points to the Termux runtime still using the old main checkout or a bot process that has not loaded the updated branch; it is not evidence that the new parser failed.
+- Do not merge or update remote `main` without explicit instruction. Termux branch/status inspection, switching to the intended development branch when the worktree is clean, and restarting the bot remain pending. No user data, session, database, or secret file was changed.
 
 
 
