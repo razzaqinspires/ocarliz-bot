@@ -404,7 +404,10 @@ export function parseOwnerCli(source, { root = PROJECT_ROOT, home = os.homedir()
         pipeline.push({ command, args, timeoutMs: validation.timeoutMs });
       }
 
-      if (pipeline.length > 1 && pipeline.some(item => item.command === 'npm' && item.args[0] === 'start')) return { error: 'npm start tidak dapat dijalankan di dalam pipeline.' };
+      const startCommand = pipeline.some(item => item.command === 'npm' && item.args.length === 1 && item.args[0] === 'start');
+      if (startCommand && (pipeline.length > 1 || stdoutRedirect || stdinRedirect || mergeStderr)) {
+        return { error: 'npm start hanya boleh menjadi langkah terakhir yang berdiri sendiri agar restart tetap terkoordinasi.' };
+      }
       const first = pipeline[0];
       const label = segment.join(' ');
       if (pipeline.length === 1 && !stdoutRedirect && !stdinRedirect && !mergeStderr) {
@@ -513,13 +516,25 @@ async function runOwnerCliPipeline(step, { cwd, root, spawnImpl, killImpl } = {}
 async function resolveOwnerCliSubstitutions(step, { root, home, cwd, spawnImpl, killImpl, depth = 0 } = {}) {
   if (!step.substitutions?.length) return step;
   if (depth >= 2) throw new Error('Command substitution dibatasi maksimal dua tingkat.');
+
+  const markerPattern = /\u0001owner-cli-sub-([0-9]+)\u0002/g;
+  const referencedIds = new Set();
+  for (const spec of step.pipeline || []) {
+    for (const arg of spec.args || []) {
+      for (const match of String(arg).matchAll(markerPattern)) referencedIds.add(Number(match[1]));
+    }
+  }
+  const substitutions = step.substitutions.filter(item => referencedIds.has(item.id));
+  if (!substitutions.length) return { ...step, substitutions: [] };
+
   const replacements = new Map();
-  for (const substitution of step.substitutions) {
+  for (const substitution of substitutions) {
     const nested = parseOwnerCli(substitution.source, { root, home, substitutionDepth: depth + 1 });
     if (nested.error || nested.steps.length !== 1) throw new Error(nested.error || 'Command substitution hanya boleh berisi satu perintah baca.');
     const nestedStep = nested.steps[0], nestedCommands = nestedStep.pipeline || [];
     if (
-      nestedStep.type === 'cd' || nestedStep.type === 'restart' || nestedStep.stdoutRedirect || nestedStep.stdinRedirect || nestedStep.mergeStderr
+      nestedStep.type === 'cd' || nestedStep.type === 'restart'
+      || nestedStep.stdoutRedirect || nestedStep.stdinRedirect || nestedStep.mergeStderr
       || (nestedCommands.length && nestedCommands.some(item => !isReadOnlyCommandSpec(item)))
       || (!nestedCommands.length && !['pwd', 'ls'].includes(nestedStep.type))
     ) throw new Error('Command substitution hanya mengizinkan perintah baca yang ada dalam allowlist.');
@@ -528,31 +543,42 @@ async function resolveOwnerCliSubstitutions(step, { root, home, cwd, spawnImpl, 
     if (nestedStep.type === 'pwd') nestedOutput = cwd;
     else if (nestedStep.type === 'ls') {
       const entries = await readdir(cwd, { withFileTypes: true });
-      nestedOutput = entries.filter(entry => !entry.name.startsWith('.')).map(entry => entry.name + (entry.isDirectory() ? '/' : '')).sort().join('  ');
+      nestedOutput = entries.filter(entry => !entry.name.startsWith('.'))
+        .map(entry => entry.name + (entry.isDirectory() ? '/' : '')).sort().join('  ');
     } else {
       const expandedNested = await resolveOwnerCliSubstitutions(nestedStep, { root, home, cwd, spawnImpl, killImpl, depth: depth + 1 });
       const result = await runOwnerCliPipeline(expandedNested, { cwd, root, spawnImpl, killImpl });
-      if (result.error || result.timedOut || result.code !== 0) throw new Error('Command substitution gagal: ' + (result.error || result.stderr || 'exit code ' + result.code).slice(0, 240));
+      if (result.error || result.timedOut || result.code !== 0) {
+        throw new Error('Command substitution gagal: ' + (result.error || result.stderr || 'exit code ' + result.code).slice(0, 240));
+      }
       nestedOutput = result.stdout;
     }
     replacements.set(substitution.id, String(nestedOutput).replace(/[\r\n]+/g, ' ').trim());
   }
 
-  const markerPattern = /\u0001owner-cli-sub-([0-9]+)\u0002/g;
   const pipeline = step.pipeline.map(spec => ({
     ...spec,
     args: spec.args.map(arg => String(arg).replace(markerPattern, (marker, rawId) => {
-      const replacement = replacements.get(Number(rawId));
-      return replacement === undefined ? marker : replacement;
+      const value = replacements.get(Number(rawId));
+      return value === undefined ? marker : value;
     }))
   }));
   for (let index = 0; index < pipeline.length; index += 1) {
     const spec = pipeline[index];
-    const validation = validateSafeCommand(spec.command, spec.args, { root, hasInput: index > 0 || Boolean(step.stdinRedirect) });
+    const validation = validateSafeCommand(spec.command, spec.args, {
+      root,
+      hasInput: index > 0 || Boolean(step.stdinRedirect)
+    });
     if (validation.error) throw new Error(validation.error);
     spec.timeoutMs = validation.timeoutMs;
   }
-  return { ...step, pipeline, command: pipeline[0].command, args: pipeline[0].args, timeoutMs: Math.max(...pipeline.map(item => item.timeoutMs)) };
+  return {
+    ...step,
+    pipeline,
+    command: pipeline[0].command,
+    args: pipeline[0].args,
+    timeoutMs: Math.max(...pipeline.map(item => item.timeoutMs))
+  };
 }
 
 function runProcess(command, args, { cwd, timeoutMs, spawnImpl = spawn, killImpl, stdinData } = {}) {
