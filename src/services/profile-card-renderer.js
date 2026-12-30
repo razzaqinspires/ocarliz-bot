@@ -262,7 +262,7 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
 export function formatType2IdentityText(profile = {}) {
   const name = String(profile.name || 'Unknown').trim();
   const status = String(profile.premiumStatus || 'FREE').trim().toUpperCase();
-  const contact = String(profile.jid || '').trim().replace(/@(s\\.whatsapp\\.net|lid)$/i, '');
+  const contact = String(profile.jid || '').trim().replace(/@(s\.whatsapp\.net|lid)$/i, '');
   return [name, status, contact].filter(Boolean).join('  |  ');
 }
 
