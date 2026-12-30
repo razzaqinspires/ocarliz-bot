@@ -209,8 +209,7 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         const params = JSON.parse(button.buttonParamsJson);
         if (params.title) fallbackLines.push(params.title);
         for (const section of params.sections || []) {
-          if (section.title) fallbackLines.push('▸ ' + section.title);
-          if (section.highlight_label) fallbackLines.push('  ' + section.highlight_label);
+          if (section.title) fallbackLines.push('▸ ' + section.title + (section.highlight_label ? ' · ' + section.highlight_label : ''));
           for (const item of section.rows || []) {
             fallbackLines.push('› ' + item.title
               + (item.description ? '\n  ' + item.description : '')
