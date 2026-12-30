@@ -218,3 +218,36 @@ test('auto provider does not switch to DDG Lite after an anti-bot challenge', as
   assert.equal(result.blocked, true);
   assert.match(result.error, /CAPTCHA/i);
 });
+
+
+test('auto provider falls back to DDG Lite when HTML returns an ordinary empty result page', async () => {
+  const calls = [];
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async url => {
+      calls.push(String(url));
+      if (String(url).includes('html.duckduckgo.com')) {
+        return fakeResponse({ body: '<html><body><div class="no-results">No results</div></body></html>', url: String(url) });
+      }
+      return fakeResponse({ body: litePage(), url: String(url) });
+    },
+    sleepImpl: async () => {}
+  });
+  const result = await service.search('novel tidak ditemukan', { provider: 'auto' });
+  assert.equal(result.provider, 'ddg-lite');
+  assert.equal(result.items[0].bookId, ID_B);
+  assert.ok(result.fallbackFrom);
+  assert.equal(calls.length, 2);
+});
+
+test('public index output is capped at sixty unique Book IDs', async () => {
+  const cards = Array.from({ length: 80 }, (_, index) =>
+    '<div class="result"><a class="result__a" href="https://www.fizzo.org/page/share/?bid='
+    + String(7000000000000000000n + BigInt(index)) + '">Novel ' + index + ' - Fizzo Novel</a></div>'
+  ).join('');
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async url => fakeResponse({ body: '<html><body>' + cards + '</body></html>', url: String(url) }),
+    sleepImpl: async () => {}
+  });
+  const result = await service.search('novel', { provider: 'ddg-html', pages: 1 });
+  assert.equal(result.items.length, 60);
+});
