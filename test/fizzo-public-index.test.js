@@ -87,7 +87,7 @@ test('auto provider falls back from DDG HTML failure to DDG Lite', async () => {
     fetchImpl: async url => {
       calls.push(String(url));
       return String(url).includes('html.duckduckgo.com')
-        ? fakeResponse({ status: 403, body: 'Forbidden' })
+        ? fakeResponse({ status: 502, body: 'Bad Gateway' })
         : fakeResponse({ body: litePage(), url: String(url) });
     },
     sleepImpl: async () => {}
@@ -176,4 +176,45 @@ test('share verification reads safe meta title tags from official pages', async 
   const result = await service.verifySharePage({ bookId: ID_A, url: SHARE_A, title: 'Old title' });
   assert.equal(result.title, 'Terikat Obsesimu');
   assert.equal(result.verifyError, null);
+});
+
+test('auto provider does not switch to DDG Lite after a rate limit', async () => {
+  let calls = 0;
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async url => {
+      calls++;
+      return fakeResponse({
+        status: 429,
+        headers: { 'retry-after': '5' },
+        url: String(url),
+        body: 'Too many requests'
+      });
+    },
+    sleepImpl: async () => {}
+  });
+  const result = await service.search('novel', { provider: 'auto' });
+  assert.equal(calls, 1);
+  assert.equal(result.provider, 'ddg-html');
+  assert.equal(result.blocked, true);
+  assert.match(result.error, /5 detik/);
+});
+
+test('auto provider does not switch to DDG Lite after an anti-bot challenge', async () => {
+  let calls = 0;
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async url => {
+      calls++;
+      return fakeResponse({
+        status: 200,
+        body: '<html>Unfortunately, bots use DuckDuckGo too</html>',
+        url: String(url)
+      });
+    },
+    sleepImpl: async () => {}
+  });
+  const result = await service.search('novel', { provider: 'auto' });
+  assert.equal(calls, 1);
+  assert.equal(result.provider, 'ddg-html');
+  assert.equal(result.blocked, true);
+  assert.match(result.error, /CAPTCHA/i);
 });
