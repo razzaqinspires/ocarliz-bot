@@ -125,6 +125,7 @@ test('.fizzo opens the actual curated library instead of a help-only list', asyn
   const ids = params.sections.flatMap(section => section.rows.map(row => row.id));
   assert.ok(ids.includes('.fizzo catalog'));
   assert.ok(ids.includes('.fizzo catalog all'));
+  assert.ok(ids.includes('.fizzo catalog search'));
   assert.ok(ids.includes('.fizzo search'));
   assert.ok(ids.includes('.fizzo help list'));
   assert.ok(response.options.quickReplies.some(item => item.id === '.fizzo catalog all'));
@@ -302,6 +303,7 @@ test('Fizzo parser exposes one command with stable catalog/search/reader argumen
   assert.equal(parseFizzoCommandArgs([]).view, 'home');
   assert.equal(parseFizzoCommandArgs(['catalog']).view, 'categories');
   assert.equal(parseFizzoCommandArgs(['catalog', 'all', '--page', '2']).view, 'curated');
+  assert.deepEqual(parseFizzoCommandArgs(['catalog', 'search', 'Terikat', 'Obsesimu']).catalogQuery, 'Terikat Obsesimu');
   assert.equal(parseFizzoCommandArgs(['category', 'mafia-aksi']).categoryId, 'mafia-aksi');
   assert.deepEqual(parseFizzoCommandArgs(['search', 'CEO', 'dingin', '--pages', '5', '--provider', 'ddg-html']).query, 'CEO dingin');
   assert.equal(parseFizzoCommandArgs(['search', 'CEO', '--pages', '6']).error.includes('maksimal 5'), true);
@@ -324,4 +326,17 @@ test('all user-facing Fizzo labels, canvases, and web content hide internal rema
     assert.doesNotMatch(visibleSource, /RIN IMUP|Rin imup|Creator:|creator integration/i);
     assert.doesNotMatch(visibleSource, /by Arifi Razzaq|Remake by Arifi Razzaq/i);
   }
+});
+
+
+test('.fizzo catalog search returns filtered curated titles with next-page navigation', async () => {
+  const target = context(['catalog', 'search', 'Mafia']);
+  await fizzoPlugin.execute(target.ctx);
+  const response = target.sent[0];
+  assert.match(response.message, /Hasil pencarian: Mafia/);
+  assert.match(response.message, /Judul ditemukan: 2/);
+  const params = listParams(response);
+  assert.ok(params.sections[0].highlight_label);
+  assert.match(params.sections[0].rows[0].description, /BOOK ID: 7535581686642244802/);
+  assert.ok(response.options.image);
 });
