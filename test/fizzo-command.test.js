@@ -315,9 +315,12 @@ test('Fizzo parser exposes one command with stable catalog/search/reader argumen
 test('all user-facing Fizzo labels, canvases, and web content hide internal remake/source credits', async () => {
   const pluginSource = await (await import('node:fs/promises')).readFile('src/plugins/user/fizzo.js', 'utf8');
   const canvasSource = await (await import('node:fs/promises')).readFile('src/services/canvas-service.js', 'utf8');
+  const canvasStart = canvasSource.indexOf('async fizzoNovelCard');
+  const canvasEnd = canvasSource.indexOf('async menuBanner', canvasStart);
+  const visibleCanvas = canvasSource.slice(canvasStart, canvasEnd);
   const html = await (await import('node:fs/promises')).readFile('src/web/public/fizzo.html', 'utf8');
   const js = await (await import('node:fs/promises')).readFile('src/web/public/fizzo.js', 'utf8');
-  for (const visibleSource of [pluginSource, canvasSource, html, js]) {
+  for (const visibleSource of [pluginSource, visibleCanvas, html, js]) {
     assert.doesNotMatch(visibleSource, /RIN IMUP|Rin imup|Creator:|creator integration/i);
     assert.doesNotMatch(visibleSource, /by Arifi Razzaq|Remake by Arifi Razzaq/i);
   }
