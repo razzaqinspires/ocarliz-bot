@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fizzoPlugin, { extractFizzoBookCandidates, parseFizzoCommandArgs } from '../src/plugins/user/fizzo.js';
+import fizzoPlugin, { discoverFizzoBookCandidates, extractFizzoBookCandidates, parseFizzoCommandArgs } from '../src/plugins/user/fizzo.js';
 
 const BOOK_ID = '7334240270306753786';
 function context(args, providerResult, chapterRecords = new Map(), searchResult = { results: [], meta: { hasNextPage: false } }) {
@@ -9,7 +9,10 @@ function context(args, providerResult, chapterRecords = new Map(), searchResult 
   const ctx = {
     args, prefix: '.', publicUrl: 'https://bot.example', serialized: { command: 'fizzo' }, plugin: { name: 'fizzo' },
     app: {
-      async googleSearch(query, options) { logged.push(['search', query, options]); return searchResult; },
+      async googleSearch(query, options) {
+        logged.push(['search', query, options]);
+        return typeof searchResult === 'function' ? searchResult(query, options) : searchResult;
+      },
       databases: { get(name) {
         assert.equal(name, 'fizzo-chapter-index');
         return {
@@ -115,6 +118,68 @@ test('.fizzo keyword search supports next-page navigation and validates only pub
     { title: 'Insecure share', url: 'http://www.fizzo.org/page/share/?bid=' + bookId },
     { title: 'Good share', url: 'https://www.fizzo.org/page/share/?bid=' + bookId }
   ]).map(item => item.bookId), [bookId]);
+});
+
+
+test('.fizzo discovery queries independent public search engines when the first result set has no Fizzo URLs', async () => {
+  const bookA = '7841482087356955902';
+  const bookB = '7748488138703502590';
+  const bookC = '7654035568321363197';
+  const calls = [];
+  const target = context([], () => {
+    throw new Error('Catalog discovery must not require a manually supplied Book ID.');
+  }, new Map(), (query, options) => {
+    calls.push({ query, provider: options.provider });
+    if (options.provider === 'google') {
+      return {
+        results: [{ title: 'General search result', url: 'https://example.com/article', snippet: 'No Fizzo share URL.' }],
+        meta: { hasNextPage: false, providerUsed: 'google' }
+      };
+    }
+    if (options.provider === 'ddg') {
+      return {
+        results: [{ title: 'TAKDIR AKIRA', url: 'https://www.fizzo.org/page/share/?bid=' + bookB, snippet: 'Novel Fizzo.' }],
+        meta: { hasNextPage: true, providerUsed: 'ddg' }
+      };
+    }
+    if (query.includes('inurl:/page/share/')) {
+      return {
+        results: [{ title: 'Melati Dan Tuan Muda Lumpuh', url: 'https://www.fizzo.org/page/share/?bid=' + bookC, snippet: 'Novel romance.' }],
+        meta: { hasNextPage: false, providerUsed: 'bing' }
+      };
+    }
+    return {
+      results: [{ title: 'Dipaksa Menikahi Mafia Cacat', url: 'https://fizzo.org/page/share/?bid=' + bookA, snippet: 'Novel Fizzo.' }],
+      meta: { hasNextPage: false, providerUsed: 'bing' }
+    };
+  });
+
+  await fizzoPlugin.execute(target.ctx);
+  assert.equal(calls[0].provider, 'google');
+  assert.ok(calls.some(call => call.provider === 'ddg'));
+  assert.ok(calls.some(call => call.provider === 'bing'));
+  assert.ok(calls.some(call => call.query.includes('inurl:/page/share/')));
+  assert.match(target.sent[0].message, /Book ID ditemukan: 3/);
+  const params = JSON.parse(target.sent[0].options.nativeButtons[0].buttonParamsJson);
+  assert.deepEqual(params.sections[0].rows.slice(0, 3).map(row => row.id), [
+    '.fizzo ' + bookB,
+    '.fizzo ' + bookA,
+    '.fizzo ' + bookC
+  ]);
+});
+
+test('.fizzo discovery default uses a broad Book ID directory query, not an assumed popular-title phrase', async () => {
+  const target = context([], () => {
+    throw new Error('No detail provider expected.');
+  }, new Map(), {
+    results: [{ title: 'TAKDIR AKIRA', url: 'https://www.fizzo.org/page/share/?bid=7748488138703502590' }],
+    meta: { hasNextPage: false }
+  });
+  await fizzoPlugin.execute(target.ctx);
+  const firstSearch = target.logged.find(item => item[0] === 'search');
+  assert.ok(firstSearch[1].includes('site:www.fizzo.org/page/share/'));
+  assert.doesNotMatch(firstSearch[1], /novel populer Indonesia/i);
+  assert.match(target.sent[0].message, /Book ID ditemukan: 1/);
 });
 
 test('one canonical .fizzo command defaults to detail and renders public metadata', async () => {
