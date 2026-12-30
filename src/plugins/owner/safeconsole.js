@@ -35,7 +35,7 @@ export default {
         'Setiap baris boleh diawali "$". Baris kosong diabaikan.',
         'Langkah dijalankan berurutan; kegagalan menghentikan langkah berikutnya.',
         'Output, exit code, dan status setiap langkah dikirim kembali ke chat.',
-        'Maksimal 8 langkah per batch. Batch kedua ditolak selama batch pertama berjalan.',
+        'Maksimal 12 langkah per batch. Batch kedua ditolak selama batch pertama berjalan.',
         'Shell aman aktif: quote, &&, pipe, input/output redirect, 2>&1, backtick, dan $(...) terbatas.',
         'Executable tetap memakai allowlist; shell bebas, proses background, dan akses file rahasia tetap diblokir.',
         'Diagnostik: git branch --show-current | git rev-parse HEAD | git status -sb.',
