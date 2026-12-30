@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "collection": "OCARLIZ PROFILE TYPE 4 · ORBITAL CENTER PROTOTYPE",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "format": "GIF",
+    "aspectRatio": "16:9"
+  },
+  "count": 1,
+  "prototype": true,
+  "skins": [
+    {
+      "id": "04_01_arcanum_sovereign",
+      "name": "Arcanum Sovereign",
+      "sku": "T4-01",
+      "tier": "ASCENDANT PROTOTYPE",
+      "price": 14000,
+      "format": "GIF",
+      "file": "ocarliz_profile_type4_mythic_01_arcanum_sovereign.gif"
+    }
+  ]
+}
