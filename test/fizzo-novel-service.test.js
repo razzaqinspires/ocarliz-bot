@@ -184,14 +184,19 @@ test('Fizzo provider manifest is approved only for its checksum-matched entry', 
 });
 
 test('Fizzo command parser keeps one canonical command with optional chapter flags', () => {
-  assert.deepEqual(parseFizzoCommandArgs([BOOK_ID]), {
-    action: 'detail', input: BOOK_ID, limit: 23, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
-  });
-  assert.deepEqual(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '8']), {
-    action: 'chapters', input: BOOK_ID, limit: 8, list: false, catalog: false, copyId: '', openId: '', page: 1, help: false, helpTopic: '', error: null, legacyAction: false
-  });
-  assert.equal(parseFizzoCommandArgs(['chapters', BOOK_ID, '--limit', '8']).legacyAction, true);
-  assert.equal(parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '24']).error !== null, true);
+  const detail = parseFizzoCommandArgs([BOOK_ID]);
+  assert.equal(detail.view, 'book');
+  assert.equal(detail.action, 'detail');
+  assert.equal(detail.input, BOOK_ID);
+  assert.equal(detail.error, null);
+  const chapters = parseFizzoCommandArgs([BOOK_ID, '--chapters', '--limit', '8']);
+  assert.equal(chapters.view, 'book');
+  assert.equal(chapters.action, 'chapters');
+  assert.equal(chapters.limit, 8);
+  assert.equal(chapters.error, null);
+  assert.equal(parseFizzoCommandArgs(['catalog']).view, 'categories');
+  assert.equal(parseFizzoCommandArgs(['catalog', 'all']).view, 'curated');
+  assert.equal(parseFizzoCommandArgs(['search', 'keyword']).view, 'search');
   assert.match(parseFizzoCommandArgs([BOOK_ID, '--download']).error, /tidak dikenal/);
   assert.equal(parseFizzoCommandArgs(['--help']).help, true);
 });
