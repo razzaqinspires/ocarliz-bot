@@ -56,6 +56,14 @@ async function renderLoadoutImage(ctx, loadout, items = loadout.items, filterTyp
   });
 }
 
+function row(item, active) {
+  return {
+    title: (active ? '✓ ' : '') + item.sku + ' · ' + String(item.name || item.sku).slice(0, 18),
+    description: 'Type ' + item.type + ' · ' + item.tier + ' · ' + (item.animated ? 'GIF' : 'PNG'),
+    id: '.loadout equip ' + item.sku
+  };
+}
+
 function selectButton(rows, active) {
   const activeRow = active ? {
     header: 'EQUIPPED · CURRENT SKIN',
