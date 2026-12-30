@@ -11,7 +11,8 @@ function menuButton() {
         rows: [
           { header: 'SEND · NEW CONFESSION', title: 'Kirim Menfess', description: 'Kirim pesan anonim ke nomor WhatsApp tujuan.', id: '.menfess send <nomor> <pesan>' },
           { header: 'INBOX · ACTIVE SESSIONS', title: 'Inbox Menfess', description: 'Lihat ID sesi, status, dan jumlah pesan tanpa membuka identitas peserta.', id: '.menfess inbox' },
-          { header: 'GUIDE · HOW TO REPLY', title: 'Panduan & Privasi', description: 'Pelajari cara membalas, menutup, dan menjaga privasi sesi.', id: '.menfess help' }
+          { header: 'GUIDE · HOW TO REPLY', title: 'Panduan & Privasi', description: 'Pelajari cara membalas, menutup, dan menjaga privasi sesi.', id: '.menfess help' },
+          { header: 'PRIVACY · OPT OUT', title: 'Nonaktifkan Menfess', description: 'Tolak penerimaan pesan anonim baru.', id: '.menfess optout' }
         ]
       }]
     })
@@ -71,9 +72,11 @@ export default {
         'Balas: .menfess reply <ID> <pesan>',
         'Inbox: .menfess inbox',
         'Tutup: .menfess close <ID>',
+        'Privasi: .menfess optout atau .menfess optin',
         '',
         'Sesi berlaku 7 hari, maksimal 5 sesi baru per 24 jam dan 30 pesan per sesi.',
         'Nomor pengirim tidak ditampilkan dalam isi pesan. Bot tetap memproses metadata rute pengiriman.',
+        'Penerima dapat menonaktifkan Menfess kapan saja dengan .menfess optout.',
         'Isi pesan tidak disimpan ke database atau log aplikasi.'
       ].join('\n'), {
         ...(image ? { image } : {}),
@@ -109,9 +112,14 @@ export default {
         ctx.app.logger.warn({ sessionId: session.id, code: 'MENFESS_INITIAL_DELIVERY_FAILED' }, 'Menfess initial delivery failed');
         return ctx.reply('Pesan tidak dapat dikirim ke nomor tujuan. Periksa nomor WhatsApp penerima dan coba kembali.');
       }
-      await service.recordDelivery(session.id, actor);
+      let tracking = 'Delivery tercatat.';
+      try { await service.recordDelivery(session.id, actor); }
+      catch (error) {
+        tracking = 'Pesan sudah terkirim, tetapi pembaruan hitungan sesi tertunda. Simpan ID sesi ini.';
+        ctx.app.logger.warn({ sessionId: session.id, code: 'MENFESS_DELIVERY_TRACKING_DEFERRED' }, 'Menfess session tracking deferred after successful delivery');
+      }
       ctx.app.logger.info({ sessionId: session.id, code: 'MENFESS_INITIAL_DELIVERY_SENT' }, 'Menfess message delivered');
-      return ctx.reply('Menfess berhasil dikirim. Session ID: *' + session.id + '*. Gunakan ID tersebut untuk melanjutkan percakapan.', {
+      return ctx.reply('Menfess berhasil dikirim. Session ID: *' + session.id + '*. ' + tracking + ' Gunakan ID tersebut untuk melanjutkan percakapan.', {
         quickReplies: [
           { text: 'Inbox Menfess', id: '.menfess inbox' },
           { text: 'Kirim lagi', id: '.menfess' }
@@ -143,16 +151,32 @@ export default {
             replyHint: 'Gunakan ID sesi yang sama untuk membalas.'
           })
         });
-        await service.recordDelivery(id, actor);
       } catch (error) {
         ctx.app.logger.warn({ sessionId: id, code: 'MENFESS_REPLY_DELIVERY_FAILED' }, 'Menfess reply delivery failed');
-        return ctx.reply('Balasan gagal dikirim. Sesi tetap aktif selama belum kedaluwarsa.');
+        return ctx.reply('Balasan belum terkirim. Sesi tetap aktif selama belum kedaluwarsa.');
+      }
+      try { await service.recordDelivery(id, actor); }
+      catch (error) {
+        ctx.app.logger.warn({ sessionId: id, code: 'MENFESS_REPLY_TRACKING_DEFERRED' }, 'Menfess reply tracking deferred after successful delivery');
       }
       ctx.app.logger.info({ sessionId: id, code: 'MENFESS_REPLY_DELIVERED' }, 'Menfess reply delivered');
       return ctx.reply('Balasan untuk sesi *' + id + '* berhasil dikirim secara pribadi.', {
         quickReplies: [{ text: 'Inbox Menfess', id: '.menfess inbox' }],
         footer: 'OCARLIZ BOT · PRIVATE REPLY SENT'
       });
+    }
+
+
+    if (action === 'optout' || action === 'optin') {
+      try {
+        const preferences = await service.setOptOut(actor, action === 'optout');
+        return ctx.reply(preferences.optOut
+          ? 'Menfess dinonaktifkan. Pengguna lain tidak dapat membuat sesi pengiriman baru kepada akun ini. Sesi lama tetap mengikuti masa berlakunya.'
+          : 'Menfess diaktifkan kembali. Akun ini dapat menerima sesi baru sesuai batas layanan.', {
+            quickReplies: [{ text: 'Inbox Menfess', id: '.menfess inbox' }],
+            footer: 'OCARLIZ BOT · MENFESS PRIVACY SETTINGS'
+          });
+      } catch (error) { return ctx.reply(error.message); }
     }
 
     if (action === 'inbox') {
