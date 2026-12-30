@@ -58,7 +58,10 @@ function createContext(args = []) {
 
 function rowsFrom(reply) {
   const button = reply.options.nativeButtons.find(item => item.name === 'single_select');
-  return JSON.parse(button.buttonParamsJson).sections.flatMap(section => section.rows);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.ok(params.sections.length > 0);
+  assert.ok(params.sections.every(section => typeof section.highlight_label === 'string' && section.highlight_label.trim()));
+  return params.sections.flatMap(section => section.rows);
 }
 
 test('.loadout starts on the first page without showing a previous arrow', async () => {
