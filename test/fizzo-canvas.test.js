@@ -58,3 +58,37 @@ test('Fizzo List Canvas labels the selected chapter action center', async () => 
   assert.equal(image.readUInt32BE(16), 1600);
   assert.equal(image.readUInt32BE(20), 900);
 });
+
+test('Fizzo curated library Canvas renders home, categories, and book list as 1600x900 PNGs', async () => {
+  const canvas = new CanvasService();
+  const cases = [
+    { mode: 'home', title: 'FIZZO NOVEL LIBRARY', items: [{ title: 'Romansa', itemId: '6 BOOKS', iconIndex: 0 }] },
+    { mode: 'categories', title: 'FIZZO NOVEL CATEGORIES', items: [{ title: 'Mafia & Aksi', itemId: '2 NOVELS', iconIndex: 4 }] },
+    { mode: 'curated', title: 'Romansa, Pernikahan & CEO', items: [{ title: 'Terikat Obsesimu', itemId: '7715522812051455230', subtitle: 'Romansa' }] },
+    { mode: 'search', title: 'romance CEO', hasNext: true, items: [{ title: 'Terikat Obsesimu', itemId: '7715522812051455230' }] }
+  ];
+  for (const payload of cases) {
+    const image = await canvas.fizzoNovelListCard(payload);
+    assert.ok(Buffer.isBuffer(image));
+    assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(image.readUInt32BE(16), 1600);
+    assert.equal(image.readUInt32BE(20), 900);
+  }
+});
+
+test('Fizzo library SVG shell and category icon atlas match the renderer crop geometry', async () => {
+  const shell = await readFile('assets/fizzo/fizzo-library-shell.svg', 'utf8');
+  const icons = await readFile('assets/fizzo/fizzo-library-elements.svg', 'utf8');
+  assert.match(shell, /width="1600" height="900"/);
+  assert.match(icons, /width="896" height="128"/);
+  assert.equal((icons.match(/<g transform=/g) || []).length, 7);
+});
+
+test('Fizzo user-facing Canvas labels do not render source or remake credits', async () => {
+  const source = await readFile('src/services/canvas-service.js', 'utf8');
+  const start = source.indexOf('async fizzoNovelCard');
+  const end = source.indexOf('async menuBanner', start);
+  const visibleRenderer = source.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(visibleRenderer, /Rin imup|RIN IMUP|by Arifi Razzaq|Remake by Arifi Razzaq/i);
+});
