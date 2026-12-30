@@ -15,6 +15,7 @@ export function parseFizzoCommandArgs(args = []) {
   let helpTopic = '';
   let legacyAction = false;
   let categoryId = '';
+  let catalogQuery = '';
   let limit = MAX_LIMIT;
   let hasLimit = false;
   let page = 1;
@@ -42,6 +43,9 @@ export function parseFizzoCommandArgs(args = []) {
     const next = String(tokens[index] || '').toLowerCase();
     if (next === 'all') {
       view = 'curated';
+      index++;
+    } else if (next === 'search') {
+      view = 'curated-search';
       index++;
     } else if (/^[a-z0-9-]{2,60}$/.test(next) && !next.startsWith('--')) {
       categoryId = next;
@@ -188,6 +192,7 @@ export function parseFizzoCommandArgs(args = []) {
   }
 
   const input = positional.join(' ').trim();
+  if (view === 'curated-search') catalogQuery = input;
   if (help && input) error = 'Mode bantuan tidak menerima query atau ID.';
   if (helpTopic && !['input', 'chapters', 'list', 'source'].includes(helpTopic)) {
     error = 'Topik bantuan tidak dikenal. Gunakan input, chapters, list, atau source.';
@@ -199,7 +204,7 @@ export function parseFizzoCommandArgs(args = []) {
   if (view === 'book' && input && !/^\d{10,30}$/.test(input) && !/^https?:\/\//i.test(input)) {
     view = 'search';
   }
-  if (['categories', 'curated', 'category'].includes(view)
+  if (['categories', 'curated', 'category', 'curated-search'].includes(view)
     && (action === 'chapters' || list || copyId || openId || verify || exact || provider !== 'auto' || scope !== 'share' || pages !== 2 || delayMs !== 2500)) {
     error = 'Parameter scraper/chapter tidak dapat digabung dengan katalog lokal.';
   }
@@ -215,7 +220,7 @@ export function parseFizzoCommandArgs(args = []) {
   if (openId && (list || action === 'chapters' || copyId)) error = '--open hanya digunakan bersama Book ID.';
   if (view === 'book' && page !== 1) error = '--page hanya digunakan pada katalog dan pencarian.';
   return {
-    view, action, input, query: input, categoryId, limit, list, copyId, openId,
+    view, action, input, query: input, catalogQuery, categoryId, limit, list, copyId, openId,
     page, pages, delayMs, provider, exact, scope, verify, help, helpTopic, error, legacyAction
   };
 }
@@ -229,6 +234,8 @@ function helpText(prefix = '.') {
     'Telusuri 7 kategori novel.',
     prefix + 'fizzo catalog all [--page n]',
     'Tampilkan seluruh judul dan Book ID dari katalog pilihan.',
+    prefix + 'fizzo catalog search <keyword> [--page n]',
+    'Cari judul, Book ID, atau kategori di dalam katalog pilihan.',
     prefix + 'fizzo search <keyword> [--pages 1-5] [--exact]',
     'Cari halaman share publik melalui indeks web dan DuckDuckGo.',
     prefix + 'fizzo <book_id/link> [--list|--chapters]',
@@ -268,7 +275,8 @@ function menuButton() {
       highlight_label: '21 TITLES · 7 CATEGORIES',
       rows: [
         { header: 'LIBRARY · CATEGORY DIRECTORY', title: 'Browse 7 novel categories', description: 'Buka kategori Romansa, Fantasi, Isekai, Kerajaan, Mafia, Horor, dan Remaja.', id: '.fizzo catalog' },
-        { header: 'LIBRARY · ALL TITLES', title: 'View all 21 curated books', description: 'Lihat judul novel dan Book ID dengan pagination.', id: '.fizzo catalog all' }
+        { header: 'LIBRARY · ALL TITLES', title: 'View all 21 curated books', description: 'Lihat judul novel dan Book ID dengan pagination.', id: '.fizzo catalog all' },
+        { header: 'LIBRARY · FIND A TITLE', title: 'Search saved library', description: 'Cari judul, Book ID, atau kategori dalam 21 judul kurasi.', id: '.fizzo catalog search' }
       ]
     },
     {
@@ -326,24 +334,29 @@ function categoryDirectoryButton(categories, page, pageCount) {
   };
 }
 
-function curatedBookButton(pageData) {
+function curatedBookButton(pageData, { categoryId = '', query = '' } = {}) {
   const rows = pageData.items.map((book, index) => ({
     header: 'BOOK ' + String((pageData.page - 1) * 6 + index + 1).padStart(2, '0') + ' · ' + book.categoryTitle,
     title: book.title.slice(0, 72),
     description: 'BOOK ID: ' + book.bookId + ' · Pilih untuk melihat detail novel.',
     id: '.fizzo ' + book.bookId
   }));
+  const pageCommand = categoryId
+    ? '.fizzo category ' + categoryId
+    : query
+      ? '.fizzo catalog search ' + query
+      : '.fizzo catalog all';
   if (pageData.hasPrevious) rows.push({
     header: 'NAVIGATION · PREVIOUS PAGE',
     title: '← Buku sebelumnya',
     description: 'Kembali ke halaman ' + (pageData.page - 1) + '.',
-    id: '.fizzo catalog all --page ' + (pageData.page - 1)
+    id: pageCommand + ' --page ' + (pageData.page - 1)
   });
   if (pageData.hasNext) rows.push({
     header: 'NAVIGATION · NEXT PAGE',
     title: 'Buku berikutnya →',
     description: 'Lanjut ke halaman ' + (pageData.page + 1) + '.',
-    id: '.fizzo catalog all --page ' + (pageData.page + 1)
+    id: pageCommand + ' --page ' + (pageData.page + 1)
   });
   return {
     name: 'single_select',
@@ -823,9 +836,22 @@ export default {
       });
     }
 
-    if (parsed.view === 'curated' || parsed.view === 'category') {
+    if (parsed.view === 'curated' || parsed.view === 'category' || parsed.view === 'curated-search') {
+      if (parsed.view === 'curated-search' && parsed.catalogQuery.length < 2) {
+        return renderAndReply([
+          '*FIZZO LIBRARY · FIND A TITLE*',
+          'Masukkan minimal dua karakter setelah `.fizzo catalog search`.',
+          'Pencarian memeriksa judul, Book ID, dan nama kategori pada 21 judul kurasi.',
+          'Contoh: `.fizzo catalog search Terikat Obsesimu`'
+        ].join('\\n'), {
+          mode: 'curated', title: 'SEARCH CURATED LIBRARY', items: [],
+          nativeButtons: [menuButton()],
+          quickReplies: [{ text: 'All 21 Books', id: '.fizzo catalog all' }]
+        });
+      }
       const pageData = await getFizzoCatalogPage({
         categoryId: parsed.categoryId,
+        query: parsed.view === 'curated-search' ? parsed.catalogQuery : '',
         page: parsed.page,
         pageSize: 6
       });
@@ -834,7 +860,9 @@ export default {
       }
       if (!pageData.total) return ctx.reply('Tidak ada judul pada halaman katalog ini.');
       const categoryTitle = pageData.category?.title || 'Semua kategori';
-      const title = parsed.view === 'category' ? categoryTitle : 'Seluruh judul pilihan Fizzo';
+      const title = parsed.view === 'category' ? categoryTitle
+        : parsed.view === 'curated-search' ? 'Hasil pencarian: ' + parsed.catalogQuery
+          : 'Seluruh judul pilihan Fizzo';
       return renderAndReply([
         '*FIZZO LIBRARY · BOOK DIRECTORY*',
         'Kategori: ' + categoryTitle,
@@ -855,10 +883,13 @@ export default {
         })),
         page: pageData.page,
         pageCount: pageData.pageCount,
-        nativeButtons: [curatedBookButton(pageData)],
+        nativeButtons: [curatedBookButton(pageData, {
+          categoryId: parsed.view === 'category' ? parsed.categoryId : '',
+          query: parsed.view === 'curated-search' ? parsed.catalogQuery : ''
+        })],
         quickReplies: [
           { text: 'Browse Categories', id: '.fizzo catalog' },
-          { text: 'Search Titles', id: '.fizzo search' }
+          { text: 'Search Saved Library', id: '.fizzo catalog search' }
         ],
         urlButtons: [{ text: 'Fizzo Official', url: 'https://www.fizzo.org/' }]
       });
