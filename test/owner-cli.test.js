@@ -182,10 +182,11 @@ test('owner CLI accepts the complete fetch, remote-log, fast-forward pull and te
   assert.deepEqual(parsed.steps[3].args, ['pull', '--ff-only', 'origin', targetBranch]);
 });
 
-test('owner CLI executes fetch, remote history, pull and tests sequentially in the project root', async () => {
+test('owner CLI executes fetch, approved branch switch, remote history, pull and tests sequentially', async () => {
   const calls = [];
   const outputs = [
     'From https://github.com/razzaqinspires/ocarliz-bot',
+    "Switched to branch 'fix/nexora-local-engine-bootstrap'",
     '98635e9 docs: latest branch state',
     'Already up to date.',
     'Syntax check passed.',
@@ -210,6 +211,7 @@ test('owner CLI executes fetch, remote history, pull and tests sequentially in t
   const result = await runOwnerCli({}, [
     '$ cd ~/ocarliz-bot',
     'git fetch origin',
+    'git switch ' + targetBranch,
     'git log --oneline -5 origin/' + targetBranch,
     'git pull --ff-only origin ' + targetBranch,
     'npm run check',
@@ -220,6 +222,7 @@ test('owner CLI executes fetch, remote history, pull and tests sequentially in t
   assert.equal(result.restartRequested, false);
   assert.deepEqual(calls.map(call => [call.command, call.args]), [
     ['git', ['fetch', 'origin']],
+    ['git', ['switch', targetBranch]],
     ['git', ['log', '--oneline', '-5', 'origin/' + targetBranch]],
     ['git', ['pull', '--ff-only', 'origin', targetBranch]],
     ['npm', ['run', 'check']],
@@ -245,6 +248,22 @@ test('owner CLI restricts fetch to origin and remote logs to bounded validated r
   ]) {
     const parsed = parseOwnerCli(source, { root, home });
     assert.ok(parsed.error, 'expected rejection for: ' + source);
+  }
+});
+
+test('owner CLI allows switching only to the approved development branch', () => {
+  const parsed = parseOwnerCli('git switch fix/nexora-local-engine-bootstrap', { root, home });
+  assert.equal(parsed.error, undefined);
+  assert.deepEqual(parsed.steps[0].args, ['switch', 'fix/nexora-local-engine-bootstrap']);
+
+  for (const source of [
+    'git switch main',
+    'git switch -c fix/nexora-local-engine-bootstrap',
+    'git switch --force fix/nexora-local-engine-bootstrap',
+    'git checkout fix/nexora-local-engine-bootstrap',
+    'git switch ../main'
+  ]) {
+    assert.ok(parseOwnerCli(source, { root, home }).error, 'expected rejection for: ' + source);
   }
 });
 
