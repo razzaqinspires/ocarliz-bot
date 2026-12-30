@@ -56,22 +56,61 @@ async function renderLoadoutImage(ctx, loadout, items = loadout.items, filterTyp
   });
 }
 
-function selectButton(rows) {
+function selectButton(rows, active) {
+  const activeRow = active ? {
+    header: 'EQUIPPED · CURRENT SKIN',
+    title: '✓ ' + active.sku + ' · ' + active.name,
+    description: 'Sedang dipasang · Type ' + active.type + ' · ' + active.tier,
+    id: '.profile'
+  } : {
+    header: 'EQUIPPED · CURRENT SKIN',
+    title: 'Default profile',
+    description: 'Belum ada skin aktif yang cocok dengan katalog.',
+    id: '.profile'
+  };
+  const ownedRows = rows
+    .filter(item => item?.sku && item.sku !== active?.sku)
+    .slice(0, 8)
+    .map(item => row(item, false));
   return [{
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
-      title: 'Pilih skin untuk dipasang',
-      sections: [{ title: 'Owned profile skins', highlight_label: 'OWNED SKINS · EQUIP', rows: rows.slice(0, 10) }]
+      title: 'Player Loadout · Skin Manager',
+      sections: [
+        {
+          title: '01 · CURRENTLY EQUIPPED',
+          highlight_label: 'CURRENTLY EQUIPPED · ACTIVE',
+          rows: [activeRow]
+        },
+        {
+          title: '02 · OWNED SKINS · EQUIPMENT',
+          highlight_label: 'OWNED SKINS · SELECT TO EQUIP',
+          rows: ownedRows.length ? ownedRows : [{
+            header: 'COLLECTION · INVENTORY',
+            title: 'Semua skin sudah aktif',
+            description: 'Pilih halaman lain atau buka Store untuk koleksi baru.',
+            id: '.store'
+          }]
+        }
+      ]
     })
   }];
 }
 
-function row(item, active) {
-  return {
-    title: (active ? '✓ ' : '') + item.sku + ' · ' + item.name.slice(0, 18),
-    description: 'Type ' + item.type + ' · ' + item.tier + ' · ' + (item.animated ? 'GIF' : 'PNG'),
-    id: '.loadout equip ' + item.sku
-  };
+function quickLoadoutReplies(items, page = 0, typeFilter = null) {
+  const pageState = getLoadoutPageState(items.length, page);
+  const replies = [];
+  if (pageState.hasPrevious) replies.push({
+    text: '← Skin sebelumnya',
+    id: '.loadout page ' + (pageState.page - 1) + (typeFilter ? ' ' + typeFilter : '')
+  });
+  if (pageState.hasNext) replies.push({
+    text: 'Skin berikutnya →',
+    id: '.loadout page ' + (pageState.page + 1) + (typeFilter ? ' ' + typeFilter : '')
+  });
+  if (replies.length < 2) replies.push({ text: 'Preview Profile', id: '.profile' });
+  if (replies.length < 2) replies.push({ text: 'Font Settings', id: '.loadout font list' });
+  return replies.slice(0, 2);
 }
 
 function fontSelectButton(fonts, current) {
@@ -135,7 +174,6 @@ export default {
             'Pilih opsi lain melalui tombol daftar di bawah.'
           ].join(String.fromCharCode(10)), {
             image,
-            hdImage: true,
             interactiveBody: 'Gunakan daftar font untuk mengubah tipografi kartu profil.',
             nativeButtons: fontSelectButton(fonts, result.font),
             footer: 'OCARLIZ · PROFILE TYPOGRAPHY UPDATED'
@@ -175,13 +213,9 @@ export default {
           'Pilih skin lain melalui tombol daftar atau lihat kartu profil.'
         ].join(String.fromCharCode(10)), {
           image,
-          hdImage: true,
           interactiveBody: 'Gunakan daftar untuk memilih skin yang ingin dipasang.',
-          nativeButtons: selectButton(loadout.items.map(item => row(item, loadout.active?.sku === item.sku))),
-          quickReplies: [
-            { text: 'Preview Profile', id: '.profile' },
-            { text: 'Fonts', id: '.loadout font list' }
-          ],
+          nativeButtons: selectButton(loadout.items.slice(0, 5), loadout.active),
+          quickReplies: quickLoadoutReplies(loadout.items),
           footer: 'OCARLIZ LOADOUT · EQUIPPED'
         });
       }
@@ -192,12 +226,9 @@ export default {
         const image = await renderLoadoutImage(ctx, loadout);
         return ctx.reply('Loadout dikembalikan ke starter skin *' + result.item.name + '*.', {
           image,
-          hdImage: true,
-          interactiveBody: 'Loadout telah direset. Pilih tindakan lanjutan melalui tombol.',
-          quickReplies: [
-            { text: 'Preview Profile', id: '.profile' },
-            { text: 'Font Settings', id: '.loadout font list' }
-          ],
+          interactiveBody: 'Loadout telah direset. Skin aktif dan koleksi yang dapat dipilih tersedia pada daftar dalam pesan ini.',
+          nativeButtons: selectButton(loadout.items.slice(0, 5), loadout.active),
+          quickReplies: quickLoadoutReplies(loadout.items),
           footer: 'OCARLIZ LOADOUT · RESET'
         });
       }
@@ -254,25 +285,11 @@ export default {
           ? 'Gunakan tombol halaman berikut/sebelumnya untuk menelusuri koleksi.'
           : 'Pilih item dari tombol daftar untuk memasang skin.'
       ];
-      const rows = pageItems.map(item => row(item, active?.sku === item.sku));
-      const quickReplies = pageState.pageCount > 1
-        ? [
-            ...(pageState.hasPrevious
-              ? [{ text: '← Skin sebelumnya', id: '.loadout page ' + (pageState.page - 1) + (typeFilter ? ' ' + typeFilter : '') }]
-              : []),
-            ...(pageState.hasNext
-              ? [{ text: 'Skin berikutnya →', id: '.loadout page ' + (pageState.page + 1) + (typeFilter ? ' ' + typeFilter : '') }]
-              : [])
-          ].slice(0, 2)
-        : [
-            { text: 'Font Settings', id: '.loadout font list' },
-            { text: 'Preview Profile', id: '.profile' }
-          ];
+      const quickReplies = quickLoadoutReplies(items, pageState.page, typeFilter);
       return ctx.reply(lines.join(String.fromCharCode(10)), {
         image,
-        hdImage: true,
         interactiveBody: 'Pilih skin dari daftar dan gunakan tombol halaman untuk menelusuri koleksi.',
-        nativeButtons: selectButton(rows),
+        nativeButtons: selectButton(pageItems, active),
         quickReplies,
         footer: 'OCARLIZ LOADOUT · PLAYER INVENTORY'
       });
