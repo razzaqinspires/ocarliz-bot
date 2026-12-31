@@ -114,3 +114,25 @@ test('Owner Flow serializes concurrent graph mutations and rejects invalid node 
   await assert.rejects(engine.connect('AA', 'B'), /huruf A–Z/);
   await assert.rejects(engine.connect('A', 'A'), /dirinya sendiri/);
 });
+
+
+test('Owner Flow history can return across one-way edges even without a reverse graph edge', async () => {
+  const { engine } = makeEngine();
+  await engine.disconnect('A', 'B', 'both');
+  await engine.connect('A', 'Z', 'oneway');
+  await engine.goTo('Z');
+  assert.equal((await engine.getStatus()).cursor, 'Z');
+  const back = await engine.back();
+  assert.equal(back.cursor, 'A');
+  const redo = await engine.redo();
+  assert.equal(redo.cursor, 'Z');
+});
+
+test('Owner Flow checkpoint restore and reset do not activate disabled nodes', async () => {
+  const { engine } = makeEngine();
+  await engine.checkpoint('origin');
+  await engine.next();
+  await engine.setNode('A', 'enabled', false);
+  await assert.rejects(engine.returnToCheckpoint('origin'), /Node checkpoint A sedang dinonaktifkan/);
+  await assert.rejects(engine.resetPosition(), /Node A sedang dinonaktifkan/);
+});
