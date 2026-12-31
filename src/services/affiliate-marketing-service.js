@@ -112,10 +112,11 @@ export class AffiliateMarketingService {
     const detail = String(description || '').trim().slice(0, 500);
     const type = String(model || '').trim().toUpperCase();
     const reward = Number(rewardValue);
-    const budget = money(budgetCap);
+    const rawBudget = Number(budgetCap);
+    const budget = rawBudget;
     if (name.length < 3) throw new Error('Judul kampanye minimal 3 karakter.');
     if (!MODELS.has(type)) throw new Error('Model kampanye harus CPC, CPA, CPL, atau CPS. CPM belum aktif karena impression tracking belum tersedia.');
-    if (!Number.isFinite(reward) || reward <= 0 || reward > (type === 'CPS' ? 90 : MONEY_LIMIT)) {
+    if (!Number.isFinite(reward) || reward <= 0 || (type === 'CPS' ? reward > 90 : (!Number.isSafeInteger(reward) || reward > MONEY_LIMIT))) {
       throw new Error(type === 'CPS' ? 'Komisi CPS harus lebih dari 0 sampai 90 persen.' : 'Reward kampanye harus berupa nominal positif.');
     }
     if (!Number.isSafeInteger(budget) || budget < 1 || budget > MONEY_LIMIT) throw new Error('Batas anggaran harus Rp1 sampai Rp1.000.000.000.');
@@ -176,23 +177,27 @@ export class AffiliateMarketingService {
   }
 
   async activateCampaign(campaignId) {
-    const campaign = this.getCampaign(campaignId);
-    if (!campaign) throw new Error('Kampanye tidak ditemukan.');
-    if (campaign.status === 'stopped') throw new Error('Kampanye yang dihentikan tidak dapat diaktifkan kembali.');
-    if (campaign.fundedAmount <= campaign.spentAmount) throw new Error('Kampanye belum mempunyai dana tersedia. Catat pendanaan setelah menerima pembayaran advertiser.');
-    campaign.status = 'active';
-    campaign.updatedAt = Date.now();
-    await this.campaigns.set(campaign.id, campaign);
-    return campaign;
+    return this.#locked('campaign:' + String(campaignId).toUpperCase(), async () => {
+      const campaign = this.getCampaign(campaignId);
+      if (!campaign) throw new Error('Kampanye tidak ditemukan.');
+      if (campaign.status === 'stopped') throw new Error('Kampanye yang dihentikan tidak dapat diaktifkan kembali.');
+      if (campaign.fundedAmount <= campaign.spentAmount) throw new Error('Kampanye belum mempunyai dana tersedia. Catat pendanaan setelah menerima pembayaran advertiser.');
+      campaign.status = 'active';
+      campaign.updatedAt = Date.now();
+      await this.campaigns.set(campaign.id, campaign);
+      return campaign;
+    });
   }
 
   async stopCampaign(campaignId) {
-    const campaign = this.getCampaign(campaignId);
-    if (!campaign) throw new Error('Kampanye tidak ditemukan.');
-    campaign.status = 'stopped';
-    campaign.updatedAt = Date.now();
-    await this.campaigns.set(campaign.id, campaign);
-    return campaign;
+    return this.#locked('campaign:' + String(campaignId).toUpperCase(), async () => {
+      const campaign = this.getCampaign(campaignId);
+      if (!campaign) throw new Error('Kampanye tidak ditemukan.');
+      campaign.status = 'stopped';
+      campaign.updatedAt = Date.now();
+      await this.campaigns.set(campaign.id, campaign);
+      return campaign;
+    });
   }
 
   async createLink(userId, campaignId, placement = '') {
@@ -283,34 +288,38 @@ export class AffiliateMarketingService {
   async recordConversion(token, externalReference, saleAmount = 0) {
     const link = this.getLink(token);
     if (!link || link.status !== 'active') throw new Error('Tracking link tidak ditemukan atau sudah dinonaktifkan.');
-    const campaign = this.getCampaign(link.campaignId);
-    if (!campaign || campaign.status !== 'active') throw new Error('Kampanye tidak aktif.');
-    if (!['CPA', 'CPL', 'CPS'].includes(campaign.model)) throw new Error('Kampanye CPC tidak menerima event conversion.');
-    const reference = String(externalReference || '').trim().slice(0, 120);
-    if (reference.length < 4) throw new Error('Referensi conversion eksternal minimal 4 karakter.');
-    const duplicate = this.events.values().find(event =>
-      event.type === 'conversion' && event.campaignId === campaign.id && event.externalReference === reference
-    );
-    if (duplicate) throw new Error('Referensi conversion ini sudah pernah dicatat.');
-    const sale = money(saleAmount);
-    if (campaign.model === 'CPS' && sale < 1) throw new Error('Untuk CPS, nominal penjualan harus diisi.');
-    const reward = campaign.model === 'CPS'
-      ? Math.floor(sale * campaign.rewardValue / 100)
-      : money(campaign.rewardValue);
-    const event = {
-      id: newId('CON'),
-      type: 'conversion',
-      status: 'pending_review',
-      linkToken: link.token,
-      affiliateUserId: link.affiliateUserId,
-      campaignId: campaign.id,
-      externalReference: reference,
-      saleAmount: sale,
-      rewardAmount: reward,
-      createdAt: Date.now()
-    };
-    await this.events.set(event.id, event);
-    return event;
+    return this.#locked('campaign:' + link.campaignId, async () => {
+      const currentLink = this.getLink(token);
+      if (!currentLink || currentLink.status !== 'active') throw new Error('Tracking link tidak ditemukan atau sudah dinonaktifkan.');
+      const campaign = this.getCampaign(currentLink.campaignId);
+      if (!campaign || campaign.status !== 'active') throw new Error('Kampanye tidak aktif.');
+      if (!['CPA', 'CPL', 'CPS'].includes(campaign.model)) throw new Error('Kampanye CPC tidak menerima event conversion.');
+      const reference = String(externalReference || '').trim().slice(0, 120);
+      if (reference.length < 4) throw new Error('Referensi conversion eksternal minimal 4 karakter.');
+      const duplicate = this.events.values().find(event =>
+        event.type === 'conversion' && event.campaignId === campaign.id && event.externalReference === reference
+      );
+      if (duplicate) throw new Error('Referensi conversion ini sudah pernah dicatat.');
+      const sale = money(saleAmount);
+      if (campaign.model === 'CPS' && sale < 1) throw new Error('Untuk CPS, nominal penjualan harus diisi.');
+      const reward = campaign.model === 'CPS'
+        ? Math.floor(sale * campaign.rewardValue / 100)
+        : money(campaign.rewardValue);
+      const event = {
+        id: newId('CON'),
+        type: 'conversion',
+        status: 'pending_review',
+        linkToken: currentLink.token,
+        affiliateUserId: currentLink.affiliateUserId,
+        campaignId: campaign.id,
+        externalReference: reference,
+        saleAmount: sale,
+        rewardAmount: reward,
+        createdAt: Date.now()
+      };
+      await this.events.set(event.id, event);
+      return event;
+    });
   }
 
   async #ledger(entry) {
