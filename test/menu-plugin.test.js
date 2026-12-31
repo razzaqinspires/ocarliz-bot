@@ -77,6 +77,7 @@ test('self-mode menu exposes only approved onboarding commands and matching quic
     { name: 'muridbot', category: 'USER', ownerOnly: false },
     { name: 'daftarmuridbot', category: 'USER', ownerOnly: false },
     { name: 'affiliate', category: 'USER', ownerOnly: false },
+    { name: 'referral', category: 'USER', ownerOnly: false },
     { name: 'profile', category: 'USER', ownerOnly: false }
   ];
   let sentText = '';
@@ -110,19 +111,21 @@ test('self-mode menu exposes only approved onboarding commands and matching quic
 
   await menuPlugin.execute(ctx);
 
-  assert.match(sentText, /5 perintah utama tersedia/);
+  assert.match(sentText, /6 perintah utama tersedia/);
   assert.match(sentText, /\.menu/);
   assert.match(sentText, /\.help/);
   assert.match(sentText, /\.muridbot/);
   assert.match(sentText, /\.daftarmuridbot/);
   assert.match(sentText, /\.affiliate/);
+  assert.match(sentText, /\.referral/);
   assert.doesNotMatch(sentText, /\.profile/);
   const list = JSON.parse(sentOptions.nativeButtons[0].buttonParamsJson);
   assert.equal(list.title, 'Murid Bot Center');
   assert.deepEqual(list.sections[0].rows.map(row => row.id), [
     '.muridbot',
     '.daftarmuridbot',
-    '.affiliate daftar'
+    '.affiliate',
+    '.referral'
   ]);
   assert.equal(sentOptions.urlButton.url, ctx.commandUrl);
   assert.deepEqual(sentOptions.quickReplies[0], { text: 'Join Murid Bot', id: '.muridbot' });
