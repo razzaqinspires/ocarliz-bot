@@ -189,8 +189,14 @@ export class OllamaRuntimeManager {
     });
     this.startedChild = child;
     child?.once?.('error', error => {
+      if (this.startedChild === child) this.startedChild = null;
       this.logger?.warn?.({ component: 'ollama-runtime', err: error }, 'Background Ollama process could not start');
     });
+    const clearChild = () => {
+      if (this.startedChild === child) this.startedChild = null;
+    };
+    child?.once?.('exit', clearChild);
+    child?.once?.('close', clearChild);
     child?.unref?.();
     this.logger?.info?.({ component: 'ollama-runtime', host: url.host }, 'Ollama serve launched in background');
     return this.#waitUntilReady();
