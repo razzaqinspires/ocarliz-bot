@@ -67,7 +67,8 @@ export class MuridBotService {
         qualifiedReferrals: 0,
         commissionEarned: 0,
         commissionPaid: 0,
-        creditedRegistrationIds: []
+        creditedRegistrationIds: [],
+        payoutHistory: []
       };
       await this.affiliates.set('user:' + id, member);
       await this.affiliates.set('code:' + code, id);
@@ -230,6 +231,33 @@ export class MuridBotService {
       .filter(value => value && typeof value === 'object' && value.id && value.status === 'payment_submitted')
       .sort((a, b) => a.createdAt - b.createdAt)
       .slice(0, 50);
+  }
+
+  async markAffiliatePayout(codeValue, amountValue, ownerId) {
+    const member = this.getAffiliateByCode(codeValue);
+    if (!member) throw new Error('Kode affiliate tidak ditemukan atau tidak aktif.');
+    const amount = Number(amountValue);
+    if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal pencairan harus bilangan bulat positif.');
+    const key = 'user:' + member.userId;
+    const updated = await this.affiliates.update(key, current => {
+      if (!current) throw new Error('Data affiliate tidak ditemukan.');
+      const earned = Math.max(0, Number(current.commissionEarned) || 0);
+      const paid = Math.max(0, Number(current.commissionPaid) || 0);
+      const pending = Math.max(0, earned - paid);
+      if (amount > pending) throw new Error('Nominal melebihi komisi yang belum dibayarkan (' + pending.toLocaleString('id-ID') + ' rupiah).');
+      current.commissionPaid = paid + amount;
+      current.payoutHistory = Array.isArray(current.payoutHistory) ? current.payoutHistory : [];
+      current.payoutHistory.push({
+        id: randomBytes(5).toString('hex').toUpperCase(),
+        amount,
+        ownerId: String(ownerId),
+        createdAt: Date.now()
+      });
+      current.payoutHistory = current.payoutHistory.slice(-200);
+      current.updatedAt = Date.now();
+      return current;
+    }, member);
+    return this.affiliateSummary(updated.userId);
   }
 
   affiliateSummary(userId) {
