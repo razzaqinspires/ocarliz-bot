@@ -250,3 +250,26 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - PR #8 is merged and closed. Superseded PRs #2, #3, #6 and conflicted draft PR #7 are closed with disposition notes. PR #4 (Remote API) remains closed without merge.
 - Historical backup branches are retained; they were not force-updated or deleted.
 - Remaining deployment verification: Termux checkout fast-forward, dependency/setup checks, WhatsApp Android rendering, and the private NEXORA session/status smoke tests. No live Instagram publication was performed.
+
+
+## Murid Bot registration and affiliate workflow — 31 December 2026
+
+### Repository audit
+- Audited the `main` branch at `5bbddee78ddc7429619db1bd14deffb009dd35ed` and inspected all 46 existing command plugin source files, command registry, message dispatch, command context, database manager, payment services, website routing, and Cloudflare Quick Tunnel integration.
+- Feature work is isolated on `feat/muridbot-registration-affiliate-menu-20261231`; no direct change was made to `main`.
+- The project already serializes `quick_reply`, `cta_url`, and native-flow `single_select` in `src/core/command-context.js`. The menu can therefore reuse the shared transport instead of introducing another sender.
+
+### Implemented on the feature branch
+- `.menu` retains its Player Center list and adds a `Join Murid Bot` quick reply plus an explicit CTA URL to the protected `/commands/menu` website page.
+- Added `.muridbot` program information, topic queries, curriculum, research methodology, advanced engineering outline, ethics, affiliate terms, and official Baileys documentation links.
+- The Murid Bot information message uses exactly two top-level actions when a public website URL is available: a CTA URL to `/commands/daftarmuridbot` and one native-flow list. The list section uses Baileys' `highlightLabel` field and includes a dedicated official-docs row.
+- Added `.daftarmuridbot` with a fixed Rp40,000 registration invoice, a 24-hour expiry, payment-method selection using existing `.setpayment` configuration, payment-reference submission, owner review queue, and approve/reject actions.
+- Registration invoices and affiliate members use separate `muridbot-registrations` and `affiliate-members` JSON namespaces. The registration flow does not call PremiumService order creation or modify `users.premiumUntil`.
+- Added `.affiliate daftar`, `.affiliate status`, and `.affiliate income`; registered members receive a referral code. Validated and owner-approved referrals accrue Rp10,000 commission from the Rp40,000 registration, with Rp30,000 allocated to the mentor/program. Owner payout entries are recorded after manual transfers.
+- Referral URL generation, advertisement click tracking, automated attribution from ad URLs, and an affiliate web dashboard are explicitly not implemented; current attribution uses the affiliate code supplied with the invoice.
+- Added tests for menu actions, the Murid Bot list/highlight label, topic queries, invoice amount, invoice reuse, referral validation, idempotent commission accrual, payout bounds, and registration payment/approval flow.
+
+### Verification status and compatibility
+- Syntax and automated tests have not yet been executed in a local repository checkout from this session. CI runs on the pull request targeting `main`; do not mark the suite passed until the Actions run completes successfully.
+- WhatsApp Android/iPhone/Web rendering, live Cloudflare URL availability, actual transfers, and manual owner verification require deployment-side smoke tests.
+- Baileys' current type documentation describes `highlightLabel` on native-flow list sections. It also notes that `single_select` is not rendered on iPhone or WhatsApp Web, and that mixing CTA URLs with quick replies can be rejected by WhatsApp Web. The project keeps its established transport fallback; verify the target clients before enabling the flow broadly.
