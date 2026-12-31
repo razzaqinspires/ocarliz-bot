@@ -35,14 +35,14 @@ export default {
   aliases: ['daftarmurid', 'joinmuridbot'],
   category: 'USER',
   usage: '[KODE_AFFILIATE|status|pay <invoice> <metode>|paid <invoice> <referensi>|referral <kode>]',
-  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, metode pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral affiliate.',
+  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, metode pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral referral.',
   capabilities: ['database-heavy'],
   complexity: 3,
   freeEnergy: true,
 
   async execute(ctx) {
     const prefix = ctx.prefix || '.';
-    const service = ctx.app.muridbot;
+    const service = ctx.app.muridbotReferral;
     const action = String(ctx.args[0] || 'home').toLowerCase();
 
     if (ctx.serialized?.isGroup) {
@@ -77,7 +77,7 @@ export default {
         'Status: ' + statusLabel(order),
         'Biaya: ' + money(order.amount),
         'Metode: ' + (order.paymentMethod || 'Belum dipilih'),
-        'Affiliate: ' + (order.affiliateCode || 'Tidak ada'),
+        'Referral: ' + (order.referralCode || 'Tidak ada'),
         'Dibuat: ' + new Date(order.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
         'Batas pembayaran: ' + new Date(order.expiresAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })
       ].join('\n'), {
@@ -91,7 +91,7 @@ export default {
       return ctx.reply([
         '*MURID BOT · PAYMENT REVIEW QUEUE*',
         ...(orders.length ? orders.map(order =>
-          order.id + ' · ' + order.userName + ' · ' + money(order.amount) + ' · ' + (order.affiliateCode || 'direct')
+          order.id + ' · ' + order.userName + ' · ' + money(order.amount) + ' · ' + (order.referralCode || 'direct')
         ) : ['Tidak ada pembayaran pendaftaran yang menunggu verifikasi.']),
         '',
         'Setujui: .daftarmuridbot approve ID',
@@ -157,7 +157,7 @@ export default {
             'Total: ' + money(order.amount),
             'Metode: ' + order.paymentMethod,
             'Referensi: ' + order.paymentReference,
-            'Affiliate: ' + (order.affiliateCode || 'Tidak ada'),
+            'Referral: ' + (order.referralCode || 'Tidak ada'),
             '',
             'Verifikasi: .daftarmuridbot approve ' + order.id,
             'Tolak: .daftarmuridbot reject ' + order.id
@@ -174,7 +174,7 @@ export default {
         const order = service.getLatestOrder(ctx.senderId);
         if (!order) throw new Error('Buat invoice terlebih dahulu melalui .daftarmuridbot.');
         const updated = await service.attachReferral(order.id, ctx.senderId, ctx.args[1]);
-        return ctx.reply('Kode affiliate *' + updated.affiliateCode + '* berhasil ditautkan ke invoice ' + updated.id + '. Komisi dicatat setelah pembayaran diverifikasi owner.');
+        return ctx.reply('Kode referral *' + updated.referralCode + '* berhasil ditautkan ke invoice ' + updated.id + '. Komisi dicatat setelah pembayaran diverifikasi owner.');
       } catch (error) {
         return ctx.reply(error.message);
       }
@@ -198,7 +198,7 @@ export default {
         'Status: ' + statusLabel(order),
         '',
         'Biaya pendaftaran: *' + money(MURIDBOT_REGISTRATION_PRICE) + '*',
-        'Affiliate: ' + (order.affiliateCode || 'Tidak ada'),
+        'Referral: ' + (order.referralCode || 'Tidak ada'),
         'Masa berlaku: ' + (order.status === 'payment_submitted' ? 'menunggu verifikasi' : minutes + ' menit'),
         '',
         created ? 'Invoice baru berhasil dibuat.' : 'Invoice aktif sebelumnya ditemukan dan digunakan kembali.',
