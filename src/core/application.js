@@ -16,6 +16,7 @@ import { SystemDiagnostics } from '../services/system-diagnostics.js';
 import { CanvasService } from '../services/canvas-service.js';
 import { GameService } from '../services/game-service.js';
 import { PremiumService } from '../services/premium-service.js';
+import { MuridBotService } from '../services/muridbot-service.js';
 import { BankService } from '../services/bank-service.js';
 import { StoreService } from '../services/store-service.js';
 import { LevelNotificationService } from '../services/level-notification-service.js';
@@ -82,6 +83,7 @@ export class OcarlizApplication {
     this.canvas = new CanvasService();
     this.games = new GameService(this.databases, this.logger, this.progressionRewards, this.questEngine);
     this.premium = new PremiumService(this.databases, this.logger);
+    this.muridbot = new MuridBotService(this.databases, loggerFor(this.logger, 'muridbot'));
     this.bank = new BankService(this.databases, this.logger);
     this.store = new StoreService({ databases: this.databases, canvas: this.canvas, bank: this.bank, logger: this.logger });
     await this.bank.recoverPending();
