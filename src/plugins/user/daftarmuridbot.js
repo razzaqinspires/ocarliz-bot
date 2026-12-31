@@ -170,8 +170,10 @@ export default {
 
     if (action === 'referral') {
       try {
-        const order = await service.attachReferral(ctx.args[1], ctx.senderId, ctx.args[1]);
-        return ctx.reply('Kode affiliate *' + order.affiliateCode + '* berhasil ditautkan ke invoice ' + order.id + '. Komisi dicatat setelah pembayaran diverifikasi owner.');
+        const order = service.getLatestOrder(ctx.senderId);
+        if (!order) throw new Error('Buat invoice terlebih dahulu melalui .daftarmuridbot.');
+        const updated = await service.attachReferral(order.id, ctx.senderId, ctx.args[1]);
+        return ctx.reply('Kode affiliate *' + updated.affiliateCode + '* berhasil ditautkan ke invoice ' + updated.id + '. Komisi dicatat setelah pembayaran diverifikasi owner.');
       } catch (error) {
         return ctx.reply(error.message);
       }
