@@ -1,4 +1,4 @@
-import { MURIDBOT_REGISTRATION_PRICE, MURIDBOT_AFFILIATE_COMMISSION } from '../../services/muridbot-service.js';
+import { MURIDBOT_REGISTRATION_PRICE } from '../../services/muridbot-service.js';
 
 function money(value) {
   return 'Rp' + Math.max(0, Math.round(Number(value) || 0)).toLocaleString('id-ID');
