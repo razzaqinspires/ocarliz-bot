@@ -47,7 +47,8 @@ export const SELF_MODE_PUBLIC_COMMANDS = new Set([
   'menu', 'help', 'help-menu',
   'muridbot', 'murid', 'researchlab',
   'daftarmuridbot', 'daftarmurid', 'joinmuridbot',
-  'affiliate', 'afiliasi', 'muridaffiliate'
+  'affiliate', 'afiliasi', 'muridaffiliate',
+  'referral', 'referal', 'muridreferral'
 ]);
 
 export function canAccessInMode({ mode = 'self', ebotEnabled = true, isOwner = false, isEbot = false, command = '' } = {}) {
