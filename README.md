@@ -182,7 +182,7 @@ The current revenue split is Rp10,000 commission to the registered affiliate and
 
 Affiliate attribution currently uses a generated code entered on the registration invoice. Ad URL generation, click tracking, automatic attribution from ad links, and an affiliate advertising dashboard are not active yet; those belong to a later affiliate-automation phase.
 
-Data is separated into `muridbot-registrations.json` and `affiliate-members.json`. The normal plugin registry discovers the three commands without a separate registration table. The registration CTA points to the website command page `/commands/daftarmuridbot` using the active public base URL, including the Cloudflare access prefix when a Quick Tunnel is online.
+Data is separated into `muridbot-registrations.json` and `affiliate-members.json`. The normal plugin registry discovers the three commands without a separate registration table. In the default `SELF` access mode, a narrow public-entry allowlist keeps `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, and `.affiliate` (plus their aliases) available to non-owner users; other commands remain blocked by SELF mode. The registration and affiliate payment commands require private chat. Group-level mute rules continue to apply.\n\nThe registration CTA points to the website command page `/commands/daftarmuridbot` using the active public base URL, including the Cloudflare access prefix when a Quick Tunnel is online.
 
 Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.
 
