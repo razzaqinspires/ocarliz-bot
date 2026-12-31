@@ -551,9 +551,11 @@ export class MessageHandler {
     if (!isOwner) return;
     const text = serialized.text.trim();
 
-    if (serialized.isGroup) {
+    // The shell-backed Owner CLI is sandboxed and may be used in groups by the verified owner.
+    // Keep JavaScript eval private-chat-only because it is a separate, broader execution path.
+    if (serialized.isGroup && text.startsWith('=>')) {
       return sock.sendMessage(serialized.chatId, {
-        text: 'Owner CLI hanya boleh digunakan melalui chat pribadi dengan bot.'
+        text: 'Owner eval hanya boleh digunakan melalui chat pribadi dengan bot.'
       }, { quoted: message });
     }
 
@@ -607,7 +609,7 @@ export class MessageHandler {
     this.app.logger?.info?.({
       component: 'owner-cli',
       sourceLength: source.length,
-      chatType: 'private',
+      chatType: serialized.isGroup ? 'group' : 'private',
       actor: 'owner'
     }, 'Owner CLI request received from WhatsApp');
     const result = await runOwnerCli(this.app, source, {

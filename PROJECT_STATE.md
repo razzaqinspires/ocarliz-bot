@@ -297,3 +297,23 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - Added regression coverage for duplicate funding references, CPS numeric boundaries, campaign report totals, exhausted campaign funding, and withdrawal-detail privacy.
 - README and this state file describe the new operational commands and financial controls.
 - CI, deployed WhatsApp delivery, advertiser settlement, and actual bank/e-wallet transfers remain separate verification requirements. The service still records manual funding and manual payout; it does not connect directly to banks or ad networks.
+
+
+## Owner CLI group access — 1 January 2027
+
+### Root cause
+- `MessageHandler.#ownerOperator()` rejected all group messages before distinguishing between the sandboxed dollar-prefixed Owner CLI and the separate JavaScript eval operator.
+- The request was therefore blocked even for a configured owner in a group.
+
+### Implementation
+- Allow the verified/configured owner to use the existing sandboxed `$ ...` Owner CLI from group chats.
+- Keep the `=>` JavaScript evaluation path private-chat-only.
+- Retain the existing Owner identity check, `runOwnerCli` command allowlist, shell-disabled child process execution, output bounds, and single-batch overlap guard.
+- Preserve the independent hard group-mute gate; Owner CLI remains blocked while the group bot mute is active.
+- Correct the Owner CLI log context to record `group` or `private` accurately.
+- Added integration regression tests for owner group execution, non-owner denial, JavaScript eval denial in groups, and group-mute behavior.
+
+### Verification
+- Automated verification and GitHub Actions for the implementation commit are pending.
+- Termux local working-tree status cannot be observed through the remote GitHub repository. Check the local checkout before pulling.
+- No main-branch changes, local runtime data, WhatsApp sessions, or credentials were modified.
