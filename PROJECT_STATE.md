@@ -250,3 +250,37 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - PR #8 is merged and closed. Superseded PRs #2, #3, #6 and conflicted draft PR #7 are closed with disposition notes. PR #4 (Remote API) remains closed without merge.
 - Historical backup branches are retained; they were not force-updated or deleted.
 - Remaining deployment verification: Termux checkout fast-forward, dependency/setup checks, WhatsApp Android rendering, and the private NEXORA session/status smoke tests. No live Instagram publication was performed.
+
+
+## Murid Bot Referral and Independent Affiliate Marketing — 31 December 2026
+
+### Repository audit and shared message architecture
+- Audited `main` at `5bbddee78ddc7429619db1bd14deffb009dd35ed`, including all 46 existing command plugin files, registry, message dispatch, command context, payment services, database manager, web routing, and Cloudflare Quick Tunnel.
+- Work is isolated on `feat/muridbot-registration-affiliate-menu-20261231`; `main` is not modified.
+- `.menu` keeps Player Center in normal mode and adds the Murid Bot quick reply plus the protected website command CTA. In SELF mode, the quick-access list shows Murid Bot registration, Referral, and Affiliate Marketing separately.
+- `.muridbot` provides program information, curriculum, advanced engineering topic queries, official Baileys docs, and one list with the `highlightLabel` `BACA DOCS @WHISKEYSOCKETS/BAILEYS`. Its message uses one CTA URL plus one native-flow list.
+
+### Murid Bot registration and Referral
+- Service: `MuridBotReferralService` in `src/services/muridbot-service.js`.
+- Databases: `muridbot-registrations` and `referral-members`.
+- Commands: `.daftarmuridbot` and `.referral`.
+- Referral is for Murid Bot registrations only. A verified and owner-approved Rp40,000 registration generates Rp10,000 referral commission and Rp30,000 mentor/program contribution. It is independent of Affiliate Marketing.
+- Registration invoices expire after 24 hours and reuse payment destinations from `.setpayment`; payment reference submission and approval are separate from Premium orders and do not modify `users.premiumUntil`.
+- Referral payouts are manually transferred and then recorded by owner.
+
+### Independent Affiliate Marketing
+- Service: `AffiliateMarketingService` in `src/services/affiliate-marketing-service.js`.
+- Databases: `affiliate-members`, `affiliate-campaigns`, `affiliate-links`, `affiliate-events`, `affiliate-wallets`, `affiliate-ledger`, `affiliate-withdrawals`, and `affiliate-settings`.
+- Command: `.affiliate`. Registration is independent; no Murid Bot enrollment is required.
+- Owner creates a campaign/catalog item with public destination URL, CPC/CPA/CPL/CPS reward model, reward value, and budget cap. Owner records funding only after advertiser money is received; activation is blocked when no campaign funds are available.
+- Affiliate members choose campaigns, generate shareable tracking links, distribute them to WhatsApp groups or other channels, and inspect clicks/conversions, stats, balance, ledger history, and withdrawals.
+- Public redirect is `GET /go/:token`. Only correctly formatted tracking paths bypass the private Cloudflare dashboard access gate. The tracking route does not set or expose the dashboard access cookie.
+- The visitor address is stored only as a keyed HMAC hash for same-campaign/day deduplication. Raw IP is not persisted. Raw user-agent is retained in a bounded field to support traffic review.
+- CPC clicks are pending until owner validation. Non-CPC clicks are tracking-only; CPA/CPL/CPS conversion events require external reference and owner review. Reward credits must fit within funded campaign balance.
+- Wallet distinguishes available and reserved withdrawal balance, total approved earnings, and completed withdrawals. Ledger entries record reward, withdrawal reservation, refund, and paid withdrawal. Bank/e-wallet transfers remain manual.
+- CPM impression tracking and automated third-party ad-network postbacks are not implemented. Clicks are not guaranteed income and must not be advertised as paid merely because a URL was opened.
+
+### Access, tests, and remaining validation
+- SELF mode public allowlist includes `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, `.referral`, and `.affiliate` plus aliases. Other commands remain restricted. Group mute remains an independent gate.
+- Regression tests cover separate referral logic, registration payment/approval, affiliate registration, campaign funding, tracked and approved clicks, conversion deduplication, reward calculation, wallet settlement, withdrawals, and public tracking-route isolation.
+- CI and WhatsApp client smoke checks must be verified against the latest PR head before merging. Real advertiser funding, external network conversion source, WhatsApp rendering, and actual bank/e-wallet transfers require operational validation.

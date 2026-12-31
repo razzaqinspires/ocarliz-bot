@@ -180,7 +180,7 @@ export class MessageHandler {
       groupId: serialized.isGroup ? serialized.chatId : null
     });
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isConfiguredOwner, isEbot })) {
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isConfiguredOwner, isEbot, command: serialized.isCommand ? serialized.command : '' })) {
       if (serialized.isCommand) this.app.logger?.warn?.({
         command: serialized.command,
         sender: serialized.senderPn || serialized.senderId,

@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { getProgression } from '../../systems/progression/index.js';
 import { getLocalClock } from '../../utils/text.js';
+import { SELF_MODE_PUBLIC_COMMANDS } from '../../services/access-mode.js';
 
 const CATEGORY_ORDER = [
   'GAME',
@@ -59,7 +60,10 @@ export default {
   complexity: 2,
 
   async execute(ctx) {
-    const ownerConfig = ctx.app.databases.get('owner-config').get('global', {});
+    const ownerConfigDb = ctx.app.databases.get('owner-config');
+    const ownerConfig = ownerConfigDb.get('global', {});
+    const accessMode = ownerConfigDb.get('access-mode', { mode: 'self', ebotEnabled: true });
+    const selfRestricted = !ctx.isOwner && accessMode.mode !== 'public';
     const hiddenCommands = Array.isArray(ownerConfig.hiddenCommands) ? ownerConfig.hiddenCommands : [];
     const visibleCommands = Array.isArray(ownerConfig.visibleCommands) ? ownerConfig.visibleCommands : [];
 
@@ -69,6 +73,7 @@ export default {
     }).filter(plugin =>
       !hiddenCommands.includes(plugin.name)
       && (!plugin.hidden || visibleCommands.includes(plugin.name))
+      && (!selfRestricted || SELF_MODE_PUBLIC_COMMANDS.has(plugin.name))
     );
 
     const prefix = ctx.prefix || ctx.app.config.prefix || '.';
@@ -189,23 +194,33 @@ export default {
       ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
-    // Classic WhatsApp message: one image banner with the complete text directory.
-    // No carouselMessage, native-flow buttons, or extra interactive messages.
+    // Keep the menu banner and directory; the shared sender adds the Player Center list,
+    // protected website CTA, and Murid Bot quick reply as one native-flow response.
+    const quickAccessRows = selfRestricted
+      ? [
+          { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
+          { title: 'Pendaftaran Murid Bot', description: 'Buat invoice pendaftaran Rp40.000', id: prefix + 'daftarmuridbot' },
+          { title: 'Affiliate Marketing', description: 'Katalog promosi, tracking link, dan wallet', id: prefix + 'affiliate' },
+          { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
+        ]
+      : [
+          { title: 'Store', description: 'Beli profile skin menggunakan koin', id: prefix + 'store' },
+          { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: prefix + 'upgrade' },
+          { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: prefix + 'loadout' }
+        ];
     const quickAccess = {
       nativeButtons: [{
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
-          title: 'Player Center',
+          title: selfRestricted ? 'Murid Bot Center' : 'Player Center',
           sections: [{
-            title: 'Informasi penting',
-            rows: [
-              { title: 'Store', description: 'Beli profile skin menggunakan koin', id: '.store' },
-              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.upgrade' },
-              { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: '.loadout' }
-            ]
+            title: selfRestricted ? 'Informasi pendaftaran' : 'Informasi penting',
+            rows: quickAccessRows
           }]
         })
-      }]
+      }],
+      ...(ctx.commandUrl ? { urlButton: { text: 'Website Command Menu', url: ctx.commandUrl } } : {}),
+      quickReplies: [{ text: 'Join Murid Bot', id: prefix + 'muridbot' }]
     };
     await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess });
   }
