@@ -179,3 +179,16 @@ test('campaign destination rejects local hosts and unsupported reward models', a
     rewardValue: 100, budgetCap: 1000, ownerId: 'owner'
   }), /CPM belum aktif/);
 });
+
+test('one visitor cannot generate multiple payable CPC clicks by switching affiliate links for the same campaign that day', async () => {
+  const service = createService();
+  const firstSetup = await fundedCpc(service, 'affiliate-one');
+  await service.register('affiliate-two', 'Affiliate Two');
+  const secondLink = await service.createLink('affiliate-two', firstSetup.campaign.id, 'other-group');
+  const first = await service.trackClick(firstSetup.link.token, { remoteAddress: '203.0.113.44' });
+  const second = await service.trackClick(secondLink.link.token, { remoteAddress: '203.0.113.44' });
+  assert.equal(first.duplicate, false);
+  assert.equal(second.duplicate, true);
+  assert.equal(service.stats('affiliate-one').pendingEvents, 1);
+  assert.equal(service.stats('affiliate-two').pendingEvents, 0);
+});
