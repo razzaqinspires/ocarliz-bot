@@ -154,26 +154,37 @@ export class AffiliateMarketingService {
   }
 
   async fundCampaign(campaignId, amountValue, reference, ownerId) {
-    return this.#locked('campaign:' + String(campaignId).toUpperCase(), async () => {
-      const campaign = this.getCampaign(campaignId);
-      if (!campaign) throw new Error('Kampanye tidak ditemukan.');
-      const amount = Number(amountValue);
-      const ref = String(reference || '').trim().slice(0, 120);
-      if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal pendanaan harus berupa bilangan bulat positif.');
-      if (ref.length < 4) throw new Error('Referensi penerimaan dana minimal 4 karakter.');
-      if (campaign.fundedAmount + amount > campaign.budgetCap) throw new Error('Pendanaan melebihi batas anggaran kampanye.');
-      campaign.fundedAmount += amount;
-      campaign.fundingHistory = Array.isArray(campaign.fundingHistory) ? campaign.fundingHistory : [];
-      campaign.fundingHistory.push({ amount, reference: ref, ownerId: String(ownerId), createdAt: Date.now() });
-      campaign.updatedAt = Date.now();
-      await this.campaigns.set(campaign.id, campaign);
-      await this.#ledger({
-        userId: String(ownerId), type: 'CAMPAIGN_FUNDING_RECORDED',
-        amount: 0, reference: ref, campaignId: campaign.id,
-        description: 'Pendanaan kampanye dicatat setelah dana diterima secara eksternal.'
-      });
-      return campaign;
-    });
+    const amount = Number(amountValue);
+    const ref = String(reference || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const normalizedReference = ref.toLocaleUpperCase('en-US');
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > MONEY_LIMIT) {
+      throw new Error('Nominal pendanaan harus Rp1 sampai Rp1.000.000.000.');
+    }
+    if (ref.length < 4) throw new Error('Referensi penerimaan dana minimal 4 karakter.');
+    return this.#locked('funding-reference:' + normalizedReference, async () =>
+      this.#locked('campaign:' + String(campaignId).toUpperCase(), async () => {
+        const campaign = this.getCampaign(campaignId);
+        if (!campaign) throw new Error('Kampanye tidak ditemukan.');
+        const duplicate = this.campaigns.values().some(item =>
+          (Array.isArray(item.fundingHistory) ? item.fundingHistory : []).some(entry =>
+            String(entry.reference || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('en-US') === normalizedReference
+          )
+        );
+        if (duplicate) throw new Error('Referensi pendanaan ini sudah digunakan. Setiap transfer advertiser hanya boleh dicatat satu kali.');
+        if (campaign.fundedAmount + amount > campaign.budgetCap) throw new Error('Pendanaan melebihi batas anggaran kampanye.');
+        campaign.fundedAmount += amount;
+        campaign.fundingHistory = Array.isArray(campaign.fundingHistory) ? campaign.fundingHistory : [];
+        campaign.fundingHistory.push({ amount, reference: ref, ownerId: String(ownerId), createdAt: Date.now() });
+        campaign.updatedAt = Date.now();
+        await this.campaigns.set(campaign.id, campaign);
+        await this.#ledger({
+          userId: String(ownerId), type: 'CAMPAIGN_FUNDING_RECORDED',
+          amount: 0, reference: ref, campaignId: campaign.id,
+          description: 'Pendanaan kampanye dicatat setelah dana diterima secara eksternal.'
+        });
+        return campaign;
+      })
+    );
   }
 
   async activateCampaign(campaignId) {
@@ -293,18 +304,27 @@ export class AffiliateMarketingService {
       if (!currentLink || currentLink.status !== 'active') throw new Error('Tracking link tidak ditemukan atau sudah dinonaktifkan.');
       const campaign = this.getCampaign(currentLink.campaignId);
       if (!campaign || campaign.status !== 'active') throw new Error('Kampanye tidak aktif.');
+      if (campaign.fundedAmount <= campaign.spentAmount) throw new Error('Dana kampanye tidak tersedia untuk menerima conversion baru.');
       if (!['CPA', 'CPL', 'CPS'].includes(campaign.model)) throw new Error('Kampanye CPC tidak menerima event conversion.');
       const reference = String(externalReference || '').trim().slice(0, 120);
       if (reference.length < 4) throw new Error('Referensi conversion eksternal minimal 4 karakter.');
+      const referenceKey = reference.toLocaleUpperCase('en-US');
       const duplicate = this.events.values().find(event =>
-        event.type === 'conversion' && event.campaignId === campaign.id && event.externalReference === reference
+        event.type === 'conversion' && event.campaignId === campaign.id
+        && String(event.externalReferenceKey || event.externalReference || '').toLocaleUpperCase('en-US') === referenceKey
       );
       if (duplicate) throw new Error('Referensi conversion ini sudah pernah dicatat.');
-      const sale = money(saleAmount);
-      if (campaign.model === 'CPS' && sale < 1) throw new Error('Untuk CPS, nominal penjualan harus diisi.');
+      const saleInput = Number(saleAmount);
+      if (campaign.model === 'CPS' && (!Number.isSafeInteger(saleInput) || saleInput < 1)) {
+        throw new Error('Untuk CPS, nominal penjualan harus bilangan bulat rupiah positif yang valid.');
+      }
+      const sale = campaign.model === 'CPS' ? saleInput : 0;
       const reward = campaign.model === 'CPS'
         ? Math.floor(sale * campaign.rewardValue / 100)
         : money(campaign.rewardValue);
+      if (!Number.isSafeInteger(reward) || reward < 1 || reward > MONEY_LIMIT) {
+        throw new Error('Reward conversion berada di luar batas aman kampanye. Periksa nilai penjualan, persentase, dan budget.');
+      }
       const event = {
         id: newId('CON'),
         type: 'conversion',
@@ -313,6 +333,7 @@ export class AffiliateMarketingService {
         affiliateUserId: currentLink.affiliateUserId,
         campaignId: campaign.id,
         externalReference: reference,
+        externalReferenceKey: referenceKey,
         saleAmount: sale,
         rewardAmount: reward,
         createdAt: Date.now()
@@ -382,6 +403,24 @@ export class AffiliateMarketingService {
     });
   }
 
+  campaignReport(campaignId) {
+    const campaign = this.getCampaign(campaignId);
+    if (!campaign) return null;
+    const events = this.events.values().filter(item => item.campaignId === campaign.id);
+    return {
+      campaign,
+      remainingFunds: Math.max(0, money(campaign.fundedAmount) - money(campaign.spentAmount)),
+      pendingEvents: events.filter(item => item.status === 'pending_review').length,
+      approvedEvents: events.filter(item => item.status === 'approved').length,
+      rejectedEvents: events.filter(item => item.status === 'rejected').length,
+      approvedReward: events
+        .filter(item => item.status === 'approved')
+        .reduce((total, item) => total + money(item.approvedAmount), 0),
+      clicks: Math.max(0, Number(campaign.clickCount) || 0),
+      uniqueClicks: Math.max(0, Number(campaign.uniqueClickCount) || 0)
+    };
+  }
+
   stats(userId) {
     const links = this.links.values().filter(item => item.affiliateUserId === String(userId));
     const events = this.events.values().filter(item => item.affiliateUserId === String(userId));
@@ -439,6 +478,11 @@ export class AffiliateMarketingService {
       });
       return request;
     });
+  }
+
+  getWithdrawal(requestId) {
+    const id = String(requestId || '').trim().toUpperCase();
+    return id ? this.withdrawals.get(id, null) : null;
   }
 
   pendingWithdrawals() {

@@ -255,8 +255,8 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 ## Murid Bot Referral and Independent Affiliate Marketing — 31 December 2026
 
 ### Repository audit and shared message architecture
-- Audited `main` at `5bbddee78ddc7429619db1bd14deffb009dd35ed`, including all 46 existing command plugin files, registry, message dispatch, command context, payment services, database manager, web routing, and Cloudflare Quick Tunnel.
-- Work is isolated on `feat/muridbot-registration-affiliate-menu-20261231`; `main` is not modified.
+- The Murid Bot onboarding and independent Affiliate Marketing implementation was merged into `main` by PR #10 at commit `390e60dd8b0103aa18c1332b845d755578121d21`.
+- The original integration audited the command plugins, registry, message dispatch, command context, payment services, database manager, web routing, and Cloudflare Quick Tunnel.
 - `.menu` keeps Player Center in normal mode and adds the Murid Bot quick reply plus the protected website command CTA. In SELF mode, the quick-access list shows Murid Bot registration, Referral, and Affiliate Marketing separately.
 - `.muridbot` provides program information, curriculum, advanced engineering topic queries, official Baileys docs, and one list with the `highlightLabel` `BACA DOCS @WHISKEYSOCKETS/BAILEYS`. Its message uses one CTA URL plus one native-flow list.
 
@@ -284,3 +284,16 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - SELF mode public allowlist includes `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, `.referral`, and `.affiliate` plus aliases. Other commands remain restricted. Group mute remains an independent gate.
 - Regression tests cover separate referral logic, registration payment/approval, affiliate registration, campaign funding, tracked and approved clicks, conversion deduplication, reward calculation, wallet settlement, withdrawals, and public tracking-route isolation.
 - CI and WhatsApp client smoke checks must be verified against the latest PR head before merging. Real advertiser funding, external network conversion source, WhatsApp rendering, and actual bank/e-wallet transfers require operational validation.
+
+
+## Affiliate Marketing reliability and owner operations hardening — 31 December 2026
+
+### Changes on `feat/affiliate-ledger-hardening-20261231`
+- Advertiser funding references are normalized and guarded by a cross-campaign lock. A reference already recorded against any campaign cannot be credited again, including casing/spacing variants. This prevents duplicate manual funding-entry inflation.
+- CPS conversion input requires a safe integer sale amount. Calculated rewards outside the campaign money limit are rejected before entering the review queue.
+- CPA/CPL/CPS conversion intake refuses new events when the campaign has no remaining funded balance.
+- Added owner-only `.affiliate campaign inspect ID` reporting budget cap, external funds received, reward spend, remaining funds, click totals, and event-review totals.
+- Added owner-only `.affiliate withdrawal-detail REQUEST_ID` for re-opening payout details in a private chat. Group requests are blocked so account numbers and account-holder names are not exposed to group members. The existing owner DM notification on withdrawal submission remains in place.
+- Added regression coverage for duplicate funding references, CPS numeric boundaries, campaign report totals, exhausted campaign funding, and withdrawal-detail privacy.
+- README and this state file describe the new operational commands and financial controls.
+- CI, deployed WhatsApp delivery, advertiser settlement, and actual bank/e-wallet transfers remain separate verification requirements. The service still records manual funding and manual payout; it does not connect directly to banks or ad networks.
