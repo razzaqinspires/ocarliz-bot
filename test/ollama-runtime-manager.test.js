@@ -150,8 +150,10 @@ test('Ollama bootstrap returns a safe unsupported-platform status and does not p
   assert.equal(result.ready, false);
   assert.equal(result.installed, false);
   assert.match(result.reason, /Auto-install belum tersedia/);
-  assert.equal(db.get('ollama-runtime-settings').autoInstallOnFallback, false);
-  assert.equal(db.get('ollama-runtime-settings').autoStartOnFallback, false);
+  const settings = await runtime.getSettings();
+  assert.equal(settings.autoInstallOnFallback, false);
+  assert.equal(settings.autoStartOnFallback, false);
+  assert.equal(db.get('ollama-runtime-settings'), undefined);
 });
 
 test('Ollama startup failure is returned as a recoverable status instead of crashing AI generation', async () => {
