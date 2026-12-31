@@ -139,6 +139,53 @@ $ npm start
 
 `.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
 
+## Murid Bot Research Program and Affiliate Registration
+
+The `.muridbot` command introduces the Murid Bot Research & Development program information, curriculum, methodology, advanced engineering topics, and official Baileys references.
+
+Public information commands:
+
+```text
+.muridbot
+.muridbot query overview|kurikulum|metode|advanced|tools|affiliate|ethics|faq
+.muridbot docs
+```
+
+Registration is handled separately from Premium membership:
+
+```text
+.daftarmuridbot                 # create or resume a registration invoice
+.daftarmuridbot MB-XXXXXXXX     # attach a registered affiliate code at invoice creation
+.daftarmuridbot pay <invoice> <method>
+.daftarmuridbot paid <invoice> <transfer-reference>
+.daftarmuridbot referral <code> # attach a code before payment reference submission
+.daftarmuridbot status
+.daftarmuridbot pending         # owner: payment review queue
+.daftarmuridbot approve <invoice>
+.daftarmuridbot reject <invoice>
+.daftarmuridbot help
+```
+
+Registration costs Rp40,000 and invoices expire after 24 hours. The checkout reuses the payment destinations configured through `.setpayment`, but it has its own invoice records and owner approval flow. It does not create or extend a Premium subscription. Payment references are reviewed manually by the owner; program access is communicated after approval.
+
+Affiliate participation must be registered before sharing a referral code:
+
+```text
+.affiliate daftar
+.affiliate status
+.affiliate income
+.affiliate help
+.affiliate payout <code> <amount>  # owner: record a manual payout after transferring
+```
+
+The current revenue split is Rp10,000 commission to the registered affiliate and Rp30,000 mentor/program contribution per Rp40,000 registration. A commission is recorded only after the referred registration has been paid and approved by an owner. For example, 5 approved referrals accrue Rp50,000 and 10 accrue Rp100,000. These are calculations, not guaranteed earnings. Payout transfers are manual; the owner records them with `.affiliate payout`.
+
+Affiliate attribution currently uses a generated code entered on the registration invoice. Ad URL generation, click tracking, automatic attribution from ad links, and an affiliate advertising dashboard are not active yet; those belong to a later affiliate-automation phase.
+
+Data is separated into `muridbot-registrations.json` and `affiliate-members.json`. The normal plugin registry discovers the three commands without a separate registration table. The registration CTA points to the website command page `/commands/daftarmuridbot` using the active public base URL, including the Cloudflare access prefix when a Quick Tunnel is online.
+
+Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.
+
 ## 6. Cooldown, energy and XP policy
 
 A worker thread classifies new command plugins once. The chosen cooldown and its reason are stored in `data/cooldown-policies.json`'s database namespace (`cooldown-policies.json`). Existing policies survive process restarts; a newly loaded plugin gets one new worker decision. The lightweight `ping` policy is 3 seconds. Network, rendering and group-mutation commands receive a longer policy based on declared plugin capabilities.
