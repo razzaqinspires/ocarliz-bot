@@ -20,7 +20,7 @@ export default {
       const mode = state.mode === 'public' ? 'PUBLIC' : 'SELF';
       const ebot = state.mode === 'public'
         ? 'NONAKTIF (diblokir oleh mode public)'
-        : state.ebotEnabled === false ? 'NONAKTIF (owner saja)' : 'AKTIF';
+        : state.ebotEnabled === false ? 'NONAKTIF (onboarding publik tetap tersedia)' : 'AKTIF';
       const access = state.mode === 'public'
         ? 'Owner dan semua pengguna; ebot diblokir.'
         : state.ebotEnabled === false ? 'Owner dan command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate).' : 'Owner, ebot, dan command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate).';
