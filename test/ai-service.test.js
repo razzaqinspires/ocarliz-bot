@@ -8,14 +8,14 @@ class MemoryDB {
   async set(key, value) { this.rows.set(key, structuredClone(value)); }
 }
 
-function makeService({ provider = 'disabled', apiKeys = ['test-key'], tgptEnabled = false, execFileAsync } = {}) {
+function makeService({ provider = 'disabled', apiKeys = ['test-key'], tgptEnabled = false, execFileAsync, ollamaRuntime } = {}) {
   const dbs = new Map([['ai-history', new MemoryDB()], ['ai-memory', new MemoryDB()], ['ai-provider-state', new MemoryDB()]]);
   const logger = { warn() {}, info() {}, error() {} };
   const config = { ai: {
     provider, tgptEnabled, baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b',
     geminiApiKeys: apiKeys, geminiModel: 'gemini-2.5-flash', geminiPremiumModel: 'gemini-2.5-pro', timeoutMs: 1000, maxHistory: 12
   } };
-  return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync }), dbs };
+  return { service: new AIService(config, { get: name => dbs.get(name) }, logger, { execFileAsync, ollamaRuntime }), dbs };
 }
 
 test('uses Gemini fallback when Ollama is disabled and stores conversation history', async t => {
@@ -181,4 +181,47 @@ test('premium reasoning uses four advanced stages, Gemini Pro routing, and persi
   assert.deepEqual(dbs.get('ai-history').get('premium-user', []).map(item => item.role), ['user', 'assistant']);
   assert.equal(dbs.get('ai-memory').get('premium-user', {}).turnCount, 1);
   assert.equal(service.providerState.premiumStages, 4);
+});
+
+
+test('AIService starts the managed Ollama runtime before using the local model', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let ensureCalls = 0;
+  globalThis.fetch = async url => {
+    assert.match(String(url), /127\.0\.0\.1:11434\/api\/chat/);
+    return new Response(JSON.stringify({ message: { content: 'Jawaban dari Ollama.' } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+  const { service } = makeService({
+    provider: 'ollama',
+    apiKeys: [],
+    ollamaRuntime: {
+      async ensureAvailable() { ensureCalls += 1; return { ready: true }; }
+    }
+  });
+  assert.equal(await service.chat('ollama-user', 'Pengguna', 'Tes local runtime'), 'Jawaban dari Ollama.');
+  assert.equal(ensureCalls, 1);
+  assert.equal(service.providerState.active, 'ollama');
+});
+
+test('AIService continues its existing fallback chain when managed Ollama startup is unavailable', async t => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async url => {
+    if (String(url).includes('127.0.0.1')) throw new Error('Ollama offline');
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Gemini fallback after runtime failure.' }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const { service } = makeService({
+    provider: 'ollama',
+    apiKeys: ['fallback-key'],
+    ollamaRuntime: {
+      async ensureAvailable() { return { ready: false, reason: 'daemon startup timed out' }; }
+    }
+  });
+  assert.equal(await service.chat('ollama-fallback', 'Pengguna', 'Tes fallback chain'), 'Gemini fallback after runtime failure.');
+  assert.equal(service.providerState.active, 'gemini');
 });
