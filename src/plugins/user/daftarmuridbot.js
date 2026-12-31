@@ -35,7 +35,7 @@ export default {
   aliases: ['daftarmurid', 'joinmuridbot'],
   category: 'USER',
   usage: '[KODE_REFERRAL|status|pay <invoice> <metode>|paid <invoice> <referensi>|referral <kode>]',
-  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, metode pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral.',
+  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral pendaftaran.',
   capabilities: ['database-heavy'],
   complexity: 3,
   freeEnergy: true,
@@ -53,7 +53,7 @@ export default {
       return ctx.reply([
         '*MURID BOT · REGISTRATION COMMANDS*',
         '.daftarmuridbot — buat atau lanjutkan invoice Rp40.000',
-        '.daftarmuridbot KODE_AFFILIATE — buat invoice dengan kode referral',
+        '.daftarmuridbot KODE_REFERRAL — buat invoice dengan kode referral',
         '.daftarmuridbot pay ID METODE — pilih metode pembayaran',
         '.daftarmuridbot paid ID REFERENSI — kirim referensi transfer',
         '.daftarmuridbot referral KODE — tambahkan kode sebelum pembayaran dikirim',
