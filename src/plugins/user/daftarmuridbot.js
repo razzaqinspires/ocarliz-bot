@@ -42,7 +42,7 @@ export default {
 
   async execute(ctx) {
     const prefix = ctx.prefix || '.';
-    const service = ctx.app.muridbotReferral;
+    const service = ctx.app.muridbotReferralReferral;
     const action = String(ctx.args[0] || 'home').toLowerCase();
 
     if (ctx.serialized?.isGroup) {
