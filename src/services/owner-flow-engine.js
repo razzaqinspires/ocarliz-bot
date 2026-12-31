@@ -289,7 +289,7 @@ export class OwnerFlowEngine {
   async back() {
     return this.#mutate(async state => {
       const last = state.history.at(-1);
-      if (last && last.to === state.cursor && this.#hasEdge(state, state.cursor, last.from)) {
+      if (last && last.to === state.cursor) {
         state.history.pop();
         state.redo.push(last);
         state.nodes[state.cursor].status = 'ready';
@@ -310,7 +310,7 @@ export class OwnerFlowEngine {
   async redo() {
     return this.#mutate(async state => {
       const last = state.redo.at(-1);
-      if (last && last.from === state.cursor && this.#hasEdge(state, last.from, last.to)) {
+      if (last && last.from === state.cursor) {
         state.redo.pop();
         state.history.push(last);
         state.cursor = last.to;
@@ -372,6 +372,9 @@ export class OwnerFlowEngine {
         if (name) throw new Error('Checkpoint ' + name + ' tidak ditemukan.');
         throw new Error('Checkpoint tidak disebutkan. Gunakan .flow return <nama> atau .flow back.');
       }
+      if (!state.nodes[checkpoint.cursor]?.enabled) {
+        throw new Error('Node checkpoint ' + checkpoint.cursor + ' sedang dinonaktifkan. Aktifkan node sebelum memulihkan checkpoint.');
+      }
       state.cursor = checkpoint.cursor;
       state.history = clone(checkpoint.history);
       state.redo = clone(checkpoint.redo);
@@ -384,6 +387,7 @@ export class OwnerFlowEngine {
 
   async resetPosition() {
     return this.#mutate(state => {
+      if (!state.nodes.A?.enabled) throw new Error('Node A sedang dinonaktifkan. Aktifkan node A sebelum reset posisi.');
       const previous = state.cursor;
       state.cursor = 'A';
       state.route = [];
