@@ -249,7 +249,7 @@ export class AffiliateMarketingService {
         const now = Date.now();
         const day = new Date(now).toISOString().slice(0, 10);
         const duplicate = this.events.values().find(event =>
-          event.type === 'click' && event.linkToken === link.token
+          event.type === 'click' && event.campaignId === campaign.id
           && event.visitorHash === visitorHash && event.day === day
         );
         link.clickCount = Math.max(0, Number(link.clickCount) || 0) + 1;
