@@ -89,7 +89,7 @@ export class MuridBotService {
 
       const activeId = this.registrations.get('user:' + id, null);
       const existing = activeId ? this.registrations.get('order:' + activeId, null) : null;
-      if (existing && ['awaiting_payment', 'payment_submitted'].includes(existing.status) && existing.expiresAt > Date.now()) {
+      if (existing && (existing.status === 'payment_submitted' || (existing.status === 'awaiting_payment' && existing.expiresAt > Date.now()))) {
         if (code) {
           if (existing.affiliateCode && existing.affiliateCode !== code) {
             throw new Error('Invoice aktif sudah memakai kode affiliate lain.');
