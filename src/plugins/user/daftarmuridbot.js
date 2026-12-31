@@ -20,6 +20,7 @@ function paymentTarget(method) {
 }
 
 function statusLabel(order) {
+  if (order.status === 'awaiting_payment' && order.expiresAt <= Date.now()) return 'KEDALUWARSA';
   return ({
     awaiting_payment: 'MENUNGGU PEMBAYARAN',
     payment_submitted: 'MENUNGGU VERIFIKASI OWNER',
