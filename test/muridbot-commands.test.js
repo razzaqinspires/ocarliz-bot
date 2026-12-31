@@ -25,7 +25,7 @@ test('Murid Bot home contains exactly a registration CTA and one detailed list b
   const params = JSON.parse(sent.options.nativeButtons[0].buttonParamsJson);
   assert.equal(params.sections[0].highlightLabel, 'BACA DOCS @WHISKEYSOCKETS/BAILEYS');
   assert.ok(params.sections[0].rows.some(row => row.id === '.muridbot docs'));
-  assert.ok(params.sections[0].rows.some(row => row.id === '.affiliate daftar'));
+  assert.ok(params.sections[0].rows.some(row => row.id === '.referral daftar'));
 });
 
 test('Murid Bot query returns advanced syllabus and Baileys documentation links', async () => {
