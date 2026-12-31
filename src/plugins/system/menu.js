@@ -199,13 +199,15 @@ export default {
           sections: [{
             title: 'Informasi penting',
             rows: [
-              { title: 'Store', description: 'Beli profile skin menggunakan koin', id: '.store' },
-              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: '.upgrade' },
-              { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: '.loadout' }
+              { title: 'Store', description: 'Beli profile skin menggunakan koin', id: prefix + 'store' },
+              { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: prefix + 'upgrade' },
+              { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: prefix + 'loadout' }
             ]
           }]
         })
-      }]
+      }],
+      ...(ctx.commandUrl ? { urlButton: { text: 'Website Command Menu', url: ctx.commandUrl } } : {}),
+      quickReplies: [{ text: 'Join Murid Bot', id: prefix + 'muridbot' }]
     };
     await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess });
   }
