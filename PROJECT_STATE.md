@@ -314,6 +314,7 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - Added integration regression tests for owner group execution, non-owner denial, JavaScript eval denial in groups, and group-mute behavior.
 
 ### Verification
-- Automated verification and GitHub Actions for the implementation commit are pending.
-- Termux local working-tree status cannot be observed through the remote GitHub repository. Check the local checkout before pulling.
+- GitHub Actions run #1371 for implementation commit `8b2cdc6b05e6a0fb2b6dd4a638b81df9097c2686` completed **success**. The workflow passed `npm ci`, `npm run check`, NEXORA setup, setup-shell validation, `npm test`, Python source compilation, and OCARLIZ Engine foundation tests.
+- Termux local working-tree status cannot be observed through the remote GitHub repository. Pull and run the checks on the target device before live WhatsApp verification.
+- Live WhatsApp group execution remains unverified on the deployed Termux runtime.
 - No main-branch changes, local runtime data, WhatsApp sessions, or credentials were modified.
