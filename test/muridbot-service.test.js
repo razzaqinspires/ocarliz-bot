@@ -68,6 +68,7 @@ test('only an approved paid registration credits affiliate commission once', asy
   assert.equal(service.affiliateSummary('mentor-1').earned, 10_000);
   assert.equal(service.affiliateSummary('mentor-1').pending, 10_000);
   await assert.rejects(service.reviewOrder(created.order.id, 'owner-1', true), /sudah diproses/);
+  await assert.rejects(service.createOrder('student-1', 'Student One', affiliate.member.code), /sudah terdaftar/);
   assert.equal(service.affiliateSummary('mentor-1').earned, 10_000);
 });
 
