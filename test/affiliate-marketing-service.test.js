@@ -192,3 +192,76 @@ test('one visitor cannot generate multiple payable CPC clicks by switching affil
   assert.equal(service.stats('affiliate-one').pendingEvents, 1);
   assert.equal(service.stats('affiliate-two').pendingEvents, 0);
 });
+
+
+test('advertiser funding references are unique across campaigns and cannot be double-credited', async () => {
+  const service = createService();
+  const first = await service.createCampaign({
+    title: 'First Campaign', targetUrl: 'https://example.com/one', model: 'CPC',
+    rewardValue: 100, budgetCap: 5_000, ownerId: 'owner'
+  });
+  const second = await service.createCampaign({
+    title: 'Second Campaign', targetUrl: 'https://example.com/two', model: 'CPC',
+    rewardValue: 100, budgetCap: 5_000, ownerId: 'owner'
+  });
+  await service.fundCampaign(first.id, 1_000, 'BANK-TRANSFER-REF-9001', 'owner');
+  await assert.rejects(service.fundCampaign(first.id, 1_000, ' bank-transfer-ref-9001 ', 'owner'), /sudah digunakan/);
+  await assert.rejects(service.fundCampaign(second.id, 1_000, 'BANK-TRANSFER-REF-9001', 'owner'), /sudah digunakan/);
+  assert.equal(service.getCampaign(first.id).fundedAmount, 1_000);
+  assert.equal(service.getCampaign(second.id).fundedAmount, 0);
+});
+
+test('CPS conversion rejects unsafe sale values and rewards beyond the campaign money limit', async () => {
+  const service = createService();
+  await service.register('affiliate-cps-limit', 'CPS Affiliate');
+  const campaign = await service.createCampaign({
+    title: 'Bounded Sales Campaign', targetUrl: 'https://example.com/product', model: 'CPS',
+    rewardValue: 90, budgetCap: 1_000_000_000, ownerId: 'owner'
+  });
+  await service.fundCampaign(campaign.id, 1_000_000_000, 'CPS-FUND-LIMIT-001', 'owner');
+  await service.activateCampaign(campaign.id);
+  const { link } = await service.createLink('affiliate-cps-limit', campaign.id);
+  await assert.rejects(service.recordConversion(link.token, 'ORDER-UNSAFE-1', '9007199254740992'), /bilangan bulat rupiah positif/);
+  await assert.rejects(service.recordConversion(link.token, 'ORDER-TOO-LARGE-1', Number.MAX_SAFE_INTEGER), /batas aman kampanye/);
+  await assert.rejects(service.recordConversion(link.token, 'ORDER-FRACTION-1', 1000.5), /bilangan bulat rupiah positif/);
+});
+
+test('new conversions are not accepted after a campaign budget has been fully consumed', async () => {
+  const service = createService();
+  await service.register('affiliate-exhausted', 'Exhausted Affiliate');
+  const campaign = await service.createCampaign({
+    title: 'Exhaustible Lead Campaign', targetUrl: 'https://example.com/lead', model: 'CPA',
+    rewardValue: 1_000, budgetCap: 1_000, ownerId: 'owner'
+  });
+  await service.fundCampaign(campaign.id, 1_000, 'CPA-FUND-EXHAUST-1', 'owner');
+  await service.activateCampaign(campaign.id);
+  const { link } = await service.createLink('affiliate-exhausted', campaign.id);
+  const first = await service.recordConversion(link.token, 'LEAD-EXHAUST-001');
+  await service.reviewEvent(first.id, true, 'owner');
+  await assert.rejects(service.recordConversion(link.token, 'LEAD-EXHAUST-002'), /Dana kampanye tidak tersedia/);
+});
+
+test('campaign report summarizes budget, traffic, and event review outcomes', async () => {
+  const service = createService();
+  const { campaign, link } = await fundedCpc(service, 'affiliate-report');
+  const click = await service.trackClick(link.token, { remoteAddress: '203.0.113.78' });
+  await service.reviewEvent(click.eventId, true, 'owner');
+  const report = service.campaignReport(campaign.id);
+  assert.equal(report.remainingFunds, 9_500);
+  assert.equal(report.clicks, 1);
+  assert.equal(report.uniqueClicks, 1);
+  assert.equal(report.pendingEvents, 0);
+  assert.equal(report.approvedEvents, 1);
+  assert.equal(report.approvedReward, 500);
+  assert.equal(service.campaignReport('CMP-UNKNOWN'), null);
+});
+
+test('withdrawal lookup returns the saved request for owner-only detail display', async () => {
+  const service = createService();
+  const { link } = await fundedCpc(service, 'affiliate-withdrawal-detail');
+  const click = await service.trackClick(link.token, { remoteAddress: '192.0.2.90' });
+  await service.reviewEvent(click.eventId, true, 'owner');
+  const request = await service.requestWithdrawal('affiliate-withdrawal-detail', 500, 'DANA', '081234567890', 'Affiliate Name');
+  assert.deepEqual(service.getWithdrawal(request.id), request);
+  assert.equal(service.getWithdrawal('WDR-MISSING'), null);
+});

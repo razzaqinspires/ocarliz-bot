@@ -35,7 +35,16 @@ function createContext({ args = [], isOwner = false, isGroup = false } = {}) {
       };
     },
     stats() { return { links: 1, clicks: 10, uniqueClicks: 8, pendingEvents: 2, approvedEvents: 4, rejectedEvents: 1 }; },
-    history() { return []; }
+    history() { return []; },
+    campaignReport() {
+      return {
+        campaign: { id: 'CMP-ABC123', title: 'Catalog Sample', status: 'active', model: 'CPC', rewardValue: 500, budgetCap: 10_000, fundedAmount: 10_000, spentAmount: 500 },
+        remainingFunds: 9_500, clicks: 10, uniqueClicks: 8, pendingEvents: 2, approvedEvents: 4, rejectedEvents: 1, approvedReward: 500
+      };
+    },
+    getWithdrawal(id) {
+      return id === 'WDR-ABC123' ? { id, affiliateUserId: 'affiliate-user@s.whatsapp.net', amount: 50_000, method: 'DANA', accountNumber: '081234567890', accountName: 'Affiliate Name', status: 'pending' } : null;
+    }
   };
   const ctx = {
     args,
@@ -84,4 +93,26 @@ test('affiliate withdrawal is rejected in group chats', async () => {
   const { ctx, replies } = createContext({ args: ['withdraw', '50000|DANA|081234567890|Test'], isGroup: true });
   await affiliatePlugin.execute(ctx);
   assert.match(replies[0].text, /chat pribadi/);
+});
+
+
+test('campaign performance report is owner-only and shows remaining funded balance', async () => {
+  const { ctx, replies } = createContext({ args: ['campaign', 'inspect', 'CMP-ABC123'], isOwner: true });
+  await affiliatePlugin.execute(ctx);
+  assert.match(replies[0].text, /CAMPAIGN PERFORMANCE REPORT/);
+  assert.match(replies[0].text, /Dana tersisa: Rp9/);
+  assert.match(replies[0].text, /Event pending: 2/);
+});
+
+test('withdrawal account details are restricted to owner private chat', async () => {
+  const groupAttempt = createContext({ args: ['withdrawal-detail', 'WDR-ABC123'], isOwner: true, isGroup: true });
+  await affiliatePlugin.execute(groupAttempt.ctx);
+  assert.match(groupAttempt.replies[0].text, /hanya dapat dibuka di chat pribadi/);
+  assert.doesNotMatch(groupAttempt.replies[0].text, /081234567890/);
+
+  const privateOwner = createContext({ args: ['withdrawal-detail', 'WDR-ABC123'], isOwner: true });
+  await affiliatePlugin.execute(privateOwner.ctx);
+  assert.match(privateOwner.replies[0].text, /PRIVATE WITHDRAWAL DETAIL/);
+  assert.match(privateOwner.replies[0].text, /081234567890/);
+  assert.match(privateOwner.replies[0].text, /Affiliate Name/);
 });

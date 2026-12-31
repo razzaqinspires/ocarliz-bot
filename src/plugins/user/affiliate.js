@@ -35,7 +35,7 @@ export default {
   name: 'affiliate',
   aliases: ['afiliasi', 'affmarketing'],
   category: 'USER',
-  usage: '[register|catalog|link <campaign>|balance|stats|history|withdraw|campaign|review|help]',
+  usage: '[register|catalog|link <campaign>|balance|stats|history|withdraw|campaign|review|withdrawal-detail|help]',
   description: 'Affiliate Marketing independen: katalog kampanye, tracking URL publik, statistik klik/konversi, wallet, dan withdrawal. Tidak membutuhkan keanggotaan Murid Bot.',
   capabilities: ['database-heavy', 'network'],
   complexity: 3,
@@ -222,6 +222,35 @@ export default {
 
     if (action === 'campaign') {
       const sub = String(ctx.args[1] || 'list').toLowerCase();
+      if (sub === 'inspect' || sub === 'report') {
+        if (!isOwner) return ctx.reply('Laporan detail kampanye hanya dapat dilihat owner.');
+        const report = service.campaignReport(ctx.args[2]);
+        if (!report) return ctx.reply('Kampanye tidak ditemukan.');
+        const campaign = report.campaign;
+        return ctx.reply([
+          '*AFFILIATE · CAMPAIGN PERFORMANCE REPORT*',
+          'ID: ' + campaign.id,
+          'Nama: ' + campaign.title,
+          'Status: ' + String(campaign.status).toUpperCase(),
+          'Model: ' + campaign.model,
+          'Reward: ' + (campaign.model === 'CPS' ? campaign.rewardValue + '%' : money(campaign.rewardValue)),
+          '',
+          'Budget cap: ' + money(campaign.budgetCap),
+          'Dana diterima: ' + money(campaign.fundedAmount),
+          'Reward terpakai: ' + money(campaign.spentAmount),
+          'Dana tersisa: ' + money(report.remainingFunds),
+          '',
+          'Total klik: ' + report.clicks,
+          'Klik unik: ' + report.uniqueClicks,
+          'Event pending: ' + report.pendingEvents,
+          'Event disetujui: ' + report.approvedEvents,
+          'Event ditolak: ' + report.rejectedEvents,
+          'Total reward disetujui: ' + money(report.approvedReward),
+          '',
+          'Pendanaan dicatat hanya setelah dana advertiser benar-benar diterima.'
+        ].join('\n'));
+      }
+
       if (sub === 'create') {
         if (!isOwner) return ctx.reply('Pembuatan kampanye hanya dapat dilakukan owner.');
         const fields = ctx.args.slice(2).join(' ').split('|').map(value => value.trim());
@@ -324,8 +353,30 @@ export default {
           item.id + ' · ' + money(item.amount) + ' · ' + item.method + ' · ' + item.affiliateUserId
         ) : ['Tidak ada withdrawal tertunda.']),
         '',
+        'Detail rekening owner (chat pribadi): .affiliate withdrawal-detail REQUEST_ID',
         'Setelah transfer manual: .affiliate payout REQUEST_ID',
         'Tolak: .affiliate reject-withdrawal REQUEST_ID'
+      ].join('\n'));
+    }
+
+    if (action === 'withdrawal-detail' || action === 'withdrawal-info') {
+      if (!isOwner) return ctx.reply('Detail rekening withdrawal hanya dapat dilihat owner.');
+      if (ctx.serialized?.isGroup) return ctx.reply('Detail rekening hanya dapat dibuka di chat pribadi owner.');
+      const request = service.getWithdrawal(ctx.args[1]);
+      if (!request) return ctx.reply('Permintaan withdrawal tidak ditemukan.');
+      return ctx.reply([
+        '*AFFILIATE · PRIVATE WITHDRAWAL DETAIL*',
+        'Request: ' + request.id,
+        'Affiliate: ' + request.affiliateUserId,
+        'Status: ' + String(request.status).toUpperCase(),
+        'Nominal: ' + money(request.amount),
+        'Metode: ' + request.method,
+        'Nomor akun/rekening: ' + request.accountNumber,
+        'Nama pemilik: ' + request.accountName,
+        '',
+        request.status === 'pending'
+          ? 'Lakukan transfer manual terlebih dahulu, lalu catat dengan .affiliate payout ' + request.id
+          : 'Data ini hanya untuk pemeriksaan riwayat. Tidak ada transfer otomatis.'
       ].join('\n'));
     }
 
@@ -358,10 +409,12 @@ export default {
         '.affiliate campaign fund ID NOMINAL REFERENSI',
         '.affiliate campaign activate ID',
         '.affiliate campaign stop ID',
+        '.affiliate campaign inspect ID — laporan performa dan saldo kampanye',
         '.affiliate conversion TOKEN REF [SALE_AMOUNT]',
         '.affiliate review EVENT_ID approve|reject',
         '.affiliate events',
         '.affiliate withdrawals',
+        '.affiliate withdrawal-detail REQUEST_ID — detail rekening owner, hanya chat pribadi',
         '.affiliate payout REQUEST_ID',
         '.affiliate reject-withdrawal REQUEST_ID',
         '',

@@ -195,12 +195,14 @@ Campaigns are created by the owner:
 .affiliate campaign fund <id> <amount> <received-reference>
 .affiliate campaign activate <id>
 .affiliate campaign stop <id>
+.affiliate campaign inspect <id>  # owner: budget, traffic and event report
 .affiliate events
 .affiliate review <event-id> approve|reject
 .affiliate conversion <tracking-token> <external-reference> [sale-amount]
 .affiliate withdrawals
 .affiliate payout <withdrawal-id>
 .affiliate reject-withdrawal <withdrawal-id>
+.affiliate withdrawal-detail <withdrawal-id>  # owner-only, private chat
 ```
 
 Supported campaign models:
@@ -209,9 +211,9 @@ Supported campaign models:
 - CPS: an externally confirmed sale is recorded with its sale amount; the configured percentage determines the pending reward, which still requires review.
 - CPM is not active because an impression/pixel measurement pipeline has not been implemented.
 
-Campaigns start in `pending_funding`. The owner may record funding only after advertiser funds are actually received; campaigns cannot activate without available funding. Rewards are credited to `affiliate-wallets` only after event approval and are bounded by the campaign's funded balance. Ordinary clicks, impressions not instrumented by the platform, and unverified conversions are not earnings.
+Campaigns start in `pending_funding`. The owner may record funding only after advertiser funds are actually received; each external funding reference is unique across campaigns and cannot be credited twice. Campaigns cannot activate without available funding. Rewards are credited to `affiliate-wallets` only after event approval and are bounded by the campaign's funded balance. Ordinary clicks, impressions not instrumented by the platform, and unverified conversions are not earnings.
 
-Wallet records separate available balance, reserved withdrawal balance, lifetime approved earnings, and paid withdrawals. Every reward, reserve, refund, and payout has an immutable-style ledger record. Withdrawal requests reserve funds and are processed manually by the owner; the bot does not transfer money automatically. External ad-network postbacks, automated billing, and CPM impression tracking remain future integrations.
+Wallet records separate available balance, reserved withdrawal balance, lifetime approved earnings, and paid withdrawals. Every reward, reserve, refund, and payout has an immutable-style ledger record. Withdrawal requests reserve funds and are processed manually by the owner; the bot does not transfer money automatically. The owner can retrieve full payout-account details with `.affiliate withdrawal-detail <id>` only in a private chat; group chats never display those details. The owner can inspect campaign budget, remaining funds, traffic, and event-review totals with `.affiliate campaign inspect <id>`. External ad-network postbacks, automated billing, and CPM impression tracking remain future integrations.
 
 Affiliate Marketing and Murid Bot Referral use separate services and databases. In SELF mode, `.affiliate` and `.referral` are explicitly permitted onboarding commands; unrelated bot commands remain restricted.
 
