@@ -111,7 +111,7 @@ test('Owner Flow serializes concurrent graph mutations and rejects invalid node 
   const status = await engine.getStatus();
   assert.ok(status.outgoing.includes('D'));
   assert.ok(status.outgoing.includes('E'));
-  await assert.rejects(engine.connect('AA', 'B'), /huruf A–Z/);
+  await assert.rejects(engine.connect('AA', 'B'), /Node harus berupa A–Z/);
   await assert.rejects(engine.connect('A', 'A'), /dirinya sendiri/);
 });
 
