@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import registrationPlugin from '../src/plugins/user/daftarmuridbot.js';
-import { MuridBotService } from '../src/services/muridbot-service.js';
+import { MuridBotReferralService } from '../src/services/muridbot-service.js';
 
 class MemoryDB {
   constructor() { this.records = new Map(); }
@@ -20,10 +20,10 @@ class MemoryDB {
 function context() {
   const registrations = new MemoryDB();
   const affiliates = new MemoryDB();
-  const service = new MuridBotService({
+  const service = new MuridBotReferralService({
     get(name) {
       if (name === 'muridbot-registrations') return registrations;
-      if (name === 'affiliate-members') return affiliates;
+      if (name === 'referral-members') return affiliates;
       throw new Error('Unexpected database: ' + name);
     }
   }, { error() {} });
