@@ -290,6 +290,7 @@ export class OwnerFlowEngine {
     return this.#mutate(async state => {
       const last = state.history.at(-1);
       if (last && last.to === state.cursor) {
+        if (!state.nodes[last.from]?.enabled) throw new Error('Node sebelumnya ' + last.from + ' sedang dinonaktifkan. Aktifkan node sebelum kembali.');
         state.history.pop();
         state.redo.push(last);
         state.nodes[state.cursor].status = 'ready';
@@ -311,6 +312,7 @@ export class OwnerFlowEngine {
     return this.#mutate(async state => {
       const last = state.redo.at(-1);
       if (last && last.from === state.cursor) {
+        if (!state.nodes[last.to]?.enabled) throw new Error('Node berikutnya ' + last.to + ' sedang dinonaktifkan. Aktifkan node sebelum redo.');
         state.redo.pop();
         state.history.push(last);
         state.cursor = last.to;
@@ -379,6 +381,10 @@ export class OwnerFlowEngine {
       state.history = clone(checkpoint.history);
       state.redo = clone(checkpoint.redo);
       state.route = [...checkpoint.route];
+      const routeIsValid = state.route[0] === state.cursor
+        && state.route.every(id => state.nodes[id]?.enabled)
+        && state.route.slice(1).every((id, index) => this.#hasEdge(state, state.route[index], id));
+      if (!routeIsValid) state.route = [];
       for (const nodeId of NODE_IDS) state.nodes[nodeId].status = 'ready';
       state.nodes[state.cursor].status = 'active';
       return { name, cursor: state.cursor };
