@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, resolveBotIdentity, isOwnerActor } from '../src/services/access-mode.js';
 
-test('self mode allows owner and explicitly enabled ebot only', () => {
+test('self mode allows owner, enabled ebot, and only the explicit onboarding command allowlist', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
   assert.equal(canAccessInMode({ mode: 'self', isEbot: true, ebotEnabled: true }), true);
   assert.equal(canAccessInMode({ mode: 'self', isEbot: true, ebotEnabled: false }), false);
