@@ -34,15 +34,15 @@ export default {
   name: 'daftarmuridbot',
   aliases: ['daftarmurid', 'joinmuridbot'],
   category: 'USER',
-  usage: '[KODE_AFFILIATE|status|pay <invoice> <metode>|paid <invoice> <referensi>|referral <kode>]',
-  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, metode pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral referral.',
+  usage: '[KODE_REFERRAL|status|pay <invoice> <metode>|paid <invoice> <referensi>|referral <kode>]',
+  description: 'Pendaftaran Murid Bot dengan invoice Rp40.000, metode pembayaran terkonfigurasi, verifikasi owner, dan atribusi referral.',
   capabilities: ['database-heavy'],
   complexity: 3,
   freeEnergy: true,
 
   async execute(ctx) {
     const prefix = ctx.prefix || '.';
-    const service = ctx.app.muridbotReferralReferral;
+    const service = ctx.app.muridbotReferral;
     const action = String(ctx.args[0] || 'home').toLowerCase();
 
     if (ctx.serialized?.isGroup) {
