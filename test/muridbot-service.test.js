@@ -7,6 +7,7 @@ class MemoryDB {
   get(key, fallback = undefined) { return this.records.has(key) ? this.records.get(key) : fallback; }
   has(key) { return this.records.has(key); }
   values() { return [...this.records.values()]; }
+  get size() { return this.records.size; }
   async set(key, value) { this.records.set(key, structuredClone(value)); return value; }
   async update(key, updater, fallback = {}) {
     const current = this.get(key, structuredClone(fallback));
