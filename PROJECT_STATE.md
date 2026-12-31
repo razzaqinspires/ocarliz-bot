@@ -1080,3 +1080,59 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Changed files: `src/services/owner-cli.js`, `src/plugins/owner/safeconsole.js`, `test/owner-cli.test.js`, `PROJECT_STATE.md`.
 - Added parser rejection/acceptance coverage and updated the sequential fetch → switch → remote history → fast-forward pull workflow test.
 - Verification is pending for `npm run check`, `npm test`, and GitHub Actions on the exact implementation commit. Termux/WhatsApp runtime verification remains pending.
+
+
+## Owner Flow Orchestrator A–Z and managed Ollama recovery prototype — 31 December 2026
+
+### Objective and architecture
+- Added an Owner-only A–Z graph orchestrator for designing and navigating an architecture as persistent nodes A through Z.
+- The default graph links adjacent nodes in both directions. Owner can add one-way or bidirectional edges to create branches, shortcuts, and cycles. Route planning uses breadth-first search over enabled nodes.
+- This is a graph/navigation prototype: nodes currently represent architecture stages and metadata; they do not execute arbitrary code or scripts.
+- Added persistent graph state in the dedicated `owner-flow-state` JSON database namespace. The state stores node labels/descriptions, enable state, visit counters, directed edges, cursor, route, history, redo and named checkpoints.
+- Back/redo use the execution history, so a one-way graph edge can still be reversed as an undo operation. A disabled node cannot become active through history, checkpoint restore or reset. A checkpoint route is discarded if later graph edits make it invalid.
+- Reset changes only the cursor/history position back to A; it preserves graph topology, labels, visit counters and checkpoints.
+- Added a per-engine mutation queue so concurrent Owner graph operations serialize before persistence.
+
+### Owner command surface
+- Added hidden Owner-only `.flow` command with a native `single_select` menu and plain-text command instructions.
+- Navigation: `.flow status`, `.flow graph`, `.flow nodes`, `.flow next`, `.flow back`, `.flow redo`, `.flow route <A-Z>`, `.flow goto <A-Z>`.
+- Topology: `.flow link <A> <B> [both|oneway]`, `.flow unlink <A> <B> [both|oneway]`.
+- Node metadata: `.flow node <A> label <text>`, `.flow node <A> description <text>`, `.flow node <A> enable|disable`.
+- Recovery: `.flow checkpoint <name>`, `.flow return <name>`, `.flow reset`.
+- A cycle can be represented by adding a return edge, for example `.flow link Z A both`. Route search avoids revisiting nodes; history remains available for backtracking.
+
+### Remote AI and local Ollama runtime
+- Existing remote OCARLIZ AI remains the first provider path. Its health route is checked separately by `.flow ai status`; inference requests continue to use the existing remote chat endpoint.
+- Added `OllamaRuntimeManager` to inspect the configured Ollama API, executable/version, installed model names, platform/architecture and persistent recovery settings.
+- The existing AI fallback chain remains intact: remote OCARLIZ AI → local Ollama → tgpt → Gemini. When the remote chat request fails, AIService now asks the runtime manager to ensure the local Ollama runtime is available before attempting local inference.
+- Added detached background launch of `ollama serve` with `spawn(..., shell:false)`. Child-process exit/error events clear the manager's tracked process handle so a later recovery attempt can relaunch it.
+- Owner command `.flow ai bootstrap` performs the first setup. On Termux, it installs the TUR repository package and the `ollama` package through `pkg`, then starts the daemon. Automatic start/install-on-fallback settings are persisted only after bootstrap succeeds.
+- After successful bootstrap, future fallback attempts can automatically start Ollama and install it if it is later missing. Before bootstrap, ordinary AI fallback does not silently install system packages.
+- Ollama is not an official supported Termux target. The Termux path uses the community TUR repository; this is distinct from the official Ollama Linux installer. Non-Termux platforms return a manual-install status instead of running an incompatible installer.
+- Model download is explicit, not automatic: `.flow ai model pull <model>`. This avoids silently using mobile data/storage for a potentially large model. Default configured model remains the existing `llama3.2:3b`.
+- `.flow ai auto on|off` controls persisted fallback recovery/install behavior after bootstrap. `.flow ai status` reports remote gateway/inference readiness, local API/binary/model status, and existing tgpt/Gemini readiness.
+
+### Changed files
+- `src/services/owner-flow-engine.js`
+- `src/services/ollama-runtime-manager.js`
+- `src/plugins/owner/flow.js`
+- `src/core/application.js`
+- `src/database/database-manager.js`
+- `src/services/ai-service.js`
+- `test/owner-flow-engine.test.js`
+- `test/ollama-runtime-manager.test.js`
+- `test/owner-flow-plugin.test.js`
+- `test/ai-service.test.js`
+
+### Verification
+- GitHub Actions run [#52950818757](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/52950818757) completed SUCCESS on implementation/test HEAD `be6321495a802e30202c557b6e68cee86e71c513`.
+- `npm ci`: passed.
+- `npm run check`: 146/146 JavaScript files passed.
+- `npm test`: 417 passed, 0 failed.
+- Isolated NEXORA suite: 150 passed, 0 failed.
+- OCARLIZ Engine Python source validation: passed.
+- Python foundation suite: 9 tests run, 8 passed and 1 optional PyTorch-related test skipped.
+- Regression coverage includes A–Z initialization, bidirectional/one-way edges, route traversal, back/redo, checkpoint restore, invalidated routes, disabled nodes, concurrent mutations, plugin single-select controls, remote/Ollama status presentation, Termux TUR bootstrap, detached daemon startup, recovery settings, unsupported-platform status, and AI fallback integration.
+- CI uses mocked process/network calls. It does not install Ollama on the user's device, download a model, confirm the remote AI endpoint's live availability, or exercise WhatsApp/Termux runtime.
+- Pending device verification: deploy the branch to the user's clean Termux checkout, run `npm run check` and `npm test` locally, restart OCARLIZ, check `.flow ai status`, then explicitly run `.flow ai bootstrap` if Ollama setup is approved. Model download remains a separate Owner action. No live Termux install/model pull has been performed by this implementation.
+- Branch remains `fix/nexora-local-engine-bootstrap`; `main` was not changed. No `.env`, credential, WhatsApp session, existing database file or backup was modified.
