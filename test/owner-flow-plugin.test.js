@@ -4,10 +4,7 @@ import plugin from '../src/plugins/owner/flow.js';
 
 function makeContext(args, overrides = {}) {
   const replies = [];
-  const ctx = {
-    args,
-    prefix: '.',
-    app: {
+  const defaultApp = {
       ownerFlow: {
         async getStatus() {
           return {
@@ -49,9 +46,13 @@ function makeContext(args, overrides = {}) {
         }
       },
       config: { ai: { apiUrl: 'https://ai.example.test', model: 'llama3.2:3b' } }
-    },
-    async reply(text, options) { replies.push({ text, options }); },
-    ...overrides
+  };
+  const ctx = {
+    args,
+    prefix: '.',
+    ...overrides,
+    app: { ...defaultApp, ...(overrides.app || {}) },
+    async reply(text, options) { replies.push({ text, options }); }
   };
   return { ctx, replies };
 }
