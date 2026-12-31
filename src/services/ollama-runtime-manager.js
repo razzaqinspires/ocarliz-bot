@@ -38,6 +38,8 @@ export class OllamaRuntimeManager {
     this.arch = dependencies.arch || process.arch;
     this.env = dependencies.env || process.env;
     this.sleep = dependencies.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    this.now = dependencies.now || Date.now;
+    this.startupTimeoutMs = Math.max(1, Number(dependencies.startupTimeoutMs) || STARTUP_TIMEOUT_MS);
     this.startPromise = null;
     this.installPromise = null;
     this.startedChild = null;
@@ -159,10 +161,10 @@ export class OllamaRuntimeManager {
     return this.installPromise;
   }
 
-  async #waitUntilReady(timeoutMs = STARTUP_TIMEOUT_MS) {
-    const deadline = Date.now() + timeoutMs;
+  async #waitUntilReady(timeoutMs = this.startupTimeoutMs) {
+    const deadline = this.now() + timeoutMs;
     let last = null;
-    while (Date.now() < deadline) {
+    while (this.now() < deadline) {
       last = await this.#probe();
       if (last.reachable) return last;
       await this.sleep(400);
