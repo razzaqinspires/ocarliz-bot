@@ -136,3 +136,23 @@ test('Owner Flow checkpoint restore and reset do not activate disabled nodes', a
   await assert.rejects(engine.returnToCheckpoint('origin'), /Node checkpoint A sedang dinonaktifkan/);
   await assert.rejects(engine.resetPosition(), /Node A sedang dinonaktifkan/);
 });
+
+
+test('Owner Flow refuses to navigate into a disabled node through history', async () => {
+  const { engine } = makeEngine();
+  await engine.next();
+  await engine.setNode('A', 'enabled', false);
+  await assert.rejects(engine.back(), /Node sebelumnya A sedang dinonaktifkan/);
+  await engine.setNode('A', 'enabled', true);
+  assert.equal((await engine.back()).cursor, 'A');
+});
+
+test('Owner Flow discards a checkpoint route invalidated by graph edits', async () => {
+  const { engine } = makeEngine();
+  await engine.connect('A', 'Z', 'both');
+  await engine.planRoute('Z');
+  await engine.checkpoint('long-route');
+  await engine.disconnect('A', 'Z', 'both');
+  await engine.returnToCheckpoint('long-route');
+  assert.deepEqual((await engine.getStatus()).route, []);
+});
