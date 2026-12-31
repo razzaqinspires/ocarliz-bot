@@ -8,7 +8,7 @@ export default {
   name: 'affiliate',
   aliases: ['afiliasi', 'muridaffiliate'],
   category: 'USER',
-  usage: '[daftar|status|income|help]',
+  usage: '[daftar|status|income|payout <kode> <nominal>|help]',
   description: 'Registrasi affiliate Murid Bot, kode referral, dan ringkasan komisi dari pendaftaran yang telah diverifikasi.',
   capabilities: ['database-heavy'],
   complexity: 2,
@@ -69,12 +69,33 @@ export default {
       });
     }
 
+    if (action === 'payout') {
+      if (!ctx.isOwner) return ctx.reply('Pencatatan pencairan komisi hanya dapat dilakukan owner.');
+      try {
+        const summary = await service.markAffiliatePayout(ctx.args[1], ctx.args[2], ctx.senderId);
+        await ctx.sock.sendMessage(summary.member.userId, {
+          text: [
+            '*MURID BOT · AFFILIATE PAYOUT UPDATE*',
+            'Kode: ' + summary.member.code,
+            'Nominal pencairan tercatat: ' + money(ctx.args[2]),
+            'Total komisi: ' + money(summary.earned),
+            'Telah dibayarkan: ' + money(summary.paid),
+            'Sisa komisi: ' + money(summary.pending)
+          ].join('\\n')
+        }).catch(error => ctx.app.logger.warn({ err: error, affiliateCode: summary.member.code }, 'Affiliate payout notification failed'));
+        return ctx.reply('Pencairan affiliate ' + summary.member.code + ' berhasil dicatat: ' + money(ctx.args[2]) + '. Sisa komisi: ' + money(summary.pending) + '.');
+      } catch (error) {
+        return ctx.reply(error.message);
+      }
+    }
+
     if (action === 'help') {
       return ctx.reply([
         '*MURID BOT · AFFILIATE GUIDE*',
         '.affiliate daftar — registrasi affiliate dan terbitkan kode',
         '.affiliate status — lihat status serta kode affiliate',
         '.affiliate income — lihat jumlah referral valid dan komisi',
+        '.affiliate payout KODE NOMINAL — catat pencairan setelah transfer manual (owner)',
         '.daftarmuridbot KODE — cantumkan kode pada invoice pendaftar',
         '',
         'Komisi Rp10.000 hanya diperoleh dari pembayaran pendaftaran Rp40.000 yang disetujui owner. Jangan menjanjikan penghasilan pasti.',
