@@ -89,6 +89,9 @@ export class MuridBotService {
 
       const activeId = this.registrations.get('user:' + id, null);
       const existing = activeId ? this.registrations.get('order:' + activeId, null) : null;
+      if (existing?.status === 'approved') {
+        throw new Error('Akun ini sudah terdaftar di program Murid Bot. Hubungi pengelola jika membutuhkan pemeriksaan data.');
+      }
       if (existing && (existing.status === 'payment_submitted' || (existing.status === 'awaiting_payment' && existing.expiresAt > Date.now()))) {
         if (code) {
           if (existing.affiliateCode && existing.affiliateCode !== code) {
