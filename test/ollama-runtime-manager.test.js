@@ -8,13 +8,13 @@ class MemoryDB {
   get(key, fallback) { return this.rows.has(key) ? this.rows.get(key) : fallback; }
   async set(key, value) { this.rows.set(key, structuredClone(value)); }
 }
-function makeRuntime({ fetchImpl, execFileAsync, spawnImpl, env = {}, platform = 'linux', sleep = async () => {} } = {}) {
+function makeRuntime({ fetchImpl, execFileAsync, spawnImpl, env = {}, platform = 'linux', sleep = async () => {}, now = Date.now, startupTimeoutMs } = {}) {
   const db = new MemoryDB();
   const runtime = new OllamaRuntimeManager({
     config: { ai: { baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2:3b' } },
     databases: { get: name => { assert.equal(name, 'ai-provider-state'); return db; } },
     logger: { info() {}, warn() {} },
-    dependencies: { fetchImpl, execFileAsync, spawnImpl, env, platform, arch: 'arm64', sleep }
+    dependencies: { fetchImpl, execFileAsync, spawnImpl, env, platform, arch: 'arm64', sleep, now, startupTimeoutMs }
   });
   return { runtime, db };
 }
@@ -155,6 +155,7 @@ test('Ollama bootstrap returns a safe unsupported-platform status and does not p
 });
 
 test('Ollama startup failure is returned as a recoverable status instead of crashing AI generation', async () => {
+  let now = 0;
   const { runtime } = makeRuntime({
     fetchImpl: async () => { throw new Error('connection refused'); },
     execFileAsync: async () => ({ stdout: 'ollama version 0.15.0' }),
@@ -163,7 +164,10 @@ test('Ollama startup failure is returned as a recoverable status instead of cras
       child.unref = () => {};
       return child;
     },
-    env: { PREFIX: '/data/data/com.termux/files/usr' }
+    env: { PREFIX: '/data/data/com.termux/files/usr' },
+    startupTimeoutMs: 5,
+    now: () => now,
+    sleep: async () => { now += 10; }
   });
   await runtime.setRecovery(true);
   const result = await runtime.ensureAvailable();
