@@ -200,7 +200,8 @@ export default {
       ? [
           { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
           { title: 'Pendaftaran Murid Bot', description: 'Buat invoice pendaftaran Rp40.000', id: prefix + 'daftarmuridbot' },
-          { title: 'Affiliate Program', description: 'Daftar affiliate dan lihat komisi', id: prefix + 'affiliate daftar' }
+          { title: 'Affiliate Marketing', description: 'Katalog promosi, tracking link, dan wallet', id: prefix + 'affiliate' },
+          { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
         ]
       : [
           { title: 'Store', description: 'Beli profile skin menggunakan koin', id: prefix + 'store' },
