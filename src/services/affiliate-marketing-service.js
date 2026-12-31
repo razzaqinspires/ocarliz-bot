@@ -61,12 +61,14 @@ export class AffiliateMarketingService {
   }
 
   async #pepper() {
-    let pepper = this.settings.get('visitor-pepper', null);
-    if (!pepper) {
-      pepper = randomBytes(32).toString('hex');
-      await this.settings.set('visitor-pepper', pepper);
-    }
-    return pepper;
+    return this.#locked('visitor-pepper', async () => {
+      let pepper = this.settings.get('visitor-pepper', null);
+      if (!pepper) {
+        pepper = randomBytes(32).toString('hex');
+        await this.settings.set('visitor-pepper', pepper);
+      }
+      return pepper;
+    });
   }
 
   async register(userId, userName) {
@@ -224,49 +226,58 @@ export class AffiliateMarketingService {
   }
 
   async trackClick(token, { remoteAddress = '', userAgent = '' } = {}) {
-    const link = this.getLink(token);
-    if (!link || link.status !== 'active') return { ok: false, reason: 'invalid-link' };
-    const campaign = this.getCampaign(link.campaignId);
-    if (!campaign || campaign.status !== 'active' || campaign.fundedAmount <= campaign.spentAmount) {
-      return { ok: false, reason: 'campaign-unavailable' };
-    }
+    const initialLink = this.getLink(token);
+    if (!initialLink || initialLink.status !== 'active') return { ok: false, reason: 'invalid-link' };
+    return this.#locked('campaign:' + initialLink.campaignId, async () =>
+      this.#locked('link:' + initialLink.token, async () => {
+        const link = this.getLink(initialLink.token);
+        if (!link || link.status !== 'active') return { ok: false, reason: 'invalid-link' };
+        const campaign = this.getCampaign(link.campaignId);
+        if (!campaign || campaign.status !== 'active' || campaign.fundedAmount <= campaign.spentAmount) {
+          return { ok: false, reason: 'campaign-unavailable' };
+        }
 
-    const pepper = await this.#pepper();
-    const visitorHash = createHmac('sha256', pepper)
-      .update(String(remoteAddress || 'unknown'))
-      .digest('hex');
-    const now = Date.now();
-    const day = new Date(now).toISOString().slice(0, 10);
-    const duplicate = this.events.values().find(event =>
-      event.type === 'click' && event.linkToken === link.token
-      && event.visitorHash === visitorHash && event.day === day
+        const pepper = await this.#pepper();
+        const visitorHash = createHmac('sha256', pepper)
+          .update(String(remoteAddress || 'unknown'))
+          .digest('hex');
+        const now = Date.now();
+        const day = new Date(now).toISOString().slice(0, 10);
+        const duplicate = this.events.values().find(event =>
+          event.type === 'click' && event.linkToken === link.token
+          && event.visitorHash === visitorHash && event.day === day
+        );
+        link.clickCount = Math.max(0, Number(link.clickCount) || 0) + 1;
+        campaign.clickCount = Math.max(0, Number(campaign.clickCount) || 0) + 1;
+        if (duplicate) {
+          await this.links.set(link.token, link);
+          await this.campaigns.set(campaign.id, campaign);
+          return { ok: true, duplicate: true, destination: campaign.targetUrl };
+        }
+
+        const event = {
+          id: newId('CLK'),
+          type: 'click',
+          status: campaign.model === 'CPC' ? 'pending_review' : 'tracked',
+          linkToken: link.token,
+          affiliateUserId: link.affiliateUserId,
+          campaignId: campaign.id,
+          visitorHash,
+          day,
+          userAgent: String(userAgent || '').slice(0, 160),
+          createdAt: now
+        };
+        await this.events.set(event.id, event);
+        campaign.uniqueClickCount = Math.max(0, Number(campaign.uniqueClickCount) || 0) + 1;
+        link.uniqueClickCount = Math.max(0, Number(link.uniqueClickCount) || 0) + 1;
+        await this.links.set(link.token, link);
+        await this.campaigns.set(campaign.id, campaign);
+        return {
+          ok: true, duplicate: false, destination: campaign.targetUrl,
+          eventId: campaign.model === 'CPC' ? event.id : null
+        };
+      })
     );
-    link.clickCount = Math.max(0, Number(link.clickCount) || 0) + 1;
-    campaign.clickCount = Math.max(0, Number(campaign.clickCount) || 0) + 1;
-    if (duplicate) {
-      await this.links.set(link.token, link);
-      await this.campaigns.set(campaign.id, campaign);
-      return { ok: true, duplicate: true, destination: campaign.targetUrl };
-    }
-
-    const event = {
-      id: newId('CLK'),
-      type: 'click',
-      status: campaign.model === 'CPC' ? 'pending_review' : 'tracked',
-      linkToken: link.token,
-      affiliateUserId: link.affiliateUserId,
-      campaignId: campaign.id,
-      visitorHash,
-      day,
-      userAgent: String(userAgent || '').slice(0, 160),
-      createdAt: now
-    };
-    await this.events.set(event.id, event);
-    campaign.uniqueClickCount = Math.max(0, Number(campaign.uniqueClickCount) || 0) + 1;
-    link.uniqueClickCount = Math.max(0, Number(link.uniqueClickCount) || 0) + 1;
-    await this.links.set(link.token, link);
-    await this.campaigns.set(campaign.id, campaign);
-    return { ok: true, duplicate: false, destination: campaign.targetUrl, eventId: event.id };
   }
 
   async recordConversion(token, externalReference, saleAmount = 0) {
@@ -309,46 +320,50 @@ export class AffiliateMarketingService {
   }
 
   async reviewEvent(eventId, approve, reviewerId) {
-    return this.#locked('event:' + String(eventId).toUpperCase(), async () => {
-      const event = this.events.get(String(eventId || '').trim().toUpperCase(), null);
-      if (!event || event.status !== 'pending_review') throw new Error('Event tidak ditemukan, belum ditinjau, atau sudah diproses.');
-      const campaign = this.getCampaign(event.campaignId);
-      if (!campaign) throw new Error('Kampanye sumber event tidak ditemukan.');
-      if (approve) {
-        if (campaign.status === 'stopped') throw new Error('Kampanye dihentikan; event tidak dapat dikreditkan tanpa audit owner.');
-        const amount = money(event.type === 'click' ? campaign.rewardValue : event.rewardAmount);
-        if (campaign.model !== 'CPC' && event.type === 'click') throw new Error('Klik kampanye non-CPC tidak menghasilkan komisi.');
-        if (campaign.model === 'CPC' && event.type !== 'click') throw new Error('Model CPC hanya dapat membayar event klik.');
-        if (campaign.fundedAmount - campaign.spentAmount < amount) throw new Error('Dana kampanye tidak cukup untuk mengkredit reward ini.');
-        const wallet = this.wallets.get(event.affiliateUserId, {
-          affiliateUserId: event.affiliateUserId, availableBalance: 0, reservedBalance: 0,
-          totalEarned: 0, totalWithdrawn: 0
-        });
-        wallet.availableBalance = money(wallet.availableBalance) + amount;
-        wallet.totalEarned = money(wallet.totalEarned) + amount;
-        wallet.updatedAt = Date.now();
-        await this.wallets.set(event.affiliateUserId, wallet);
-        campaign.spentAmount = money(campaign.spentAmount) + amount;
-        campaign.approvedEvents = Math.max(0, Number(campaign.approvedEvents) || 0) + 1;
-        campaign.updatedAt = Date.now();
-        await this.campaigns.set(campaign.id, campaign);
-        await this.#ledger({
-          userId: event.affiliateUserId,
-          type: event.type === 'click' ? 'CPC_REWARD' : 'CONVERSION_REWARD',
-          amount, direction: 'credit', campaignId: campaign.id, eventId: event.id,
-          description: 'Reward kampanye ' + campaign.title + ' disetujui owner.'
-        });
-        event.status = 'approved';
-        event.approvedAmount = amount;
-      } else {
-        event.status = 'rejected';
-        event.approvedAmount = 0;
-      }
-      event.reviewedAt = Date.now();
-      event.reviewerId = String(reviewerId);
-      await this.events.set(event.id, event);
-      return event;
-    });
+    const id = String(eventId || '').trim().toUpperCase();
+    const initial = this.events.get(id, null);
+    if (!initial) throw new Error('Event tidak ditemukan, belum ditinjau, atau sudah diproses.');
+    return this.#locked('campaign:' + initial.campaignId, async () =>
+      this.#locked('wallet:' + initial.affiliateUserId, async () =>
+        this.#locked('event:' + id, async () => {
+          const event = this.events.get(id, null);
+          if (!event || event.status !== 'pending_review') throw new Error('Event tidak ditemukan, belum ditinjau, atau sudah diproses.');
+          const campaign = this.getCampaign(event.campaignId);
+          if (!campaign) throw new Error('Kampanye sumber event tidak ditemukan.');
+          if (approve) {
+            if (campaign.status === 'stopped') throw new Error('Kampanye dihentikan; event tidak dapat dikreditkan tanpa audit owner.');
+            const amount = money(event.type === 'click' ? campaign.rewardValue : event.rewardAmount);
+            if (campaign.model !== 'CPC' && event.type === 'click') throw new Error('Klik kampanye non-CPC tidak menghasilkan komisi.');
+            if (campaign.model === 'CPC' && event.type !== 'click') throw new Error('Model CPC hanya dapat membayar event klik.');
+            if (campaign.fundedAmount - campaign.spentAmount < amount) throw new Error('Dana kampanye tidak cukup untuk mengkredit reward ini.');
+            const wallet = this.getWallet(event.affiliateUserId);
+            wallet.availableBalance = money(wallet.availableBalance) + amount;
+            wallet.totalEarned = money(wallet.totalEarned) + amount;
+            wallet.updatedAt = Date.now();
+            await this.wallets.set(event.affiliateUserId, wallet);
+            campaign.spentAmount = money(campaign.spentAmount) + amount;
+            campaign.approvedEvents = Math.max(0, Number(campaign.approvedEvents) || 0) + 1;
+            campaign.updatedAt = Date.now();
+            await this.campaigns.set(campaign.id, campaign);
+            await this.#ledger({
+              userId: event.affiliateUserId,
+              type: event.type === 'click' ? 'CPC_REWARD' : 'CONVERSION_REWARD',
+              amount, direction: 'credit', campaignId: campaign.id, eventId: event.id,
+              description: 'Reward kampanye ' + campaign.title + ' disetujui owner.'
+            });
+            event.status = 'approved';
+            event.approvedAmount = amount;
+          } else {
+            event.status = 'rejected';
+            event.approvedAmount = 0;
+          }
+          event.reviewedAt = Date.now();
+          event.reviewerId = String(reviewerId);
+          await this.events.set(event.id, event);
+          return event;
+        })
+      )
+    );
   }
 
   getWallet(userId) {
@@ -425,36 +440,41 @@ export class AffiliateMarketingService {
   }
 
   async reviewWithdrawal(requestId, approve, ownerId) {
-    return this.#locked('withdrawal:' + String(requestId).toUpperCase(), async () => {
-      const request = this.withdrawals.get(String(requestId || '').trim().toUpperCase(), null);
-      if (!request || request.status !== 'pending') throw new Error('Permintaan withdrawal tidak ditemukan atau sudah diproses.');
-      const wallet = this.getWallet(request.affiliateUserId);
-      wallet.reservedBalance = Math.max(0, money(wallet.reservedBalance) - request.amount);
-      if (approve) {
-        wallet.totalWithdrawn = money(wallet.totalWithdrawn) + request.amount;
-        request.status = 'paid';
-        request.paidAt = Date.now();
-        await this.#ledger({
-          userId: request.affiliateUserId, type: 'WITHDRAWAL_PAID',
-          amount: request.amount, direction: 'debit', withdrawalId: request.id,
-          description: 'Owner mencatat transfer withdrawal telah dilakukan.'
-        });
-      } else {
-        wallet.availableBalance = money(wallet.availableBalance) + request.amount;
-        request.status = 'rejected';
-        await this.#ledger({
-          userId: request.affiliateUserId, type: 'WITHDRAWAL_REFUND',
-          amount: request.amount, direction: 'credit', withdrawalId: request.id,
-          description: 'Withdrawal ditolak; saldo dikembalikan.'
-        });
-      }
-      request.reviewerId = String(ownerId);
-      request.reviewedAt = Date.now();
-      request.updatedAt = Date.now();
-      wallet.updatedAt = Date.now();
-      await this.wallets.set(request.affiliateUserId, wallet);
-      await this.withdrawals.set(request.id, request);
-      return request;
-    });
+    const id = String(requestId || '').trim().toUpperCase();
+    const initial = this.withdrawals.get(id, null);
+    if (!initial) throw new Error('Permintaan withdrawal tidak ditemukan atau sudah diproses.');
+    return this.#locked('wallet:' + initial.affiliateUserId, async () =>
+      this.#locked('withdrawal:' + id, async () => {
+        const request = this.withdrawals.get(id, null);
+        if (!request || request.status !== 'pending') throw new Error('Permintaan withdrawal tidak ditemukan atau sudah diproses.');
+        const wallet = this.getWallet(request.affiliateUserId);
+        wallet.reservedBalance = Math.max(0, money(wallet.reservedBalance) - request.amount);
+        if (approve) {
+          wallet.totalWithdrawn = money(wallet.totalWithdrawn) + request.amount;
+          request.status = 'paid';
+          request.paidAt = Date.now();
+          await this.#ledger({
+            userId: request.affiliateUserId, type: 'WITHDRAWAL_PAID',
+            amount: request.amount, direction: 'debit', withdrawalId: request.id,
+            description: 'Owner mencatat transfer withdrawal telah dilakukan.'
+          });
+        } else {
+          wallet.availableBalance = money(wallet.availableBalance) + request.amount;
+          request.status = 'rejected';
+          await this.#ledger({
+            userId: request.affiliateUserId, type: 'WITHDRAWAL_REFUND',
+            amount: request.amount, direction: 'credit', withdrawalId: request.id,
+            description: 'Withdrawal ditolak; saldo dikembalikan.'
+          });
+        }
+        request.reviewerId = String(ownerId);
+        request.reviewedAt = Date.now();
+        request.updatedAt = Date.now();
+        wallet.updatedAt = Date.now();
+        await this.wallets.set(request.affiliateUserId, wallet);
+        await this.withdrawals.set(request.id, request);
+        return request;
+      })
+    );
   }
 }
