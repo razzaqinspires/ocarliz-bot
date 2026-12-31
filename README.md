@@ -139,50 +139,81 @@ $ npm start
 
 `.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
 
-## Murid Bot Research Program and Affiliate Registration
+## Murid Bot Registration and Referral Program
 
-The `.muridbot` command introduces the Murid Bot Research & Development program information, curriculum, methodology, advanced engineering topics, and official Baileys references.
-
-Public information commands:
+The `.muridbot` command provides Murid Bot Research & Development information, curriculum, methodology, advanced engineering topics, and official Baileys references.
 
 ```text
 .muridbot
-.muridbot query overview|kurikulum|metode|advanced|tools|affiliate|ethics|faq
+.muridbot query overview|kurikulum|metode|advanced|tools|referral|ethics|faq
 .muridbot docs
 ```
 
-Registration is handled separately from Premium membership:
-
+Murid Bot registration is a separate paid program:
 ```text
-.daftarmuridbot                 # create or resume a registration invoice
-.daftarmuridbot MB-XXXXXXXX     # attach a registered affiliate code at invoice creation
+.daftarmuridbot
+.daftarmuridbot REFERRAL_CODE
 .daftarmuridbot pay <invoice> <method>
 .daftarmuridbot paid <invoice> <transfer-reference>
-.daftarmuridbot referral <code> # attach a code before payment reference submission
+.daftarmuridbot referral <code>
 .daftarmuridbot status
-.daftarmuridbot pending         # owner: payment review queue
+.daftarmuridbot pending
 .daftarmuridbot approve <invoice>
 .daftarmuridbot reject <invoice>
-.daftarmuridbot help
 ```
 
-Registration costs Rp40,000 and invoices expire after 24 hours. The checkout reuses the payment destinations configured through `.setpayment`, but it has its own invoice records and owner approval flow. It does not create or extend a Premium subscription. Payment references are reviewed manually by the owner; program access is communicated after approval.
-
-Affiliate participation must be registered before sharing a referral code:
+Registration costs Rp40,000 and invoices expire after 24 hours. Checkout reuses payment destinations configured through `.setpayment`, but uses its own invoice records and owner approval flow. It does not create or extend a Premium subscription. Referral partners are registered separately through `.referral daftar`; an approved paid registration earns Rp10,000 for its referral partner and allocates Rp30,000 to the mentor/program. Referral payouts are recorded manually by the owner.
 
 ```text
-.affiliate daftar
-.affiliate status
-.affiliate income
-.affiliate help
-.affiliate payout <code> <amount>  # owner: record a manual payout after transferring
+.referral daftar
+.referral status
+.referral income
+.referral help
+.referral payout <code> <amount>  # owner: record an already completed manual payout
 ```
 
-The current revenue split is Rp10,000 commission to the registered affiliate and Rp30,000 mentor/program contribution per Rp40,000 registration. A commission is recorded only after the referred registration has been paid and approved by an owner. For example, 5 approved referrals accrue Rp50,000 and 10 accrue Rp100,000. These are calculations, not guaranteed earnings. Payout transfers are manual; the owner records them with `.affiliate payout`.
+## Affiliate Marketing Program
 
-Affiliate attribution currently uses a generated code entered on the registration invoice. Ad URL generation, click tracking, automatic attribution from ad links, and an affiliate advertising dashboard are not active yet; those belong to a later affiliate-automation phase.
+Affiliate Marketing is independent from Murid Bot membership and the student referral program. Any eligible user may register; no Murid Bot enrollment is required.
 
-Data is separated into `muridbot-registrations.json` and `affiliate-members.json`. The normal plugin registry discovers the three commands without a separate registration table. In the default `SELF` access mode, a narrow public-entry allowlist keeps `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, and `.affiliate` (plus their aliases) available to non-owner users; other commands remain blocked by SELF mode. The registration and affiliate payment commands require private chat. Group-level mute rules continue to apply.\n\nThe registration CTA points to the website command page `/commands/daftarmuridbot` using the active public base URL, including the Cloudflare access prefix when a Quick Tunnel is online.
+```text
+.affiliate register
+.affiliate catalog
+.affiliate link <campaign-id> [placement]
+.affiliate stats
+.affiliate balance
+.affiliate history
+.affiliate withdraw <amount>|<method>|<account>|<account-name>
+.affiliate help
+```
+
+An affiliate selects a funded campaign from the catalog, generates a public tracking URL, and shares it in WhatsApp groups or other promotion channels. The public redirect route is `/go/<tracking-token>`; unlike the private dashboard it does not require the Cloudflare dashboard access token. It records a privacy-minimized visitor hash and redirects to the campaign destination.
+
+Campaigns are created by the owner:
+```text
+.affiliate campaign create TITLE|DESCRIPTION|URL|MODEL|REWARD|BUDGET
+.affiliate campaign fund <id> <amount> <received-reference>
+.affiliate campaign activate <id>
+.affiliate campaign stop <id>
+.affiliate events
+.affiliate review <event-id> approve|reject
+.affiliate conversion <tracking-token> <external-reference> [sale-amount]
+.affiliate withdrawals
+.affiliate payout <withdrawal-id>
+.affiliate reject-withdrawal <withdrawal-id>
+```
+
+Supported campaign models:
+- CPC: a unique click is tracked first; owner validation is required before crediting the configured fixed reward.
+- CPA/CPL: an externally confirmed action/lead is recorded as a conversion and reviewed before crediting a fixed reward.
+- CPS: an externally confirmed sale is recorded with its sale amount; the configured percentage determines the pending reward, which still requires review.
+- CPM is not active because an impression/pixel measurement pipeline has not been implemented.
+
+Campaigns start in `pending_funding`. The owner may record funding only after advertiser funds are actually received; campaigns cannot activate without available funding. Rewards are credited to `affiliate-wallets` only after event approval and are bounded by the campaign's funded balance. Ordinary clicks, impressions not instrumented by the platform, and unverified conversions are not earnings.
+
+Wallet records separate available balance, reserved withdrawal balance, lifetime approved earnings, and paid withdrawals. Every reward, reserve, refund, and payout has an immutable-style ledger record. Withdrawal requests reserve funds and are processed manually by the owner; the bot does not transfer money automatically. External ad-network postbacks, automated billing, and CPM impression tracking remain future integrations.
+
+Affiliate Marketing and Murid Bot Referral use separate services and databases. In SELF mode, `.affiliate` and `.referral` are explicitly permitted onboarding commands; unrelated bot commands remain restricted.
 
 Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.
 
