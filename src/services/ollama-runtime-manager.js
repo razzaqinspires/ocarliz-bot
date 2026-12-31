@@ -205,35 +205,59 @@ export class OllamaRuntimeManager {
   async ensureAvailable({ forceAutoInstall = false, forceStart = false } = {}) {
     if (this.startPromise) return this.startPromise;
     this.startPromise = (async () => {
-      const current = await this.#probe();
-      if (current.reachable) return { ready: true, started: false, installed: true, ...current };
-      const settings = this.#settings();
-      const mayInstall = forceAutoInstall || settings.autoInstallOnFallback === true;
-      const mayStart = forceStart || settings.autoStartOnFallback === true;
-      let binary = await this.#detectInstalled();
-      if (!binary.installed) {
-        if (!mayInstall) {
+      try {
+        const current = await this.#probe();
+        if (current.reachable) return { ready: true, started: false, installed: true, ...current };
+        const settings = this.#settings();
+        const mayInstall = forceAutoInstall || settings.autoInstallOnFallback === true;
+        const mayStart = forceStart || settings.autoStartOnFallback === true;
+        let binary = await this.#detectInstalled();
+        if (!binary.installed) {
+          if (!mayInstall) {
+            return {
+              ready: false,
+              installed: false,
+              started: false,
+              reason: 'Ollama belum terpasang. Jalankan .flow ai bootstrap dari chat owner untuk instalasi otomatis.'
+            };
+          }
+          try {
+            binary = await this.#install();
+          } catch (error) {
+            return {
+              ready: false,
+              installed: false,
+              started: false,
+              reason: safeText(error.message || 'Pemasangan Ollama gagal.', 260)
+            };
+          }
+        }
+        if (!mayStart && !forceStart) {
+          return { ready: false, installed: true, started: false, version: binary.version, reason: 'Ollama terpasang tetapi auto-start belum diaktifkan.' };
+        }
+        try {
+          const probe = await this.#start();
+          return { ready: true, installed: true, started: true, version: binary.version, ...probe };
+        } catch (error) {
           return {
             ready: false,
-            installed: false,
+            installed: true,
             started: false,
-            reason: 'Ollama belum terpasang. Jalankan .flow ai bootstrap dari chat owner untuk instalasi otomatis.'
+            version: binary.version,
+            reason: safeText(error.message || 'Ollama daemon gagal dimulai.', 260)
           };
         }
-        binary = await this.#install();
+      } catch (error) {
+        return { ready: false, installed: false, started: false, reason: safeText(error.message || 'Ollama runtime gagal diperiksa.', 260) };
       }
-      if (!mayStart && !forceStart) {
-        return { ready: false, installed: true, started: false, reason: 'Ollama terpasang tetapi auto-start belum diaktifkan.' };
-      }
-      const probe = await this.#start();
-      return { ready: true, installed: true, started: true, version: binary.version, ...probe };
     })().finally(() => { this.startPromise = null; });
     return this.startPromise;
   }
 
   async bootstrap() {
-    await this.setRecovery(true);
-    return this.ensureAvailable({ forceAutoInstall: true, forceStart: true });
+    const result = await this.ensureAvailable({ forceAutoInstall: true, forceStart: true });
+    if (result.ready) await this.setRecovery(true);
+    return result;
   }
 
   async pullModel(modelValue) {
