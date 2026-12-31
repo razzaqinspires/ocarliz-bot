@@ -48,6 +48,7 @@ export const SELF_MODE_PUBLIC_COMMANDS = new Set([
   'muridbot', 'murid', 'researchlab',
   'daftarmuridbot', 'daftarmurid', 'joinmuridbot',
   'affiliate', 'afiliasi', 'muridaffiliate',
+  'referral', 'referal', 'muridreferral',
   'referral', 'referal', 'muridreferral'
 ]);
 
