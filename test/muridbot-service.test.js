@@ -104,3 +104,18 @@ test('registration flow uses only Murid Bot and affiliate databases', async () =
   assert.equal(order.order.status, 'awaiting_payment');
   assert.equal(service.getLatestOrder('student-5').id, order.order.id);
 });
+
+test('owner payout ledger reduces pending commission and rejects overpayment', async () => {
+  const { service } = createService();
+  const affiliate = await service.registerAffiliate('mentor-3', 'Mentor Three');
+  const { order } = await service.createOrder('student-6', 'Student Six', affiliate.member.code);
+  await service.chooseMethod(order.id, 'student-6', 'DANA', [{ code: 'DANA', accountNumber: '081234567890', accountName: 'Program', enabled: true }]);
+  await service.submitReference(order.id, 'student-6', 'TRX-2026-003');
+  await service.reviewOrder(order.id, 'owner-1', true);
+
+  const paid = await service.markAffiliatePayout(affiliate.member.code, 5_000, 'owner-1');
+  assert.equal(paid.earned, 10_000);
+  assert.equal(paid.paid, 5_000);
+  assert.equal(paid.pending, 5_000);
+  await assert.rejects(service.markAffiliatePayout(affiliate.member.code, 6_000, 'owner-1'), /melebihi komisi/);
+});
