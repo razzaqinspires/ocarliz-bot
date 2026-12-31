@@ -275,3 +275,28 @@ Base commit: da8f87a961670647dfe27dacc53a6518cbb132ad
 - Baileys' current type documentation describes `highlightLabel` on native-flow list sections. It also notes that `single_select` is not rendered on iPhone or WhatsApp Web, and that mixing CTA URLs with quick replies can be rejected by WhatsApp Web. The project keeps its established transport fallback; verify the target clients before enabling the flow broadly.
 
 - Self-mode admission was narrowed without switching the bot to PUBLIC: only `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, `.affiliate`, and their aliases are available to non-owner users. Other commands remain blocked in SELF mode; verified Ebot access remains controlled by the existing ebot switch. Registration/affiliate actions require private chat, and group mute policy is unchanged.
+
+
+## Separation of Murid Bot Referral and Affiliate Marketing — 31 December 2026
+
+The earlier draft incorrectly treated the Murid Bot registration referral program as Affiliate Marketing. That model has been corrected on the feature branch.
+
+### Murid Bot Referral (student registration only)
+- Service: `MuridBotReferralService` in `src/services/muridbot-service.js`.
+- Database: `muridbot-registrations` and `referral-members`.
+- Commands: `.referral` and `.daftarmuridbot`.
+- A referral partner promotes Murid Bot registration; a paid and owner-approved Rp40,000 registration credits Rp10,000 referral commission. It is not the marketing affiliate program.
+
+### Independent Affiliate Marketing (no Murid Bot membership required)
+- Service: `AffiliateMarketingService` in `src/services/affiliate-marketing-service.js`.
+- Databases: `affiliate-members`, `affiliate-campaigns`, `affiliate-links`, `affiliate-events`, `affiliate-wallets`, `affiliate-ledger`, `affiliate-withdrawals`, and `affiliate-settings`.
+- Command: `.affiliate`, independent of Murid Bot registration.
+- Owner creates a campaign/catalog item with a public target URL, reward model, reward rate, and budget cap. Campaigns must be funded after advertiser funds are actually received before activation.
+- Affiliates may register, select a catalog campaign, generate a tracking URL, share it in WhatsApp groups or other channels, and inspect clicks, conversions, wallet balance, history, and withdrawals.
+- Public click tracking uses `GET /go/:token`; the route bypasses the private Cloudflare dashboard cookie gate only for the dedicated tracking path and redirects to the campaign destination.
+- Clicks are not automatically treated as money. CPC clicks require owner validation; CPA/CPL/CPS conversions require externally verifiable references and owner review. Rewards must fit within campaign funds.
+- Wallet separates available and reserved balances; every credit, withdrawal reservation, refund, and payout is recorded. Actual bank/e-wallet transfers remain manual.
+- CPC, CPA, CPL, and CPS are supported in the campaign model. CPM and automated third-party ad-network postbacks are not yet implemented.
+
+### Updated public access policy
+- SELF mode allowlist includes `.menu`, `.help`, `.muridbot`, `.daftarmuridbot`, `.referral`, and `.affiliate`, plus registered aliases. Other commands remain blocked for non-owner users. Group mute remains an independent group-level gate.
