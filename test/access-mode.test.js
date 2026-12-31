@@ -10,6 +10,7 @@ test('self mode allows owner, enabled ebot, and only the explicit onboarding com
   assert.equal(canAccessInMode({ mode: 'self', command: 'menu' }), true);
   assert.equal(canAccessInMode({ mode: 'self', command: 'daftarmuridbot' }), true);
   assert.equal(canAccessInMode({ mode: 'self', command: 'affiliate' }), true);
+  assert.equal(canAccessInMode({ mode: 'self', command: 'referral' }), true);
   assert.equal(canAccessInMode({ mode: 'self', command: 'nexoraig' }), false);
   assert.equal(canAccessInMode({ mode: 'self', isEbot: true, ebotEnabled: false, command: 'menu' }), false);
 });
