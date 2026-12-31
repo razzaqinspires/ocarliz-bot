@@ -43,10 +43,20 @@ export function isEbotGroupMuteControl(message, serialized) {
     && ['on', 'off'].includes(String(serialized.args[0]).toLowerCase());
 }
 
-export function canAccessInMode({ mode = 'self', ebotEnabled = true, isOwner = false, isEbot = false } = {}) {
+export const SELF_MODE_PUBLIC_COMMANDS = new Set([
+  'menu', 'help', 'help-menu',
+  'muridbot', 'murid', 'researchlab',
+  'daftarmuridbot', 'daftarmurid', 'joinmuridbot',
+  'affiliate', 'afiliasi', 'muridaffiliate'
+]);
+
+export function canAccessInMode({ mode = 'self', ebotEnabled = true, isOwner = false, isEbot = false, command = '' } = {}) {
   if (isOwner) return true;
   if (mode === 'public') return !isEbot;
-  if (mode === 'self') return isEbot && ebotEnabled;
+  if (mode === 'self') {
+    if (isEbot) return ebotEnabled;
+    return SELF_MODE_PUBLIC_COMMANDS.has(String(command || '').toLowerCase());
+  }
   return false;
 }
 
