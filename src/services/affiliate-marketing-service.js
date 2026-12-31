@@ -252,7 +252,7 @@ export class AffiliateMarketingService {
     const event = {
       id: newId('CLK'),
       type: 'click',
-      status: 'pending_review',
+      status: campaign.model === 'CPC' ? 'pending_review' : 'tracked',
       linkToken: link.token,
       affiliateUserId: link.affiliateUserId,
       campaignId: campaign.id,
