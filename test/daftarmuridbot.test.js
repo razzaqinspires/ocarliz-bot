@@ -39,7 +39,7 @@ function context() {
     serialized: { isGroup: false },
     sock: { async sendMessage(jid, content) { notifications.push({ jid, content }); } },
     app: {
-      muridbot: service,
+      muridbotReferral: service,
       premium: { settings: () => ({
         methods: [{ code: 'DANA', accountNumber: '081234567890', accountName: 'Program', enabled: true }]
       }) },
