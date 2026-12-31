@@ -19,6 +19,10 @@ export function isLoopbackRequest(req) {
   return loopback && !arrivedThroughCloudflare;
 }
 
+export function isPublicAffiliateTrackingPath(pathname) {
+  return /^\/go\/[a-f0-9]{24}$/i.test(String(pathname || ''));
+}
+
 function cookieValue(header, name) {
   const entry = String(header || '').split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
   if (!entry) return '';
@@ -58,7 +62,7 @@ export class WebServer {
     const requestPath = req.path;
     // Affiliate tracking links are intentionally public and do not expose the
     // private dashboard access token or set the dashboard access cookie.
-    if (requestPath.startsWith('/go/')) return next();
+    if (isPublicAffiliateTrackingPath(requestPath)) return next();
     if (requestPath === prefix || requestPath.startsWith(prefix + '/')) {
       const expected = prefix.slice('/access/'.length);
       if (expected !== tunnel.accessToken) return res.status(404).end();
