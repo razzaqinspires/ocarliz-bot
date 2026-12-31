@@ -136,3 +136,38 @@ test('Ollama model pull validates model identifiers and uses argv without a shel
   });
   await assert.rejects(runtime.pullModel('model;rm -rf /'), /Nama model tidak valid/);
 });
+
+
+test('Ollama bootstrap returns a safe unsupported-platform status and does not persist auto-recovery', async () => {
+  const { runtime, db } = makeRuntime({
+    fetchImpl: async () => { throw new Error('offline'); },
+    execFileAsync: async () => { throw new Error('not installed'); },
+    spawnImpl: () => { throw new Error('must not spawn'); },
+    env: {},
+    platform: 'linux'
+  });
+  const result = await runtime.bootstrap();
+  assert.equal(result.ready, false);
+  assert.equal(result.installed, false);
+  assert.match(result.reason, /Auto-install belum tersedia/);
+  assert.equal(db.get('ollama-runtime-settings').autoInstallOnFallback, false);
+  assert.equal(db.get('ollama-runtime-settings').autoStartOnFallback, false);
+});
+
+test('Ollama startup failure is returned as a recoverable status instead of crashing AI generation', async () => {
+  const { runtime } = makeRuntime({
+    fetchImpl: async () => { throw new Error('connection refused'); },
+    execFileAsync: async () => ({ stdout: 'ollama version 0.15.0' }),
+    spawnImpl: () => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      return child;
+    },
+    env: { PREFIX: '/data/data/com.termux/files/usr' }
+  });
+  await runtime.setRecovery(true);
+  const result = await runtime.ensureAvailable();
+  assert.equal(result.ready, false);
+  assert.equal(result.installed, true);
+  assert.match(result.reason, /tidak merespons|startup timeout/);
+});
