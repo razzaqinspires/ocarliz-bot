@@ -60,12 +60,12 @@ const TOPICS = {
     'Dokumentasi resmi Baileys: ' + BAILEYS_DOCS_URL,
     'Source repository: ' + BAILEYS_REPOSITORY_URL
   ],
-  affiliate: [
+  referral: [
     '*AFFILIATE & REFERRAL PROGRAM*',
-    'Keikutsertaan sebagai affiliate wajib didaftarkan terlebih dahulu melalui .affiliate daftar.',
+    'Keikutsertaan sebagai referral wajib didaftarkan terlebih dahulu melalui .referral daftar.',
     '',
     'Pembagian dari setiap pendaftaran Murid Bot yang lunas dan disetujui:',
-    '• Komisi affiliate: *Rp10.000* per pendaftar valid.',
+    '• Komisi referral: *Rp10.000* per pendaftar valid.',
     '• Kontribusi mentor/program: *Rp30.000* per pendaftar.',
     '• Total biaya pendaftaran: *Rp40.000*.',
     '',
@@ -76,7 +76,7 @@ const TOPICS = {
     '25 pendaftaran valid = Rp250.000',
     '',
     'Komisi hanya masuk setelah pembayaran referral diverifikasi dan disetujui owner. Klik, prospek, atau invoice yang belum lunas tidak dihitung sebagai pendapatan.',
-    'Kode affiliate dapat dicantumkan ketika membuat invoice: .daftarmuridbot KODE.',
+    'Kode referral dapat dicantumkan ketika membuat invoice: .daftarmuridbot KODE.',
     'Pencatatan komisi sudah tersedia; pencairan dilakukan melalui proses manual. Tracking URL iklan dan dashboard klik belum aktif dan direncanakan sebagai pengembangan berikutnya.',
     'Pendapatan tidak dijamin dan bergantung pada pendaftaran valid.'
   ],
@@ -94,7 +94,7 @@ const TOPICS = {
     '• Biaya: Rp40.000 untuk pendaftaran program.',
     '• Pembayaran: melalui metode yang dikonfigurasi owner; invoice berlaku 24 jam.',
     '• Aktivasi: dilakukan setelah pembayaran diverifikasi owner.',
-    '• Affiliate: wajib registrasi lebih dulu; komisi dihitung dari pembayaran referral yang disetujui.',
+    '• Referral: wajib registrasi lebih dulu; komisi dihitung dari pembayaran referral yang disetujui.',
     '• Iklan: tracking URL iklan belum tersedia pada tahap ini.',
     '• Perangkat: materi praktik membutuhkan Node.js 22+ dan akses terminal/Git sesuai modul.',
     '• Hasil: peserta perlu mengerjakan latihan; kelulusan dan penguasaan materi tidak otomatis.'
@@ -107,11 +107,11 @@ const ROWS = [
   { title: 'Metode Pembelajaran', description: 'Lab, eksperimen, evaluasi, code review', id: '.muridbot query metode' },
   { title: 'Advanced Engineering', description: 'Arsitektur, native flow, database, API, CI', id: '.muridbot query advanced' },
   { title: 'Toolchain & Referensi', description: 'Node.js, Baileys, GitHub, testing', id: '.muridbot query tools' },
-  { title: 'Affiliate & Pendapatan', description: 'Registrasi, komisi, simulasi, dan ketentuan', id: '.muridbot query affiliate' },
+  { title: 'Referral & Pendapatan', description: 'Registrasi, komisi, simulasi, dan ketentuan', id: '.muridbot query referral' },
   { title: 'Research Ethics', description: 'Keamanan eksperimen dan protokol laboratorium', id: '.muridbot query ethics' },
-  { title: 'FAQ', description: 'Biaya, invoice, affiliate, dan perangkat', id: '.muridbot query faq' },
+  { title: 'FAQ', description: 'Biaya, invoice, referral, dan perangkat', id: '.muridbot query faq' },
   { title: 'Baca Docs @whiskeysockets/baileys', description: 'Dokumentasi resmi library WhatsApp', id: '.muridbot docs' },
-  { title: 'Daftar Affiliate', description: 'Daftarkan akun sebelum membagikan kode referral', id: '.affiliate daftar' }
+  { title: 'Daftar Referral', description: 'Program kode ajak-murid dengan komisi pendaftaran', id: '.referral daftar' }
 ];
 
 function resolveTopic(query) {
@@ -123,7 +123,7 @@ function resolveTopic(query) {
     ['metode', ['metodologi', 'eksperimen', 'eval', 'lab', 'code review']],
     ['advanced', ['lanjutan', 'fitur', 'arsitektur', 'database', 'api', 'native flow', 'testing', 'deployment']],
     ['tools', ['tool', 'referensi', 'perangkat', 'stack']],
-    ['affiliate', ['referral', 'komisi', 'penghasilan', 'pendapatan', 'iklan']],
+    ['referral', ['referral', 'komisi', 'penghasilan', 'pendapatan', 'iklan']],
     ['ethics', ['etika', 'aturan', 'protokol', 'keamanan']],
     ['faq', ['pertanyaan', 'biaya', 'invoice', 'perangkat']]
   ];
@@ -135,7 +135,7 @@ export default {
   aliases: ['murid', 'researchlab'],
   category: 'USER',
   usage: '[query <topik>|docs]',
-  description: 'Pusat informasi program Murid Bot, kurikulum, metodologi riset, dokumentasi Baileys, dan affiliate.',
+  description: 'Pusat informasi program Murid Bot, kurikulum, metodologi riset, dokumentasi Baileys, dan referral.',
   capabilities: ['render'],
   complexity: 1,
   freeEnergy: true,
@@ -166,14 +166,14 @@ export default {
       if (!topic) {
         return ctx.reply([
           '*MURID BOT · QUERY GUIDE*',
-          'Topik yang tersedia: overview, kurikulum, metode, advanced, tools, affiliate, ethics, faq.',
+          'Topik yang tersedia: overview, kurikulum, metode, advanced, tools, referral, ethics, faq.',
           'Contoh: .muridbot query advanced',
-          'Contoh: .muridbot query pendapatan affiliate'
+          'Contoh: .muridbot query pendapatan referral'
         ].join('\n'), {
           quickReplies: [
             { text: 'Kurikulum', id: prefix + 'muridbot query kurikulum' },
             { text: 'Advanced', id: prefix + 'muridbot query advanced' },
-            { text: 'Affiliate', id: prefix + 'muridbot query affiliate' }
+            { text: 'Referral', id: prefix + 'muridbot query referral' }
           ]
         });
       }
@@ -198,9 +198,9 @@ export default {
       'Aktivasi dilakukan setelah pembayaran diverifikasi.',
       '',
       '*QUICK INFORMATION*',
-      'Gunakan daftar pilihan untuk melihat kurikulum, metode, topik engineering lanjutan, dokumentasi resmi, dan program affiliate.',
+      'Gunakan daftar pilihan untuk melihat kurikulum, metode, topik engineering lanjutan, dokumentasi resmi, dan program referral.',
       '',
-      'Affiliate wajib terdaftar sebelum mereferensikan calon murid. Komisi Rp10.000 hanya dihitung untuk pendaftaran yang lunas dan disetujui.',
+      'Referral wajib terdaftar sebelum mereferensikan calon murid. Komisi Rp10.000 hanya dihitung untuk pendaftaran yang lunas dan disetujui.',
       '',
       'Perintah informasi: .muridbot query <topik>',
       'Perintah pendaftaran: .daftarmuridbot'
