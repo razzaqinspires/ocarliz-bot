@@ -123,7 +123,7 @@ function resolveTopic(query) {
     ['metode', ['metodologi', 'eksperimen', 'eval', 'lab', 'code review']],
     ['advanced', ['lanjutan', 'fitur', 'arsitektur', 'database', 'api', 'native flow', 'testing', 'deployment']],
     ['tools', ['tool', 'referensi', 'perangkat', 'stack']],
-    ['referral', ['referral', 'komisi', 'penghasilan', 'pendapatan', 'iklan']],
+    ['referral', ['referral', 'komisi', 'penghasilan', 'pendapatan']],
     ['ethics', ['etika', 'aturan', 'protokol', 'keamanan']],
     ['faq', ['pertanyaan', 'biaya', 'invoice', 'perangkat']]
   ];
