@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 export const MURIDBOT_REGISTRATION_PRICE = 40_000;
-export const MURIDBOT_AFFILIATE_COMMISSION = 10_000;
+export const MURIDBOT_REFERRAL_COMMISSION = 10_000;
 export const MURIDBOT_PROGRAM_SHARE = 30_000;
 export const MURIDBOT_INVOICE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -13,10 +13,10 @@ function invoiceId() {
   return randomBytes(5).toString('hex').toUpperCase();
 }
 
-export class MuridBotService {
+export class MuridBotReferralService {
   constructor(databases, logger) {
     this.registrations = databases.get('muridbot-registrations');
-    this.affiliates = databases.get('affiliate-members');
+    this.referrals = databases.get('referral-members');
     this.logger = logger;
     this.locks = new Map();
   }
@@ -34,33 +34,33 @@ export class MuridBotService {
     }
   }
 
-  getAffiliate(userId) {
-    return this.affiliates.get('user:' + String(userId), null);
+  getReferral(userId) {
+    return this.referrals.get('user:' + String(userId), null);
   }
 
-  getAffiliateByCode(value) {
+  getReferralByCode(value) {
     const code = normalizeCode(value);
     if (!code) return null;
-    const userId = this.affiliates.get('code:' + code, null);
+    const userId = this.referrals.get('code:' + code, null);
     if (!userId) return null;
-    const member = this.getAffiliate(userId);
+    const member = this.getReferral(userId);
     return member?.status === 'active' ? member : null;
   }
 
-  async registerAffiliate(userId, userName) {
+  async registerReferral(userId, userName) {
     const id = String(userId);
-    return this.#locked('affiliate:' + id, async () => {
-      const existing = this.getAffiliate(id);
+    return this.#locked('referral:' + id, async () => {
+      const existing = this.getReferral(id);
       if (existing) return { member: existing, created: false };
 
       let code;
       do {
         code = 'MB-' + randomBytes(4).toString('hex').toUpperCase();
-      } while (this.affiliates.has('code:' + code));
+      } while (this.referrals.has('code:' + code));
 
       const member = {
         userId: id,
-        name: String(userName || 'Murid Bot Affiliate').slice(0, 80),
+        name: String(userName || 'Murid Bot Referral').slice(0, 80),
         code,
         status: 'active',
         registeredAt: Date.now(),
@@ -70,8 +70,8 @@ export class MuridBotService {
         creditedRegistrationIds: [],
         payoutHistory: []
       };
-      await this.affiliates.set('user:' + id, member);
-      await this.affiliates.set('code:' + code, id);
+      await this.referrals.set('user:' + id, member);
+      await this.referrals.set('code:' + code, id);
       return { member, created: true };
     });
   }
@@ -82,9 +82,9 @@ export class MuridBotService {
       const code = normalizeCode(referralCode);
       let referrer = null;
       if (code) {
-        referrer = this.getAffiliateByCode(code);
-        if (!referrer) throw new Error('Kode affiliate tidak ditemukan atau belum terdaftar. Minta kode yang valid atau jalankan .affiliate daftar untuk menjadi affiliate.');
-        if (referrer.userId === id) throw new Error('Kode affiliate milik sendiri tidak dapat digunakan untuk pendaftaran.');
+        referrer = this.getReferralByCode(code);
+        if (!referrer) throw new Error('Kode referral tidak ditemukan atau belum terdaftar. Minta kode yang valid atau jalankan .referral daftar untuk menjadi referral.');
+        if (referrer.userId === id) throw new Error('Kode referral milik sendiri tidak dapat digunakan untuk pendaftaran.');
       }
 
       const activeId = this.registrations.get('user:' + id, null);
@@ -94,13 +94,13 @@ export class MuridBotService {
       }
       if (existing && (existing.status === 'payment_submitted' || (existing.status === 'awaiting_payment' && existing.expiresAt > Date.now()))) {
         if (code) {
-          if (existing.affiliateCode && existing.affiliateCode !== code) {
-            throw new Error('Invoice aktif sudah memakai kode affiliate lain.');
+          if (existing.referralCode && existing.referralCode !== code) {
+            throw new Error('Invoice aktif sudah memakai kode referral lain.');
           }
-          if (!existing.affiliateCode) {
-            if (existing.status !== 'awaiting_payment') throw new Error('Kode affiliate harus dicantumkan sebelum referensi pembayaran dikirim.');
-            existing.affiliateCode = code;
-            existing.affiliateUserId = referrer.userId;
+          if (!existing.referralCode) {
+            if (existing.status !== 'awaiting_payment') throw new Error('Kode referral harus dicantumkan sebelum referensi pembayaran dikirim.');
+            existing.referralCode = code;
+            existing.referralUserId = referrer.userId;
             existing.updatedAt = Date.now();
             await this.registrations.set('order:' + existing.id, existing);
           }
@@ -117,8 +117,8 @@ export class MuridBotService {
         amount: MURIDBOT_REGISTRATION_PRICE,
         currency: 'IDR',
         status: 'awaiting_payment',
-        affiliateCode: code || null,
-        affiliateUserId: referrer?.userId || null,
+        referralCode: code || null,
+        referralUserId: referrer?.userId || null,
         paymentMethod: null,
         paymentReference: null,
         createdAt: now,
@@ -148,14 +148,14 @@ export class MuridBotService {
       const order = this.getOrder(orderId);
       if (!order || order.userId !== String(userId)) throw new Error('Invoice tidak ditemukan untuk akun Anda.');
       if (order.status !== 'awaiting_payment' || order.expiresAt <= Date.now()) {
-        throw new Error('Kode affiliate hanya dapat ditambahkan pada invoice yang masih menunggu pembayaran.');
+        throw new Error('Kode referral hanya dapat ditambahkan pada invoice yang masih menunggu pembayaran.');
       }
-      if (order.affiliateCode) throw new Error('Invoice ini sudah memiliki kode affiliate dan tidak dapat diganti.');
-      const member = this.getAffiliateByCode(referralCode);
-      if (!member) throw new Error('Kode affiliate tidak ditemukan atau belum terdaftar.');
-      if (member.userId === String(userId)) throw new Error('Kode affiliate milik sendiri tidak dapat digunakan.');
-      order.affiliateCode = member.code;
-      order.affiliateUserId = member.userId;
+      if (order.referralCode) throw new Error('Invoice ini sudah memiliki kode referral dan tidak dapat diganti.');
+      const member = this.getReferralByCode(referralCode);
+      if (!member) throw new Error('Kode referral tidak ditemukan atau belum terdaftar.');
+      if (member.userId === String(userId)) throw new Error('Kode referral milik sendiri tidak dapat digunakan.');
+      order.referralCode = member.code;
+      order.referralUserId = member.userId;
       order.updatedAt = Date.now();
       await this.registrations.set('order:' + order.id, order);
       return order;
@@ -200,23 +200,23 @@ export class MuridBotService {
       if (!order) throw new Error('Invoice pendaftaran tidak ditemukan.');
       if (order.status !== 'payment_submitted') throw new Error('Invoice belum dikirim untuk verifikasi atau sudah diproses.');
 
-      if (approve && order.affiliateUserId) {
-        const key = 'user:' + order.affiliateUserId;
-        const member = this.getAffiliate(order.affiliateUserId);
+      if (approve && order.referralUserId) {
+        const key = 'user:' + order.referralUserId;
+        const member = this.getReferral(order.referralUserId);
         if (member) {
-          await this.affiliates.update(key, current => {
+          await this.referrals.update(key, current => {
             if (!current) return current;
             const credited = Array.isArray(current.creditedRegistrationIds) ? current.creditedRegistrationIds : [];
             if (!credited.includes(order.id)) {
               current.qualifiedReferrals = Math.max(0, Number(current.qualifiedReferrals) || 0) + 1;
-              current.commissionEarned = Math.max(0, Number(current.commissionEarned) || 0) + MURIDBOT_AFFILIATE_COMMISSION;
+              current.commissionEarned = Math.max(0, Number(current.commissionEarned) || 0) + MURIDBOT_REFERRAL_COMMISSION;
               current.creditedRegistrationIds = [...credited, order.id].slice(-1000);
               current.updatedAt = Date.now();
             }
             return current;
           }, member);
         } else {
-          this.logger?.error?.({ orderId: order.id, affiliateUserId: order.affiliateUserId }, 'Murid Bot affiliate record missing during commission settlement');
+          this.logger?.error?.({ orderId: order.id, referralUserId: order.referralUserId }, 'Murid Bot referral record missing during commission settlement');
         }
       }
 
@@ -236,14 +236,14 @@ export class MuridBotService {
       .slice(0, 50);
   }
 
-  async markAffiliatePayout(codeValue, amountValue, ownerId) {
-    const member = this.getAffiliateByCode(codeValue);
-    if (!member) throw new Error('Kode affiliate tidak ditemukan atau tidak aktif.');
+  async markReferralPayout(codeValue, amountValue, ownerId) {
+    const member = this.getReferralByCode(codeValue);
+    if (!member) throw new Error('Kode referral tidak ditemukan atau tidak aktif.');
     const amount = Number(amountValue);
     if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Nominal pencairan harus bilangan bulat positif.');
     const key = 'user:' + member.userId;
-    const updated = await this.affiliates.update(key, current => {
-      if (!current) throw new Error('Data affiliate tidak ditemukan.');
+    const updated = await this.referrals.update(key, current => {
+      if (!current) throw new Error('Data referral tidak ditemukan.');
       const earned = Math.max(0, Number(current.commissionEarned) || 0);
       const paid = Math.max(0, Number(current.commissionPaid) || 0);
       const pending = Math.max(0, earned - paid);
@@ -260,11 +260,11 @@ export class MuridBotService {
       current.updatedAt = Date.now();
       return current;
     }, member);
-    return this.affiliateSummary(updated.userId);
+    return this.referralSummary(updated.userId);
   }
 
-  affiliateSummary(userId) {
-    const member = this.getAffiliate(userId);
+  referralSummary(userId) {
+    const member = this.getReferral(userId);
     if (!member) return null;
     const earned = Math.max(0, Number(member.commissionEarned) || 0);
     const paid = Math.max(0, Number(member.commissionPaid) || 0);
