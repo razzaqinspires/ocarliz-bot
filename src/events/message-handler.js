@@ -217,9 +217,10 @@ export class MessageHandler {
     }
 
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
+    const isConfiguredOwner = serialized.isOwnerOutboundControl === true
+      || (!isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn));
     const isOwner = isOwnerActor({
-      isConfiguredOwner: serialized.isOwnerOutboundControl === true
-        || (!isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn)),
+      isConfiguredOwner,
       isEbotSelf: isTrustedEbotSelfChat(serialized)
     });
     const isOwnerOperator = isOwner;
@@ -328,7 +329,7 @@ export class MessageHandler {
     // Only a configured owner bypasses the mode gate. A verified Ebot self-chat is
     // treated as an owner actor after it passes SELF + ebotEnabled; it cannot
     // bypass PUBLIC mode. The recovery trigger above remains the sole exception.
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot, command: serialized.isCommand ? serialized.command : '' })) return;
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isConfiguredOwner, isEbot, command: serialized.isCommand ? serialized.command : '' })) return;
     if (!serialized.text) return;
 
     const activityAt = Date.now();

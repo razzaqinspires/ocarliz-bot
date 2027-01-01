@@ -87,7 +87,7 @@ export default {
         ].join('\n'), {
           nativeButtons: [{ name: 'single_select', buttonParamsJson: JSON.stringify({
             title: 'Pilih pembayaran',
-            sections: [{ title: 'Metode tersedia', rows: methodRows(order.id, methods) }]
+            sections: [{ title: 'Metode tersedia', highlight_label: 'PAYMENT METHODS · INVOICE', rows: methodRows(order.id, methods) }]
           }) }],
           footer: 'OCARLIZ PREMIUM · SECURE CHECKOUT'
         });

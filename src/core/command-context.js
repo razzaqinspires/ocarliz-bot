@@ -210,10 +210,17 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         if (params.title) fallbackLines.push(params.title);
         for (const section of params.sections || []) {
           if (section.title) fallbackLines.push('▸ ' + section.title + (section.highlight_label ? ' · ' + section.highlight_label : ''));
+          let hiddenSelectionToken = false;
           for (const item of section.rows || []) {
+            const rowId = String(item.id || '');
+            const isOpaqueSelection = /\s--open\s+[A-Za-z0-9_-]{8,}\s*$/.test(rowId);
+            if (isOpaqueSelection) hiddenSelectionToken = true;
             fallbackLines.push('› ' + item.title
               + (item.description ? '\n  ' + item.description : '')
-              + (item.id ? '\n  ID: ' + item.id : ''));
+              + (rowId && !isOpaqueSelection ? '\n  ID: ' + rowId : ''));
+          }
+          if (hiddenSelectionToken) {
+            fallbackLines.push('Pilihan detail memakai token internal yang tidak ditampilkan di pesan teks. Jalankan ulang pencarian dan gunakan tombol daftar saat tersedia.');
           }
         }
       } catch (error) {
@@ -351,10 +358,11 @@ export function buildCarouselButton(button) {
     const url = safeCarouselUrl(button.url);
     if (!url) return null;
     return {
-      name: 'open_webview',
+      name: 'cta_url',
       buttonParamsJson: JSON.stringify({
-        title: text || 'Buka tautan',
-        link: { in_app_webview: true, url }
+        display_text: text || 'Buka tautan',
+        url,
+        merchant_url: url
       })
     };
   }

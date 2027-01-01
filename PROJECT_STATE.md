@@ -1249,3 +1249,32 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions for the exact implementation commit must pass `npm run check` and `npm test` before this change is considered CI-verified.
 - Termux sandbox command acceptance and actual fast-forward pull require user-side runtime verification.
 - No branch was created or deleted. No local files, database, backup, session, `.env`, or credentials were accessed or modified.
+
+
+## Termux regression remediation after main update — 1 January 2027
+
+### Reported verification and root causes
+- The owner reported a Termux `npm test` run on the locally fast-forwarded `main` snapshot `caac1d306efe4d80e8b635eae99228fa7b38f4e3`: 83 test files, 471 tests, 467 passed and 4 failed.
+- Ebot PUBLIC-mode failure: the combined owner-operator identity (`isOwnerActor`, which includes a verified private Ebot self-chat) was passed into the access-mode bypass. That made an Ebot self-chat bypass PUBLIC and continue into user persistence. The access-mode gate must receive only `isConfiguredOwner`; the combined identity remains available for the owner operator context after access is granted.
+- Premium list failure: `.premium buy` did not set the explicit `PAYMENT METHODS · INVOICE` section highlight label expected by the shared native-list contract.
+- Carousel failure: carousel URL buttons used `open_webview`/`link` instead of the repository's `cta_url`/`display_text`/`url`/`merchant_url` contract used by the shared native-flow sender.
+- Search V2 fallback failure: the generic `single_select` text fallback printed every row ID, exposing internal `.gsearchv2 --open <token>` selection tokens.
+
+### Fix applied
+- Split configured-owner authorization from the combined owner-operator identity. Only a configured owner can bypass PUBLIC/SELF access mode. A trusted Ebot self-chat still follows `ebotEnabled` in SELF and remains blocked in PUBLIC except the exact recovery trigger.
+- Add the explicit Premium checkout highlight label.
+- Serialize carousel web links using the existing native-flow `cta_url` structure.
+- Suppress only opaque `--open` selection IDs in text fallbacks, retain ordinary visible command IDs, and explain how to retry an interactive selection. Extend the regression test to check both token privacy and ordinary command fallback.
+
+### Changed files
+- `src/events/message-handler.js`
+- `src/plugins/user/premium.js`
+- `src/core/command-context.js`
+- `test/search-list-v2.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- User-reported baseline: `npm run check` passed 156/156 JavaScript files; `npm test` failed 4 of 471 tests on the Termux checkout. This is a user-provided runtime log, not GitHub Actions.
+- GitHub Actions for the exact fix commit is pending; do not treat the 467/471 baseline or source-branch CI as successful post-fix verification.
+- Termux working tree contains untracked supplied assets and backups. These were not staged, deleted, reset, or otherwise modified. The user's local branch name remains `fix/nexora-local-engine-bootstrap` even though its commit was fast-forwarded to the `main` content; do not assume it is a clean `main` checkout.
+- No `.env`, credential, WhatsApp session/auth state, database, backup, or user media was committed or modified.

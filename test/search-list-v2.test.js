@@ -202,7 +202,10 @@ test('native-flow failure returns a readable list fallback without leaking selec
       nativeButtons: [buildSearchListButton({
         title: 'Pilih hasil',
         sectionTitle: 'HASIL WEB',
-        rows: [{ title: 'Example result', description: 'Ringkasan contoh', id: '.gsearchv2 --open ' + token }]
+        rows: [
+          { title: 'Example result', description: 'Ringkasan contoh', id: '.gsearchv2 --open ' + token },
+          { title: 'Kembali ke menu', description: 'Buka menu utama', id: '.menu' }
+        ]
       })]
     }
   });
@@ -210,4 +213,7 @@ test('native-flow failure returns a readable list fallback without leaking selec
   assert.match(sent[0].content.text, /Example result/);
   assert.match(sent[0].content.text, /Ringkasan contoh/);
   assert.doesNotMatch(sent[0].content.text, new RegExp(token));
+  assert.doesNotMatch(sent[0].content.text, /ID: \.gsearchv2 --open/);
+  assert.match(sent[0].content.text, /ID: \.menu/);
+  assert.match(sent[0].content.text, /token internal yang tidak ditampilkan/);
 });
