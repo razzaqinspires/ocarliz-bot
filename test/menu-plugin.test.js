@@ -21,7 +21,7 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
       config: { prefix: '.', botName: 'Ocarliz BOT', ownerName: 'Owner', timezone: 'Asia/Jakarta' },
       databases: {
         get(name) {
-          if (name === 'owner-config') return { get: () => ({}) };
+          if (name === 'owner-config') return { get: (key, fallback) => key === 'access-mode' ? { mode: 'public', ebotEnabled: true } : {} };
           if (name === 'users') return { get: () => ({ xp: 12, energy: 98, points: 3, warnings: 0 }) };
           if (name === 'economy') return { get: () => ({ coins: 12 }) };
           throw new Error('Unexpected database: ' + name);
@@ -74,4 +74,55 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
   }
   assert.equal(sentOptions.footer, 'OCARLIZ BOT  •  COMMAND DIRECTORY');
   assert.deepEqual(sentOptions.urlButtons, [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }]);
+});
+
+
+test('SELF mode menu is reduced to onboarding commands and exposes the Murid Bot hub', async () => {
+  const plugins = [
+    { name: 'menu', category: 'SYSTEM' },
+    { name: 'help', category: 'SYSTEM' },
+    { name: 'muridbot', category: 'USER' },
+    { name: 'daftarmuridbot', category: 'USER' },
+    { name: 'affiliate', category: 'USER' },
+    { name: 'referral', category: 'USER' },
+    { name: 'profile', category: 'USER' },
+    { name: 'nexoraig', category: 'USER' }
+  ];
+  let sentText = '';
+  let sentOptions = null;
+  const ctx = {
+    senderId: '6281000000000@s.whatsapp.net',
+    senderName: 'Test Member',
+    prefix: '.',
+    isOwner: false,
+    user: { xp: 12, energy: 98, points: 3, warnings: 0 },
+    app: {
+      config: { prefix: '.', botName: 'Ocarliz BOT', ownerName: 'Owner', timezone: 'Asia/Jakarta' },
+      startedAt: Date.now(),
+      databases: {
+        get(name) {
+          if (name === 'owner-config') return { get: (key, fallback) => key === 'access-mode' ? { mode: 'self', ebotEnabled: false } : {} };
+          if (name === 'users') return { get: () => ({ xp: 12, energy: 98, points: 3, warnings: 0 }) };
+          if (name === 'economy') return { get: () => ({ coins: 12 }) };
+          throw new Error('Unexpected database: ' + name);
+        }
+      },
+      registry: { list: () => plugins },
+      weather: { cache: null, async current() { return { location: 'Medan', temperature: 30 }; } },
+      canvas: { async menuBanner() { return Buffer.from('test-image'); } }
+    },
+    async reply(text, options) { sentText = text; sentOptions = options; }
+  };
+
+  await menuPlugin.execute(ctx);
+
+  assert.match(sentText, /\\.muridbot/);
+  assert.match(sentText, /\\.affiliate/);
+  assert.match(sentText, /\\.referral/);
+  assert.doesNotMatch(sentText, /\\.profile|\\.nexoraig/);
+  const params = JSON.parse(sentOptions.nativeButtons[0].buttonParamsJson);
+  assert.equal(params.title, 'Murid Bot Center');
+  assert.deepEqual(params.sections[0].rows.map(row => row.id), [
+    '.muridbot', '.daftarmuridbot', '.affiliate', '.referral'
+  ]);
 });

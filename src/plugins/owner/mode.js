@@ -20,10 +20,10 @@ export default {
       const mode = state.mode === 'public' ? 'PUBLIC' : 'SELF';
       const ebot = state.mode === 'public'
         ? 'NONAKTIF (diblokir oleh mode public)'
-        : state.ebotEnabled === false ? 'NONAKTIF (owner saja)' : 'AKTIF';
+        : state.ebotEnabled === false ? 'NONAKTIF (onboarding publik tetap tersedia)' : 'AKTIF';
       const access = state.mode === 'public'
         ? 'Owner dan semua pengguna; ebot diblokir.'
-        : state.ebotEnabled === false ? 'Hanya owner.' : 'Owner dan ebot.';
+        : state.ebotEnabled === false ? 'Owner dan command onboarding publik.' : 'Owner, ebot, dan command onboarding publik.';
       return [
         '*OCARLIZ ACCESS MODE*',
         'Mode: *' + mode + '*',
@@ -45,8 +45,8 @@ export default {
       const next = { ...current, mode: 'self', updatedAt: Date.now() };
       await db.set('access-mode', next);
       return ctx.reply('Mode SELF diaktifkan. ' + (next.ebotEnabled === false
-        ? 'Hanya owner yang dapat mengakses bot. Aktifkan ebot dengan ' + prefix + 'mode ebot on.'
-        : 'Owner dan ebot dapat mengakses bot.'), {
+        ? 'Akses umum tetap dibatasi; command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate, .referral) tetap tersedia. Aktifkan ebot dengan ' + prefix + 'mode ebot on.'
+        : 'Owner, ebot, dan command onboarding publik dapat mengakses bot.'), {
         quickReplies: next.ebotEnabled === false
           ? [{ text: 'Aktifkan ebot', id: prefix + 'mode ebot on' }, { text: 'Status mode', id: prefix + 'mode status' }]
           : [{ text: 'Matikan ebot', id: prefix + 'mode ebot off' }, { text: 'Status mode', id: prefix + 'mode status' }]
@@ -75,7 +75,7 @@ export default {
       await db.set('access-mode', next);
       return ctx.reply(value === 'on'
         ? 'Akses ebot diaktifkan. Dalam mode SELF, owner dan ebot dapat menggunakan command.'
-        : 'Akses ebot dimatikan. Dalam mode SELF, hanya owner yang dapat menggunakan command.', {
+        : 'Akses ebot dimatikan. Dalam mode SELF, command umum dibatasi untuk owner; command onboarding publik tetap tersedia.', {
         quickReplies: [
           { text: value === 'on' ? 'Matikan ebot' : 'Aktifkan ebot', id: prefix + 'mode ebot ' + (value === 'on' ? 'off' : 'on') },
           { text: 'Status mode', id: prefix + 'mode status' }

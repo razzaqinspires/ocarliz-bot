@@ -1,6 +1,6 @@
 # OCARLIZ BOT — Project State
 
-Last updated: 2026-12-29
+Last updated: 2027-01-01
 Repository: https://github.com/razzaqinspires/ocarliz-bot
 Target branch: fix/nexora-local-engine-bootstrap
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
@@ -1162,3 +1162,31 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Added regression coverage for owner eval success/routing in a group, non-owner denial, group-mute denial, and ignored outgoing `fromMe` group messages.
 - Termux and live WhatsApp group verification remain pending. CI cannot establish the state of the linked runtime.
 - `main`, WhatsApp sessions, databases, backups, local configuration, and secrets were not modified.
+
+
+## Murid Bot Referral and Independent Affiliate Marketing port — 1 January 2027
+
+### Target branch
+- Ported into the existing `fix/nexora-local-engine-bootstrap` branch. No replacement feature branch was created.
+- This is a targeted feature port from the already integrated Murid Bot/Affiliate implementation in `main`; the divergent `main` history was not merged into this NEXORA branch.
+- Existing NEXORA Instagram service, Permission Gate, local engine bootstrap, Owner CLI, player features, menfess, and other branch-specific code were retained.
+
+### Murid Bot registration and student referral
+- Added `MuridBotReferralService`, `.muridbot`, `.daftarmuridbot`, and `.referral`.
+- Student referral is distinct from Affiliate Marketing. A paid and owner-approved Rp40,000 registration can award Rp10,000 student-referral commission; Rp30,000 is allocated to the mentor/program.
+- Registration uses configured payment methods but separate registration invoice databases; it does not grant or extend Premium.
+
+### Independent Affiliate Marketing
+- Added `AffiliateMarketingService` and `.affiliate`. Affiliate enrollment does not require Murid Bot student registration.
+- Adds campaign catalog, CPC/CPA/CPL/CPS models, public `/go/:token` tracking links, click/conversion review, a separate wallet and ledger, and manual withdrawals.
+- Advertiser funding references are normalized and unique across campaigns to prevent duplicate funding entries.
+- CPS sale values and rewards are bounded to safe integer rupiah amounts; new conversions are rejected when the campaign has no remaining funded balance.
+- Owner operations include `.affiliate campaign inspect ID` and private-chat-only `.affiliate withdrawal-detail REQUEST_ID`. Group chats cannot display payout account details.
+- Campaign funding and bank/e-wallet payout remain manual records. No automatic advertiser deposit verification, ad-network postback, or actual bank transfer is implemented.
+
+### Access, web, persistence, and tests
+- SELF mode keeps ordinary commands restricted but explicitly allows onboarding commands and approved aliases.
+- Menu shows the Murid Bot / Referral / Affiliate hub in restricted SELF mode; normal mode retains the existing Player Center.
+- Public Cloudflare tracking bypass is limited to a correctly formatted `/go/<24-hex-token>` path. The private dashboard access gate remains intact.
+- Added separate JSON database namespaces and regression tests for referral, independent affiliate enrollment, campaign funding, conversion settlement, wallet withdrawal, tracking-route isolation, and SELF-mode menu/access.
+- Full target-host verification remains required. This port does not alter NEXORA Instagram session, queue, media, or publication workflows.

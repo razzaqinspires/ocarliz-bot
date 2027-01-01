@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, EBOT_SELF_RECOVERY_TRIGGER, resolveBotIdentity } from '../src/services/access-mode.js';
+import { canAccessInMode, SELF_MODE_PUBLIC_COMMANDS, isEbotSelfMessage, isEbotGroupMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, EBOT_SELF_RECOVERY_TRIGGER, resolveBotIdentity } from '../src/services/access-mode.js';
 
 test('self mode allows owner and explicitly enabled ebot only', () => {
   assert.equal(canAccessInMode({ mode: 'self', isOwner: true }), true);
@@ -122,4 +122,16 @@ test('bot identity never returns LID as canonical sender when PN is unavailable'
     senderPn: null,
     senderAlternate: '123456789012345@lid'
   });
+});
+
+
+test('SELF mode exposes only the explicit Murid Bot onboarding command allowlist', () => {
+  for (const command of ['menu', 'help', 'muridbot', 'daftarmuridbot', 'affiliate', 'referral']) {
+    assert.equal(canAccessInMode({ mode: 'self', command }), true, command + ' should be accessible');
+    assert.equal(SELF_MODE_PUBLIC_COMMANDS.has(command), true);
+  }
+  for (const command of ['profile', 'store', 'premium', 'nexoraig', 'dashboard', 'affiliate campaign create']) {
+    assert.equal(canAccessInMode({ mode: 'self', command }), false, command + ' should remain restricted');
+  }
+  assert.equal(canAccessInMode({ mode: 'self', command: 'affiliate', isEbot: true, ebotEnabled: false }), false);
 });

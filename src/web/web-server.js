@@ -19,6 +19,11 @@ export function isLoopbackRequest(req) {
   return loopback && !arrivedThroughCloudflare;
 }
 
+export function isPublicAffiliateTrackingPath(pathname) {
+  return /^\\/go\\/[a-f0-9]{24}$/i.test(String(pathname || ''));
+}
+
+
 function cookieValue(header, name) {
   const entry = String(header || '').split(';').map(part => part.trim()).find(part => part.startsWith(name + '='));
   if (!entry) return '';
@@ -54,6 +59,9 @@ export class WebServer {
     if (!tunnel?.enabled) return next();
     if (!tunnel.isReady || !tunnel.accessToken || !tunnel.accessPrefix) return res.status(503).type('text/plain').send('OCARLIZ dashboard is temporarily unavailable while its secure tunnel reconnects.');
 
+    // Affiliate tracking redirects are public but never expose or set the dashboard access cookie.
+    if (isPublicAffiliateTrackingPath(req.path)) return next();
+
     const prefix = tunnel.accessPrefix;
     const requestPath = req.path;
     if (requestPath === prefix || requestPath.startsWith(prefix + '/')) {
@@ -85,6 +93,30 @@ export class WebServer {
     server.use((req, res, next) => this.#rateLimit(req, res, next));
     server.use((req, res, next) => this.#protectQuickTunnel(req, res, next));
     server.use(express.json({ limit: '32kb' }));
+    server.get('/go/:token', async (req, res) => {
+      const token = String(req.params.token || '').toLowerCase();
+      if (!/^[a-f0-9]{24}$/.test(token)) return res.status(404).end();
+      const cloudflareAddress = String(req.headers['cf-connecting-ip'] || '').trim();
+      const forwardedAddress = this.app.cloudflareTunnel?.enabled && isIP(cloudflareAddress)
+        ? cloudflareAddress
+        : '';
+      const remoteAddress = forwardedAddress || String(req.socket?.remoteAddress || 'unknown');
+      try {
+        const result = await this.app.affiliateMarketing.trackClick(token, {
+          remoteAddress,
+          userAgent: String(req.headers['user-agent'] || '')
+        });
+        if (!result.ok) return res.status(404).type('text/plain').send('Promotion link is unavailable.');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        return res.redirect(302, result.destination);
+      } catch (error) {
+        this.app.logger.warn({ err: error, token }, 'Affiliate tracking redirect failed');
+        return res.status(503).type('text/plain').send('Promotion service is temporarily unavailable.');
+      }
+    });
+
     server.get('/fizzo', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'fizzo.html')));
     server.get('/group-tools', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'group-tools.html')));
     server.get('/rpg', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'rpg.html')));

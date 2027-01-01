@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { getProgression } from '../../systems/progression/index.js';
 import { getLocalClock, formatDuration } from '../../utils/text.js';
+import { SELF_MODE_PUBLIC_COMMANDS } from '../../services/access-mode.js';
 
 const CATEGORY_ORDER = [
   'GAME',
@@ -59,7 +60,10 @@ export default {
   complexity: 2,
 
   async execute(ctx) {
-    const ownerConfig = ctx.app.databases.get('owner-config').get('global', {});
+    const ownerConfigDb = ctx.app.databases.get('owner-config');
+    const ownerConfig = ownerConfigDb.get('global', {});
+    const accessMode = ownerConfigDb.get('access-mode', { mode: 'self', ebotEnabled: true });
+    const selfRestricted = !ctx.isOwner && accessMode.mode !== 'public';
     const hiddenCommands = Array.isArray(ownerConfig.hiddenCommands) ? ownerConfig.hiddenCommands : [];
     const visibleCommands = Array.isArray(ownerConfig.visibleCommands) ? ownerConfig.visibleCommands : [];
 
@@ -69,6 +73,7 @@ export default {
     }).filter(plugin =>
       !hiddenCommands.includes(plugin.name)
       && (!plugin.hidden || visibleCommands.includes(plugin.name))
+      && (!selfRestricted || SELF_MODE_PUBLIC_COMMANDS.has(plugin.name))
     );
 
     const prefix = ctx.prefix || ctx.app.config.prefix || '.';
@@ -191,42 +196,38 @@ export default {
       ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
-    // Classic WhatsApp message: one image banner with the complete text directory
-    // and one focused Player Center native-flow list.
+    // Keep the Player Center for normal mode. In SELF mode the menu becomes
+    // the onboarding hub for the explicitly allowlisted commands.
+    const quickAccessRows = selfRestricted
+      ? [
+          { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
+          { title: 'Pendaftaran Murid Bot', description: 'Buat invoice pendaftaran Rp40.000', id: prefix + 'daftarmuridbot' },
+          { title: 'Affiliate Marketing', description: 'Katalog promosi, tracking link, dan wallet', id: prefix + 'affiliate' },
+          { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
+        ]
+      : [
+          { header: 'STORE · GAME COSMETICS', title: 'Store Game', description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.', id: prefix + 'store' },
+          { header: 'PREMIUM · MEMBERSHIP', title: 'Premium & Membership', description: 'Lihat status, benefit, masa aktif, dan pilihan upgrade premium.', id: prefix + 'premium' },
+          { header: 'RPG · GAME WORLD', title: 'RPG World', description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.', id: prefix + 'rpg' }
+        ];
     const quickAccess = {
       nativeButtons: [{
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
-          title: 'Player Center',
+          title: selfRestricted ? 'Murid Bot Center' : 'Player Center',
           sections: [{
-            title: '01 · PLAYER CENTER',
-            highlight_label: 'THREE CORE DESTINATIONS',
-            rows: [
-              {
-                header: 'STORE · GAME COSMETICS',
-                title: 'Store Game',
-                description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.',
-                id: '.store'
-              },
-              {
-                header: 'PREMIUM · MEMBERSHIP',
-                title: 'Premium & Membership',
-                description: 'Lihat status, benefit, masa aktif, dan pilihan upgrade premium.',
-                id: '.premium'
-              },
-              {
-                header: 'RPG · GAME WORLD',
-                title: 'RPG World',
-                description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.',
-                id: '.rpg'
-              }
-            ]
+            title: selfRestricted ? 'Informasi pendaftaran' : '01 · PLAYER CENTER',
+            highlight_label: selfRestricted ? 'MURID BOT & AFFILIATE' : 'THREE CORE DESTINATIONS',
+            rows: quickAccessRows
           }]
         })
       }]
     };
     await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess,
-      urlButtons: [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }]
+      urlButtons: selfRestricted
+        ? (ctx.commandUrl ? [{ text: 'Website Command Menu', url: ctx.commandUrl }] : [])
+        : [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }],
+      ...(selfRestricted ? { quickReplies: [{ text: 'Program Murid Bot', id: prefix + 'muridbot' }] } : {})
     });
   }
 };
