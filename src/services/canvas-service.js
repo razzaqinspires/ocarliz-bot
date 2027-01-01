@@ -1,5 +1,5 @@
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatBytes } from '../utils/text.js';
@@ -13,6 +13,8 @@ const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
 const FIZZO_LIST_SHELL = path.join(ROOT, 'fizzo', 'fizzo-list-shell.svg');
 const FIZZO_LIBRARY_SHELL = path.join(ROOT, 'fizzo', 'fizzo-library-shell.svg');
 const FIZZO_LIBRARY_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-library-elements.svg');
+const FIZZO_LIBRARY_COORDINATES = path.join(ROOT, 'fizzo', 'fizzo-library-coordinates.json');
+const FIZZO_LIBRARY_LAYOUT = JSON.parse(readFileSync(FIZZO_LIBRARY_COORDINATES, 'utf8'));
 const GROUP_TOOLS_SHELL = path.join(ROOT, 'group-tools', 'group-tools-shell.svg');
 const GROUP_TOOLS_ELEMENTS = path.join(ROOT, 'group-tools', 'group-tools-elements.svg');
 let questElementSheetPromise;
@@ -446,19 +448,62 @@ export class CanvasService {
       gradient.addColorStop(0, '#080f2b');
       gradient.addColorStop(.55, '#11153a');
       gradient.addColorStop(1, '#241735');
-      ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
     }
     const fit = (value, font, maxWidth) => {
-      let output = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      const chars = Array.from(String(value ?? '').replace(/[\\r\\n]+/g, ' ').trim());
       ctx.font = font;
-      while (output.length > 1 && ctx.measureText(output).width > maxWidth) output = output.slice(0, -2).trimEnd() + '…';
+      let output = chars.join('');
+      while (chars.length > 1 && ctx.measureText(output).width > maxWidth) {
+        chars.pop();
+        output = chars.join('').trimEnd() + '…';
+      }
       return output;
     };
-    const draw = (value, x, y, font, color, maxWidth = 800) => {
-      ctx.save(); ctx.font = font; ctx.fillStyle = color;
-      ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5;
-      ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
+    const draw = (value, x, y, font, color, maxWidth = 800, align = 'left') => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(0,0,0,.42)';
+      ctx.shadowBlur = 3;
+      ctx.fillText(fit(value, font, maxWidth), x, y);
+      ctx.restore();
     };
+    const wrap = (value, font, maxWidth, maxLines = 3) => {
+      ctx.font = font;
+      const words = String(value || '').replace(/[\\r\\n]+/g, ' ').split(/\\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      for (const word of words) {
+        const next = line ? line + ' ' + word : word;
+        if (ctx.measureText(next).width <= maxWidth) line = next;
+        else {
+          if (line) lines.push(line);
+          line = word;
+          if (lines.length >= maxLines) break;
+        }
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+        lines[maxLines - 1] = fit(lines[maxLines - 1] + '…', font, maxWidth);
+      }
+      return lines;
+    };
+    const roundedPanel = (x, y, w, h, radius = 22) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fillStyle = 'rgba(5, 17, 39, .985)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(211, 173, 109, .82)';
+      ctx.stroke();
+      ctx.restore();
+    };
+
     const title = String(payload.title || 'FIZZO LIST');
     const bookId = String(payload.bookId || '');
     const items = Array.isArray(payload.items) ? payload.items.slice(0, 6) : [];
@@ -471,46 +516,100 @@ export class CanvasService {
             : mode === 'copy' ? 'CHAPTER ID READY'
               : mode === 'action' ? 'CHAPTER ACTION CENTER'
                 : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY';
-    draw(modeHeading, 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
-    draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
-    draw(libraryMode ? String(payload.subtitle || (mode === 'search' ? 'PUBLIC SHARE PAGE INDEX' : '21 CURATED TITLES · 7 NOVEL CATEGORIES')) : 'BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
-    draw(libraryMode
-      ? 'PAGE ' + page + (payload.hasNext ? ' · MORE RESULTS' : ' / ' + pageCount)
-      : 'PAGE ' + page + ' / ' + pageCount,
-    1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 170);
-    let elementSheet = null;
+
     if (libraryMode) {
+      const layout = FIZZO_LIBRARY_LAYOUT;
+      const header = layout.header;
+      const rows = layout.rows;
+      const footer = layout.footer;
+      const subtitle = String(payload.subtitle || (mode === 'search'
+        ? 'PUBLIC SHARE PAGE INDEX'
+        : '21 CURATED TITLES · 7 NOVEL CATEGORIES'));
+      draw(modeHeading, header.left, header.headingBaseline,
+        'bold 23px OcarlizSans, Arial, sans-serif', '#f4d7a0', header.maxWidth);
+      draw(title, header.left, header.titleBaseline,
+        'bold 19px OcarlizSans, Arial, sans-serif', '#fff7e9', header.maxWidth);
+      draw(subtitle, header.left, header.subtitleBaseline,
+        'bold 13px OcarlizSans, Arial, sans-serif', '#d5b879', header.maxWidth);
+      draw('PAGE ' + page + (payload.hasNext ? ' / MORE' : ' / ' + pageCount),
+        header.pageRight, header.pageBaseline,
+        'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', header.pageMaxWidth, 'right');
+
+      let elementSheet = null;
       try { elementSheet = await loadImage(FIZZO_LIBRARY_ELEMENTS); } catch {}
-    }
-    items.forEach((item, index) => {
-      const y = (libraryMode ? 255 : 225) + index * (libraryMode ? 88 : 90);
-      if (libraryMode) {
-        const iconIndex = Math.max(0, Math.min(6, Number(item.iconIndex) || 0));
-        if (elementSheet) {
-          ctx.drawImage(elementSheet, iconIndex * 128, 0, 128, 128, 615, y - 10, 46, 46);
-        }
-        const isBook = mode === 'curated' || mode === 'search' || mode === 'catalog';
-        const itemLabel = String(item.title || (isBook ? 'Novel Fizzo' : 'Category'))
-          .replace(/[\\r\\n]+/g, ' ').trim();
-        const idLabel = isBook
-          ? 'BOOK ID  ' + String(item.itemId || '')
-          : String(item.itemId || item.subtitle || '');
-        draw(itemLabel, 680, y + 17, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 760);
-        draw(idLabel, 680, y + 42, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 760);
-        if (item.subtitle && isBook) {
-          draw(item.subtitle, 680, y + 62, '11px OcarlizSans, Arial, sans-serif', '#9eb3c9', 760);
-        }
+      if (!items.length) {
+        const empty = layout.empty;
+        roundedPanel(empty.left, empty.top, empty.width, empty.height, 20);
+        draw(payload.emptyTitle || 'NO PUBLIC RESULTS', empty.centerX, empty.titleBaseline,
+          'bold 23px OcarlizSans, Arial, sans-serif', '#f4d7a0', empty.textWidth, 'center');
+        const messageLines = wrap(
+          payload.emptyMessage || 'Tidak ada hasil publik yang dapat ditampilkan pada halaman ini.',
+          '16px OcarlizSans, Arial, sans-serif',
+          empty.textWidth,
+          empty.maxMessageLines
+        );
+        messageLines.forEach((line, index) => draw(line, empty.centerX,
+          empty.messageBaseline + index * empty.lineHeight,
+          '16px OcarlizSans, Arial, sans-serif', '#d7e1ec', empty.textWidth, 'center'));
+        draw(payload.emptyHint || 'BROWSE THE CURATED LIBRARY · .fizzo catalog',
+          empty.centerX, empty.hintBaseline,
+          'bold 12px OcarlizSans, Arial, sans-serif', '#d8b875', empty.textWidth, 'center');
       } else {
+        items.forEach((item, index) => {
+          const y = rows.top + index * rows.step;
+          const iconIndex = Math.max(0, Math.min(6, Number(item.iconIndex) || 0));
+          if (elementSheet) {
+            ctx.drawImage(elementSheet, iconIndex * 128, 0, 128, 128,
+              rows.iconX, y + rows.iconOffsetY, rows.iconSize, rows.iconSize);
+          }
+          const isBook = mode === 'curated' || mode === 'search' || mode === 'catalog';
+          const itemLabel = String(item.title || (isBook ? 'Novel Fizzo' : 'Category'))
+            .replace(/[\\r\\n]+/g, ' ').trim();
+          const idLabel = isBook
+            ? 'BOOK ID  ' + String(item.itemId || '')
+            : String(item.itemId || item.subtitle || '');
+          draw(itemLabel, rows.textX, y + rows.titleBaselineOffset,
+            'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', rows.textMaxWidth);
+          draw(idLabel, rows.textX, y + rows.metaBaselineOffset,
+            '13px OcarlizSans, Arial, sans-serif', '#d6bd91', rows.textMaxWidth);
+          if (item.subtitle && isBook) {
+            draw(item.subtitle, rows.textX, y + rows.subtitleBaselineOffset,
+              '11px OcarlizSans, Arial, sans-serif', '#aebfd1', rows.textMaxWidth);
+          }
+        });
+      }
+      draw('SELECT A ROW IN WHATSAPP TO OPEN THE CATEGORY OR COPY A BOOK ID',
+        footer.left, footer.hintBaseline,
+        'bold 12px OcarlizSans, Arial, sans-serif', '#d9bf8f', footer.maxWidth);
+      draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  PUBLIC BOOK DIRECTORY',
+        footer.left, footer.brandBaseline,
+        'bold 11px OcarlizSans, Arial, sans-serif', '#c5a875', footer.maxWidth);
+    } else {
+      draw(modeHeading, 625, 177, 'bold 22px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
+      draw(title, 625, 207, 'bold 18px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
+      draw('BOOK ID  ' + bookId, 625, 232, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
+      draw('PAGE ' + page + ' / ' + pageCount, 1390, 207,
+        'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 170, 'right');
+      items.forEach((item, index) => {
+        const y = 225 + index * 90;
         const itemLabel = mode === 'catalog'
           ? 'BOOK ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Novel Fizzo')
           : 'CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter');
         const idLabel = (mode === 'catalog' ? 'BOOK ID  ' : 'ID  ') + String(item.itemId || '');
         draw(itemLabel, 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
         draw(idLabel, 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
-      }
-    });
-    draw(libraryMode ? 'SELECT A ROW IN WHATSAPP TO OPEN THE CATEGORY OR COPY A BOOK ID' : mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : mode === 'action' ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID' : mode === 'open' ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO' : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
-    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  PUBLIC BOOK DIRECTORY', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
+      });
+      draw(mode === 'copy' && items[0]?.itemId
+        ? 'READY TO COPY  ·  ' + items[0].itemId
+        : mode === 'action'
+          ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID'
+          : mode === 'open'
+            ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO'
+            : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS',
+        625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
+      draw('OCARLIZ BOT  ·  FIZZO NOVEL', 625, 850,
+        'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
+    }
     return canvas.toBuffer('image/png');
   }
   async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {

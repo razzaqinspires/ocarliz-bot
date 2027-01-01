@@ -1,5 +1,7 @@
+import https from 'node:https';
 const DDG_HTML_URL = 'https://html.duckduckgo.com/html/';
 const DDG_LITE_URL = 'https://lite.duckduckgo.com/lite/';
+const BING_RSS_URL = 'https://www.bing.com/search';
 const MAX_ALLOWED_PAGES = 5;
 const MAX_RESPONSE_BYTES = 1_500_000;
 const MAX_ITEMS = 60;
@@ -144,9 +146,19 @@ export function unwrapRedirectUrl(rawHref) {
       : trimmed;
   try {
     const parsed = new URL(normalized);
-    if (['duckduckgo.com', 'www.duckduckgo.com', 'html.duckduckgo.com', 'lite.duckduckgo.com'].includes(parsed.hostname.toLowerCase())) {
+    const host = parsed.hostname.toLowerCase();
+    if (['duckduckgo.com', 'www.duckduckgo.com', 'html.duckduckgo.com', 'lite.duckduckgo.com'].includes(host)) {
       const target = parsed.searchParams.get('uddg') || parsed.searchParams.get('url');
       return target ? decodeURIComponentSafe(target) : '';
+    }
+    if ((host === 'bing.com' || host.endsWith('.bing.com')) && parsed.pathname === '/ck/a') {
+      const encoded = parsed.searchParams.get('u') || '';
+      if (encoded.startsWith('a1')) {
+        try {
+          const target = Buffer.from(encoded.slice(2), 'base64url').toString('utf8');
+          return /^https:\/\//i.test(target) ? target : '';
+        } catch { return ''; }
+      }
     }
     return parsed.toString();
   } catch {
@@ -383,6 +395,142 @@ async function fetchSearchPage(url, {
   return { status: response.status, ok: response.ok, html, url: response.url || url, headers: response.headers };
 }
 
+
+function requestBingRss(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const target = new URL(url);
+  if (target.protocol !== 'https:' || target.hostname !== 'www.bing.com' || target.pathname !== '/search') {
+    return Promise.reject(new Error('Bing RSS request target is not allowlisted.'));
+  }
+  return new Promise((resolve, reject) => {
+    const request = https.get(target, {
+      headers: {
+        ...DEFAULT_HEADERS,
+        accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
+        referer: 'https://www.bing.com/'
+      }
+    }, response => {
+      const chunks = [];
+      let size = 0;
+      response.on('data', chunk => {
+        size += chunk.length;
+        if (size > MAX_RESPONSE_BYTES) {
+          request.destroy(new Error('Bing RSS response exceeded the size limit.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('error', reject);
+      response.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        const headers = response.headers || {};
+        resolve({
+          status: Number(response.statusCode) || 502,
+          ok: Number(response.statusCode) >= 200 && Number(response.statusCode) < 300,
+          url: target.toString(),
+          headers: { get: name => headers[String(name).toLowerCase()] ?? null },
+          async text() { return body; }
+        });
+      });
+    });
+    request.setTimeout(timeoutMs, () => {
+      const error = new Error('Bing RSS request timed out.');
+      error.code = 'FIZZO_BING_TIMEOUT';
+      request.destroy(error);
+    });
+    request.on('error', reject);
+  });
+}
+
+function readXmlTag(source, name) {
+  const pattern = new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i');
+  const match = String(source || '').match(pattern);
+  if (!match) return '';
+  const content = match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1');
+  return normalizeText(content, 500);
+}
+
+function parseBingRssResults(xml, rawQuery, searchQuery) {
+  const items = [];
+  const blocks = String(xml || '').match(/<item\\b[^>]*>[\\s\\S]*?<\\/item>/gi) || [];
+  for (const block of blocks) {
+    const title = cleanTitle(readXmlTag(block, 'title'));
+    const link = readXmlTag(block, 'link');
+    const description = readXmlTag(block, 'description');
+    const candidates = [link, ...(description.match(/https?:\\/\\/[^\\s<>"']+/gi) || [])];
+    const bookId = candidates.map(extractBookId).find(Boolean);
+    if (!bookId || !title) continue;
+    items.push({
+      bookId, title, author: null,
+      description: normalizeText(description.replace(/https?:\\/\\/[^\\s<>"']+/gi, ''), 240),
+      coverUrl: null,
+      url: 'https://www.fizzo.org/page/share/?bid=' + bookId,
+      status: 200,
+      needsJsRendering: false,
+      source: 'bing-rss',
+      matchedQueries: [rawQuery],
+      searchQuery,
+      error: null,
+      scrapedAt: new Date().toISOString()
+    });
+  }
+  return uniqueByBookId(items);
+}
+
+async function runBingRssProvider(rawQuery, options, dependencies) {
+  const { bingFetchImpl, now } = dependencies;
+  const searchQuery = buildSearchQuery(rawQuery, { exact: Boolean(options.exact), scope: options.scope || 'share' });
+  const url = new URL(BING_RSS_URL);
+  url.searchParams.set('q', searchQuery);
+  url.searchParams.set('format', 'rss');
+  url.searchParams.set('setlang', 'id');
+  url.searchParams.set('cc', 'ID');
+  url.searchParams.set('count', '20');
+  try {
+    const response = await bingFetchImpl(url.toString(), { timeoutMs: options.timeoutMs || DEFAULT_TIMEOUT_MS });
+    const status = Number(response?.status) || 0;
+    if ([202, 403, 429].includes(status)) {
+      const retryAfter = parseRetryAfter(response.headers?.get?.('retry-after'), now());
+      return {
+        provider: 'bing-rss', query: rawQuery, searchQuery, items: [], skippedNoId: 0, blocked: true,
+        error: 'Bing RSS membatasi permintaan (HTTP ' + status + ').'
+          + (retryAfter ? ' Coba lagi setelah ' + Math.ceil(retryAfter / 1000) + ' detik.' : ''),
+        fetchedPages: 1, hasNextPage: false
+      };
+    }
+    if (!response?.ok && status !== 200) {
+      return {
+        provider: 'bing-rss', query: rawQuery, searchQuery, items: [], skippedNoId: 0, blocked: false,
+        error: 'Bing RSS gagal (HTTP ' + (status || 'unknown') + ').', fetchedPages: 1, hasNextPage: false
+      };
+    }
+    const xml = typeof response.text === 'function'
+      ? await response.text()
+      : String(response.body || response.html || '');
+    if (Buffer.byteLength(xml, 'utf8') > MAX_RESPONSE_BYTES) throw new Error('Bing RSS response exceeded the size limit.');
+    if (/captcha|unusual traffic|verify you are human/i.test(xml)) {
+      return {
+        provider: 'bing-rss', query: rawQuery, searchQuery, items: [], skippedNoId: 0, blocked: true,
+        error: 'Bing RSS meminta verifikasi anti-bot. Pencarian dihentikan.',
+        fetchedPages: 1, hasNextPage: false
+      };
+    }
+    const items = parseBingRssResults(xml, rawQuery, searchQuery);
+    return {
+      provider: 'bing-rss', query: rawQuery, searchQuery, items, skippedNoId: 0, blocked: false,
+      error: items.length ? null : 'Bing RSS tidak mengembalikan halaman share Fizzo dengan Book ID valid.',
+      fetchedPages: 1, hasNextPage: false
+    };
+  } catch (cause) {
+    const message = String(cause?.message || cause).slice(0, 180);
+    const code = cause?.code || cause?.cause?.code || '';
+    return {
+      provider: 'bing-rss', query: rawQuery, searchQuery, items: [], skippedNoId: 0, blocked: false,
+      error: code && !message.includes(code) ? message + ' (' + code + ')' : message,
+      fetchedPages: 0, hasNextPage: false
+    };
+  }
+}
+
 async function runDdgProvider(providerName, rawQuery, options, dependencies) {
   const { fetchImpl, sleepImpl, now } = dependencies;
   const {
@@ -420,7 +568,9 @@ async function runDdgProvider(providerName, rawQuery, options, dependencies) {
         });
       } else break;
     } catch (cause) {
-      error = String(cause?.message || cause).slice(0, 240);
+      const message = String(cause?.message || cause).slice(0, 180);
+      const code = cause?.code || cause?.cause?.code || '';
+      error = code && !message.includes(code) ? message + ' (' + code + ')' : message;
       break;
     }
 
@@ -472,10 +622,12 @@ export class FizzoPublicIndexService {
     fetchImpl = globalThis.fetch,
     sleepImpl = sleep,
     now = () => Date.now(),
-    timeoutMs = DEFAULT_TIMEOUT_MS
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    bingFetchImpl = requestBingRss
   } = {}) {
     if (typeof fetchImpl !== 'function') throw new TypeError('Node Fetch API is required.');
-    this.dependencies = { fetchImpl, sleepImpl, now };
+    if (typeof bingFetchImpl !== 'function') throw new TypeError('Bing RSS fetch implementation must be a function.');
+    this.dependencies = { fetchImpl, sleepImpl, now, bingFetchImpl };
     this.timeoutMs = Math.max(1000, Math.min(30_000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS));
   }
 
@@ -496,7 +648,7 @@ export class FizzoPublicIndexService {
     }
     const pages = Math.max(1, Math.min(MAX_ALLOWED_PAGES, Math.trunc(Number(options.pages) || 1)));
     const provider = options.provider || 'auto';
-    if (!['auto', 'ddg-html', 'ddg-lite'].includes(provider)) throw new Error('Provider DDG tidak dikenal.');
+    if (!['auto', 'ddg-html', 'ddg-lite', 'bing-rss'].includes(provider)) throw new Error('Provider Fizzo tidak dikenal.');
     const config = {
       pages,
       delayMs: options.delayMs,
@@ -504,6 +656,7 @@ export class FizzoPublicIndexService {
       exact: Boolean(options.exact),
       scope: options.scope === 'all' ? 'all' : 'share'
     };
+    if (provider === 'bing-rss') return runBingRssProvider(normalized, config, this.dependencies);
     if (provider !== 'auto') return runDdgProvider(provider, normalized, config, this.dependencies);
 
     const primary = await runDdgProvider('ddg-html', normalized, config, this.dependencies);
@@ -512,16 +665,22 @@ export class FizzoPublicIndexService {
     if (primary.blocked) return primary;
     if (primary.items.length > 0) return primary;
     const fallback = await runDdgProvider('ddg-lite', normalized, config, this.dependencies);
-    if (fallback.items.length > 0 || (!fallback.blocked && !fallback.error)) {
-      return {
-        ...fallback,
-        fallbackFrom: primary.error || (primary.blocked ? 'ddg-html dibatasi' : 'ddg-html tidak menemukan Book ID valid')
-      };
+    if (fallback.blocked) {
+      return { ...fallback, error: [primary.error, fallback.error].filter(Boolean).join(' | '), blocked: true };
+    }
+    if (fallback.items.length > 0 || !fallback.error) {
+      return { ...fallback, fallbackFrom: primary.error || 'ddg-html tidak menemukan Book ID valid' };
+    }
+    // Bing RSS is a separate public index transport. It is used only after
+    // ordinary network/empty failures; never after DDG rate limits or CAPTCHA.
+    const bing = await runBingRssProvider(normalized, config, this.dependencies);
+    if (bing.items.length > 0 || bing.blocked) {
+      return { ...bing, fallbackFrom: [primary.error, fallback.error].filter(Boolean).join(' | ') };
     }
     return {
-      ...fallback,
-      error: [primary.error, fallback.error].filter(Boolean).join(' | '),
-      blocked: primary.blocked || fallback.blocked
+      ...bing,
+      error: [primary.error, fallback.error, bing.error].filter(Boolean).join(' | '),
+      blocked: false
     };
   }
 

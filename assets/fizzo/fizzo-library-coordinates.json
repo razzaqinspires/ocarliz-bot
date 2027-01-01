@@ -1,0 +1,63 @@
+{
+  "canvas": {
+    "width": 1600,
+    "height": 900
+  },
+  "panel": {
+    "left": 520,
+    "top": 138,
+    "width": 1060,
+    "height": 740,
+    "innerLeft": 536,
+    "innerTop": 155
+  },
+  "header": {
+    "left": 600,
+    "top": 158,
+    "headingBaseline": 185,
+    "titleBaseline": 214,
+    "subtitleBaseline": 240,
+    "maxWidth": 790,
+    "pageRight": 1490,
+    "pageBaseline": 214,
+    "pageMaxWidth": 180,
+    "dividerY": 264
+  },
+  "rows": {
+    "left": 560,
+    "top": 286,
+    "width": 950,
+    "height": 68,
+    "gap": 12,
+    "step": 80,
+    "count": 6,
+    "iconX": 590,
+    "iconOffsetY": 11,
+    "iconSize": 44,
+    "textX": 650,
+    "titleBaselineOffset": 28,
+    "metaBaselineOffset": 49,
+    "subtitleBaselineOffset": 63,
+    "textMaxWidth": 825
+  },
+  "empty": {
+    "left": 575,
+    "top": 286,
+    "width": 940,
+    "height": 468,
+    "centerX": 1045,
+    "titleBaseline": 485,
+    "messageBaseline": 518,
+    "lineHeight": 24,
+    "maxMessageLines": 3,
+    "hintBaseline": 625,
+    "textWidth": 820
+  },
+  "footer": {
+    "left": 600,
+    "dividerY": 772,
+    "hintBaseline": 808,
+    "brandBaseline": 832,
+    "maxWidth": 880
+  }
+}

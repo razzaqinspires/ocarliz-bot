@@ -1279,3 +1279,38 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - The success is repository CI evidence; the user's Termux test run still needs to be repeated after pulling and restarting the updated bot.
 - Termux working tree contains untracked supplied assets and backups. These were not staged, deleted, reset, or otherwise modified. The user's local branch name remains `fix/nexora-local-engine-bootstrap` even though its commit was fast-forwarded to the `main` content; do not assume it is a clean `main` checkout.
 - No `.env`, credential, WhatsApp session/auth state, database, backup, or user media was committed or modified.
+
+
+## Fizzo Library renderer and public discovery reliability — 1 January 2027
+
+### Visual root cause and implementation
+- Fizzo library list text was drawn at fixed baselines with the mode heading at y=157, nearly coincident with the SVG shell's top frame at y=144. Heading, page label, row text, and footer did not share a documented content grid.
+- Rebuilt `assets/fizzo/fizzo-library-shell.svg` as a blank 1600×900 shell aligned to separate header, six-row, empty-state, and footer regions.
+- Added `assets/fizzo/fizzo-library-coordinates.json` and made `CanvasService.fizzoNovelListCard` consume that map. The header now sits within the panel; row icons, title, Book ID/meta, optional subtitle, and footer use fixed offsets with bounded text fitting.
+- Empty public search no longer renders six unexplained empty slots. The canvas displays a centered status card identifying provider-unavailable, rate-limited, or genuine no-match states. The regular chapter/list shell is retained for non-library modes.
+- Generated a matching blank visual concept at 1600×900 and reconstructed the committed shell as editable SVG vectors; the coordinate map is the renderer's source of truth.
+
+### Public search fetch diagnosis and fix
+- The user's Termux output reported `fetch failed | fetch failed` from the DDG HTML/Lite sources.
+- Existing public discovery already queried Google, DuckDuckGo, and Bing, but `normalizeFizzoShareUrl` did not decode Bing's `bing.com/ck/a?u=a1...` result redirect. Valid Fizzo share results from Bing could therefore be discarded.
+- Added safe Bing redirect decoding in both candidate normalization paths.
+- Added a dedicated Bing RSS fallback using Node's native HTTPS client after ordinary DDG network/empty failures. It enforces an allowlisted `www.bing.com/search` target, response-size bounds, HTTPS, numeric Book ID extraction, and canonical Fizzo share domain validation.
+- Auto mode still stops on explicit provider rate-limit/CAPTCHA responses; it does not attempt to bypass anti-bot challenges. `--provider bing-rss` is available for an explicit retry.
+- Fizzo search replies now distinguish unavailable providers from a genuine no-match result and show the provider failure summary. The empty-state Canvas receives the matching status and hint.
+
+### Changed files
+- `src/providers/fizzo-novel/public-index/index.js`
+- `src/plugins/user/fizzo.js`
+- `src/services/canvas-service.js`
+- `assets/fizzo/fizzo-library-shell.svg`
+- `assets/fizzo/fizzo-library-coordinates.json`
+- `test/fizzo-public-index.test.js`
+- `test/fizzo-command.test.js`
+- `test/fizzo-canvas.test.js`
+- `PROJECT_STATE.md`
+
+### Verification boundary
+- Regression tests added for Bing redirect decoding, Bing RSS parsing, auto fallback after ordinary network errors, refusal to switch provider after DDG rate-limit/CAPTCHA, explicit `--provider bing-rss`, unavailable-provider reporting, coordinate-map geometry, and empty-search Canvas rendering.
+- GitHub Actions for the exact implementation commit must pass `npm run check` and `npm test` before claiming the repository-side fix passed CI.
+- Bing RSS is a separate provider and still requires live Termux verification. If Bing also cannot be reached from the device network, the UI now reports provider unavailability rather than asserting that no Fizzo title exists.
+- No `.env`, credentials, WhatsApp session/auth state, runtime databases, backups, or user media were modified.

@@ -156,8 +156,8 @@ export function parseFizzoCommandArgs(args = []) {
     }
     if (lower === '--provider' || lower.startsWith('--provider=')) {
       provider = token.includes('=') ? token.slice(token.indexOf('=') + 1).toLowerCase() : String(tokens[++index] || '').toLowerCase();
-      if (!['auto', 'google', 'ddg', 'bing', 'ddg-html', 'ddg-lite'].includes(provider)) {
-        error = 'Provider harus auto, google, ddg, bing, ddg-html, atau ddg-lite.';
+      if (!['auto', 'google', 'ddg', 'bing', 'ddg-html', 'ddg-lite', 'bing-rss'].includes(provider)) {
+        error = 'Provider harus auto, google, ddg, bing, ddg-html, ddg-lite, atau bing-rss.';
         break;
       }
       continue;
@@ -281,7 +281,7 @@ function menuButton() {
     },
     {
       title: '02 · PUBLIC DISCOVERY',
-      highlight_label: 'DDG HTML · DDG LITE · WEB INDEX',
+      highlight_label: 'GOOGLE · BING · DDG · BING RSS',
       rows: [
         { header: 'SEARCH · TITLE / GENRE', title: 'Search public Fizzo pages', description: 'Cari judul atau tema novel dan kumpulkan Book ID dari halaman share yang ditemukan.', id: '.fizzo search' }
       ]
@@ -496,6 +496,16 @@ function normalizeFizzoShareUrl(value, depth = 0) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
 
   const host = url.hostname.toLowerCase();
+  if ((host === 'bing.com' || host.endsWith('.bing.com')) && url.pathname === '/ck/a') {
+    const encoded = url.searchParams.get('u') || '';
+    if (encoded.startsWith('a1')) {
+      try {
+        const decoded = Buffer.from(encoded.slice(2), 'base64url').toString('utf8');
+        const nested = normalizeFizzoShareUrl(decoded, depth + 1);
+        if (nested) return nested;
+      } catch {}
+    }
+  }
   if (['google.com', 'www.google.com', 'duckduckgo.com', 'html.duckduckgo.com'].includes(host)) {
     for (const key of ['url', 'q', 'uddg', 'u']) {
       const target = url.searchParams.get(key);
@@ -744,7 +754,7 @@ export default {
       let image = null;
       try {
         image = payload.cardMode === 'list'
-          ? await ctx.app.canvas.fizzoNovelListCard({ mode: payload.mode || 'list', title: payload.title || 'FIZZO LIST', subtitle: payload.subtitle || '', bookId: payload.bookId || '', items: payload.items || [], page: payload.page || 1, pageCount: payload.pageCount || 1, hasNext: Boolean(payload.hasNext), total: Number(payload.total) || 0 })
+          ? await ctx.app.canvas.fizzoNovelListCard({ mode: payload.mode || 'list', title: payload.title || 'FIZZO LIST', subtitle: payload.subtitle || '', bookId: payload.bookId || '', items: payload.items || [], page: payload.page || 1, pageCount: payload.pageCount || 1, hasNext: Boolean(payload.hasNext), total: Number(payload.total) || 0, emptyTitle: payload.emptyTitle || '', emptyMessage: payload.emptyMessage || '', emptyHint: payload.emptyHint || '' })
           : await ctx.app.canvas.fizzoNovelCard({
           mode: payload.mode || 'catalog',
           title: payload.title || 'FIZZO NOVEL',
@@ -931,14 +941,14 @@ export default {
             providers
           });
         }
-        if (['auto', 'ddg', 'ddg-html', 'ddg-lite'].includes(parsed.provider)) {
+        if (['auto', 'ddg', 'ddg-html', 'ddg-lite', 'bing-rss'].includes(parsed.provider)) {
           ddgResults = await publicIndex.search(query, {
             pages: parsed.pages,
             delayMs: parsed.delayMs,
             timeoutMs: 15000,
             exact: parsed.exact,
             scope: parsed.scope,
-            provider: parsed.provider === 'ddg-html' || parsed.provider === 'ddg-lite'
+            provider: ['ddg-html', 'ddg-lite', 'bing-rss'].includes(parsed.provider)
               ? parsed.provider
               : 'auto'
           });
@@ -991,6 +1001,12 @@ export default {
         ddgFetchedPages: ddgResults.fetchedPages || 0
       }, 'Fizzo public search completed');
 
+      const webFailures = (webResults.attempts || [])
+        .filter(attempt => attempt.status === 'error')
+        .map(attempt => String(attempt.provider || 'web') + ': ' + String(attempt.message || 'fetch error'));
+      const providerFailures = [...webFailures, ...(ddgResults.error ? ['Index: ' + String(ddgResults.error)] : [])];
+      const providerFailureSummary = [...new Set(providerFailures)].slice(0, 3).join(' · ').slice(0, 260);
+      const providerUnavailable = pageItems.length === 0 && providerFailures.length > 0;
       const message = pageItems.length
         ? [
           '*FIZZO NOVEL · PUBLIC DISCOVERY*',
@@ -999,17 +1015,20 @@ export default {
           'Halaman hasil: ' + parsed.page + (hasNext ? ' · ada hasil lanjutan' : ' · halaman saat ini'),
           '',
           'Pilih judul untuk membuka detail buku. Book ID tersedia pada deskripsi setiap baris.',
-          ddgResults.blocked ? 'Sebagian indeks DDG meminta verifikasi atau membatasi permintaan; hasil lain tetap ditampilkan.' : ''
+          providerFailures.length ? 'Catatan: sebagian provider tidak merespons; hasil valid tetap ditampilkan.' : ''
         ].filter(Boolean).join('\n')
         : [
           '*FIZZO NOVEL · PUBLIC DISCOVERY*',
           'Kata kunci: ' + query,
           '',
           ddgResults.blocked
-            ? 'Indeks DuckDuckGo sedang membatasi permintaan atau meminta verifikasi. Pencarian dihentikan tanpa melewati challenge.'
-            : 'Belum ditemukan halaman share Fizzo dengan Book ID valid untuk kata kunci ini.',
+            ? 'Provider pencarian meminta verifikasi atau membatasi permintaan. Pencarian dihentikan tanpa melewati challenge.'
+            : providerUnavailable
+              ? 'Provider pencarian publik tidak dapat dijangkau. Ini bukan bukti bahwa judul tidak tersedia di Fizzo.'
+              : 'Belum ditemukan halaman share Fizzo dengan Book ID valid untuk kata kunci ini.',
           'Katalog pilihan 21 judul tetap tersedia melalui .fizzo catalog.',
-          ddgResults.error ? 'Status provider: ' + String(ddgResults.error).slice(0, 150) : ''
+          providerFailureSummary ? 'Status provider: ' + providerFailureSummary : '',
+          providerUnavailable ? 'Coba: .fizzo search ' + query + ' --provider bing-rss' : ''
         ].filter(Boolean).join('\n');
       return renderAndReply(message, {
         cardMode: 'list',
@@ -1024,6 +1043,13 @@ export default {
         page: parsed.page,
         pageCount: Math.max(parsed.page, Math.ceil(candidates.length / FIZZO_DISCOVERY_PAGE_SIZE) || 1),
         hasNext,
+        emptyTitle: ddgResults.blocked ? 'INDEX ACCESS LIMITED' : providerUnavailable ? 'SEARCH PROVIDERS UNAVAILABLE' : 'NO PUBLIC MATCHES',
+        emptyMessage: ddgResults.blocked
+          ? 'The public index asked for a retry or human verification.'
+          : providerUnavailable
+            ? 'Search providers did not return a usable response. The curated directory remains available.'
+            : 'No indexed public Fizzo share pages matched this query.',
+        emptyHint: providerUnavailable ? 'RETRY WITH BING RSS · .fizzo search ' + query + ' --provider bing-rss' : 'BROWSE THE CURATED LIBRARY · .fizzo catalog',
         nativeButtons: pageItems.length || hasNext || parsed.page > 1
           ? [fizzoCatalogButton(pageItems, parsed.page, hasNext, query, { pages: parsed.pages, provider: parsed.provider })]
           : [menuButton()],

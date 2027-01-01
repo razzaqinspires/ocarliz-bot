@@ -343,3 +343,39 @@ test('.fizzo catalog search returns filtered curated titles with next-page navig
   assert.match(params.sections[0].rows[0].description, /BOOK ID: 7535581686642244802/);
   assert.ok(response.options.image);
 });
+
+
+test('.fizzo search supports Bing RSS as an explicit fallback provider', async () => {
+  const target = context(['search', 'romance fantasy', '--provider', 'bing-rss']);
+  target.ctx.app.fizzoPublicIndex.search = async (query, options) => {
+    target.logged.push(['bing-rss', query, options]);
+    return {
+      provider: 'bing-rss',
+      items: [{ bookId: BOOK_ID, title: 'Terikat Obsesimu', url: SHARE_URL, shareUrl: SHARE_URL }],
+      blocked: false, hasNextPage: false, fetchedPages: 1, error: null
+    };
+  };
+  await fizzoPlugin.execute(target.ctx);
+  const call = target.logged.find(item => item[0] === 'bing-rss');
+  assert.equal(call[1], 'romance fantasy');
+  assert.equal(call[2].provider, 'bing-rss');
+  assert.match(target.sent[0].message, /Book ID ditemukan: 1/);
+});
+
+test('.fizzo search distinguishes unavailable providers from a true empty index result', async () => {
+  const target = context(['search', 'romance fantasy'], null, new Map(), {
+    webResults: {
+      results: [], hasNextPage: false,
+      attempts: [
+        { provider: 'google', status: 'error', message: 'fetch failed' },
+        { provider: 'bing', status: 'error', message: 'fetch failed' }
+      ]
+    },
+    ddgResult: { items: [], blocked: false, error: 'fetch failed | fetch failed', fetchedPages: 0 }
+  });
+  await fizzoPlugin.execute(target.ctx);
+  assert.match(target.sent[0].message, /tidak dapat dijangkau/);
+  assert.match(target.sent[0].message, /bing-rss/);
+  const imagePayload = target.logged.find(item => item[0] === 'list-image')?.[1];
+  assert.equal(imagePayload.emptyTitle, 'SEARCH PROVIDERS UNAVAILABLE');
+});

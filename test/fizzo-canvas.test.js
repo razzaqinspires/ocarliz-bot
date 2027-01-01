@@ -92,3 +92,32 @@ test('Fizzo user-facing Canvas labels do not render source or remake credits', a
   assert.ok(start >= 0 && end > start);
   assert.doesNotMatch(visibleRenderer, /Rin imup|RIN IMUP|by Arifi Razzaq|Remake by Arifi Razzaq/i);
 });
+
+
+test('Fizzo library coordinate map keeps heading, six rows and footer inside separate safe zones', async () => {
+  const layout = JSON.parse(await readFile('assets/fizzo/fizzo-library-coordinates.json', 'utf8'));
+  const shell = await readFile('assets/fizzo/fizzo-library-shell.svg', 'utf8');
+  assert.deepEqual(layout.canvas, { width: 1600, height: 900 });
+  assert.equal(layout.rows.count, 6);
+  assert.ok(layout.header.headingBaseline > layout.header.top);
+  assert.ok(layout.header.subtitleBaseline < layout.header.dividerY);
+  assert.ok(layout.rows.top > layout.header.dividerY);
+  assert.ok(layout.rows.top + (layout.rows.count - 1) * layout.rows.step + layout.rows.height < layout.footer.dividerY);
+  assert.ok(layout.footer.hintBaseline < layout.footer.brandBaseline);
+  assert.match(shell, /width="1600" height="900"/);
+  assert.doesNotMatch(shell, /<text\\b/i);
+});
+
+test('Fizzo empty public-search state renders a real 1600x900 status card', async () => {
+  const canvas = new CanvasService();
+  const image = await canvas.fizzoNovelListCard({
+    mode: 'search', title: 'romance fantasy',
+    emptyTitle: 'SEARCH PROVIDERS UNAVAILABLE',
+    emptyMessage: 'Public indexes did not return a usable response.',
+    emptyHint: 'RETRY WITH BING RSS'
+  });
+  assert.ok(Buffer.isBuffer(image));
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 1600);
+  assert.equal(image.readUInt32BE(20), 900);
+});

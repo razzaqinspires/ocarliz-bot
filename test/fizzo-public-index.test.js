@@ -47,6 +47,8 @@ test('Book ID parser accepts only valid numeric Fizzo share URLs and unwraps DDG
   const redirect = 'https://duckduckgo.com/l/?uddg=' + encodeURIComponent(SHARE_A);
   assert.equal(extractBookId(redirect), ID_A);
   assert.equal(unwrapRedirectUrl(redirect), SHARE_A);
+  const bingRedirect = 'https://www.bing.com/ck/a?u=a1' + Buffer.from(SHARE_A).toString('base64url');
+  assert.equal(extractBookId(bingRedirect), ID_A);
 });
 
 test('search query builder supports share scope, all-domain scope, and exact phrases', () => {
@@ -258,4 +260,53 @@ test('remake attribution metadata remains internal and explicitly non-displayabl
   assert.equal(FIZZO_REMAKE_METADATA.source, 'by Arifi Razzaq');
   assert.equal(FIZZO_REMAKE_METADATA.remake, 'Remake by Arifi Razzaq');
   assert.equal(FIZZO_REMAKE_METADATA.visibility, 'internal-only');
+});
+
+
+test('Bing RSS provider parses indexed Fizzo share links and Book IDs', async () => {
+  const xml = '<rss><channel><item><title><![CDATA[Romance Fantasi - Fizzo Novel]]></title>'
+    + '<link><![CDATA[' + SHARE_A + ']]></link><description><![CDATA[Novel romance fantasy.]]></description>'
+    + '</item></channel></rss>';
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async () => { throw new Error('fetch failed'); },
+    sleepImpl: async () => {},
+    bingFetchImpl: async url => ({ status: 200, ok: true, url: String(url), async text() { return xml; } })
+  });
+  const result = await service.search('romance fantasy', { provider: 'bing-rss' });
+  assert.equal(result.provider, 'bing-rss');
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].bookId, ID_A);
+  assert.equal(result.items[0].title, 'Romance Fantasi');
+  assert.equal(result.items[0].source, 'bing-rss');
+});
+
+test('auto provider falls back to native Bing RSS after ordinary DDG fetch failures', async () => {
+  let bingCalls = 0;
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async () => { throw new Error('fetch failed'); },
+    sleepImpl: async () => {},
+    bingFetchImpl: async url => ({
+      status: 200, ok: true, url: String(url),
+      async text() {
+        return '<rss><channel><item><title>Terikat Obsesimu - Fizzo Novel</title>'
+          + '<link>' + SHARE_A + '</link><description>Novel romance.</description></item></channel></rss>';
+      }
+    })
+  });
+  const result = await service.search('romance fantasy', { provider: 'auto' });
+  assert.equal(result.provider, 'bing-rss');
+  assert.equal(result.items[0].bookId, ID_A);
+  assert.match(result.fallbackFrom, /fetch failed/);
+});
+
+test('auto provider does not switch to Bing RSS after a DDG rate limit or CAPTCHA', async () => {
+  let bingCalls = 0;
+  const service = new FizzoPublicIndexService({
+    fetchImpl: async () => fakeResponse({ status: 429, headers: { 'retry-after': '4' } }),
+    sleepImpl: async () => {},
+    bingFetchImpl: async () => { bingCalls++; return fakeResponse({ body: '' }); }
+  });
+  const result = await service.search('romance fantasy', { provider: 'auto' });
+  assert.equal(result.blocked, true);
+  assert.equal(bingCalls, 0);
 });
