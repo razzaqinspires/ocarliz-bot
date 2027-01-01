@@ -1453,3 +1453,30 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Uploaded artifact `ocarliz-item-drop-assets-200`, ID `18392387462`, 26,329,386 bytes. Artifact retention is 14 days.
 - Correctness fix: the scheduler now stores the catalog identity as `activeDrop.itemId` while retaining `activeDrop.id` as the unique claim/reward event ID. CanvasService resolves PNG assets with the catalog ID. Regression test confirms the IDs remain distinct.
 - Final runtime boundary remains unchanged: Termux extraction/startup and live WhatsApp media/quick-reply display still require device-side verification.
+
+## Owner CLI read-only Git status allowlist on main — 2 January 2027
+
+### Root cause
+- The main-branch OWNER CLI accepted only `git status --short` and `git status -sb`; plain `git status` and `git status --short --branch` were rejected even though they are read-only diagnostics.
+- The development branch had diverged from the more recent main line (95 commits unique to main and 5 unique to the source branch). GitHub marked the whole-branch PR #15 as conflicting, so the stale branch was not merged wholesale.
+- The Premium/Affiliate/Referral interface work already has a separate main integration record. This port is limited to the remaining OWNER CLI correction.
+
+### Implemented on main
+- Added a shared strict validator for exactly four read-only forms: `git status`, `git status --short`, `git status -sb`, and `git status --short --branch`.
+- Reused that validator in normal command validation and bounded read-only command substitution.
+- Kept paths and unapproved options blocked, including `git status .`, `--ignored`, and `--porcelain=v1`.
+- Updated OWNER CLI help, README allowlist documentation, and regression tests.
+
+### Changed files
+- `src/services/owner-cli.js`
+- `src/plugins/owner/safeconsole.js`
+- `test/owner-cli.test.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Verification
+- Regression tests now cover the four accepted forms, rejected path/option variants, and allowed read-only command substitution.
+- Source branch commit `847cf6f3679f6d353433eab2fdc38bd48db49742` had CI run #1395 SUCCESS, but that does not replace verification on the target main commit.
+- The parent main HEAD `f891490c0c3599ff83b25c8118ce8a0232d3c9a8` had CI run #1394 fail during `npm run assets:item-drop:generate`: `ReferenceError: ctx is not defined` in `scripts/generate-item-drop-assets.mjs:25`. `npm run check` passed; the workflow skipped `npm test` and Python steps after that failure. The new main commit must be checked against its own Actions run; do not mark the full suite green based on the source-branch run.
+- Termux execution and live WhatsApp OWNER CLI verification remain pending.
+- No NEXORA auth/session state, WhatsApp session, database, backup, local config, secret, or user data was changed.
