@@ -1312,6 +1312,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### Verification boundary
 - Regression tests added for Bing redirect decoding, Bing RSS parsing, auto fallback after ordinary network errors, refusal to switch provider after DDG rate-limit/CAPTCHA, explicit `--provider bing-rss`, unavailable-provider reporting, coordinate-map geometry, and empty-search Canvas rendering.
 - CI run #1381 stopped at `npm run check` because the four new RSS XML/URL regular expressions were escaped one level too far; `npm test` was skipped. The regex literals were corrected before rerunning CI.
-- GitHub Actions for the exact implementation commit must pass `npm run check` and `npm test` before claiming the repository-side fix passed CI.
+- GitHub Actions run #1381 failed at `npm run check` due to over-escaped regular expressions in the new Bing RSS parser; no test phase was run on that attempt. The parser regex literals were corrected in commit `37d8bf1705152203cbb560d161357522aab6f487`.
+- GitHub Actions run #1382 for exact final fix commit `37d8bf1705152203cbb560d161357522aab6f487` completed SUCCESS: `npm ci`, `npm run check`, pinned NEXORA setup, shell validation, `npm test`, Python compilation, and OCARLIZ Engine foundation tests all passed.
 - Bing RSS is a separate provider and still requires live Termux verification. If Bing also cannot be reached from the device network, the UI now reports provider unavailability rather than asserting that no Fizzo title exists.
 - No `.env`, credentials, WhatsApp session/auth state, runtime databases, backups, or user media were modified.
