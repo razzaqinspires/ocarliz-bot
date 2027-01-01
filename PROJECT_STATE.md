@@ -1368,3 +1368,44 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - OCARLIZ Engine Python source compilation: passed. Python foundation tests: 9 run, 8 passed, 1 optional PyTorch smoke test skipped because the PyTorch training extra is not installed.
 - This is GitHub Actions evidence only. Termux `npm run check`, `npm test`, actual bot startup, WhatsApp rendering, and the device-local branch switch remain pending user-side verification.
 - The old branch `fix/nexora-local-engine-bootstrap` remains at `43b5c5647501177d5a56b6e4066d136ca19f2f9f`; it was not deleted or rewritten.
+
+
+## Item Drop 200-item catalog, PNG icon generation, and landscape notification — 1 January 2027
+
+### Root cause
+- `ItemDropScheduler` used a hardcoded array of five objects and selected all with equal probability.
+- `CanvasService.itemDrop()` showed only text on the shared banner; it had no item art, dedicated landscape shell, or structured buff/stat panels.
+- `.claim` awarded progression points by rarity but did not apply catalog-specific claim buffs.
+
+### Implemented
+- Added a validated 200-item JSON catalog across ten categories and six rarity tiers: 80 Common, 50 Uncommon, 30 Rare, 20 Epic, 15 Legendary, 5 Mythic.
+- Added weighted rarity selection with 50/25/13/7/4/1 percent tier probabilities and uniform item selection within each tier.
+- Item records include IDs/slugs, category/type, description/lore, PNG icon paths/index, rarity/colors, drop probability, points, claim buff, descriptive attributes, stack limits, and tags.
+- `.claim` passes `buff.pointBonus` and `buff.qualityBonus` into the existing ProgressionRewardService. The 30-point daily cap and worker-calculated XP/coins remain intact.
+- Added a Full-HD landscape template with a reserved central portal, three empty statistic panels, and footer timer.
+- Rebuilt item-drop notifications to show the selected icon, name, rarity, buff, points, group, and .claim deadline. Renderer uses generated PNGs when present and vector fallback otherwise.
+- Added `npm run assets:item-drop:generate` to render 200 transparent 512×512 PNGs, the 10×20 atlas, and a 1920×1080 background PNG from committed source files.
+
+### Changed files
+- `assets/item-drop/data/item_drop.json`
+- `assets/item-drop/data/rarity-tiers.json`
+- `assets/item-drop/templates/item-drop-notification-background.svg`
+- `assets/item-drop/README.md`
+- `src/services/item-drop-catalog.js`
+- `src/services/item-drop-visuals.js`
+- `src/services/item-drop-scheduler.js`
+- `src/services/canvas-service.js`
+- `src/plugins/user/claim.js`
+- `scripts/generate-item-drop-assets.mjs`
+- `package.json`
+- `test/item-drop-catalog.test.js`
+- `test/item-drop-claim.test.js`
+- `test/item-drop-canvas.test.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Verification
+- Regression tests cover 200 catalog IDs and rarity counts, weighted selection, claim-buff application, and a 1920×1080 PNG renderer output.
+- GitHub Actions for the implementation commit is pending.
+- Termux PNG generation, bot startup, notification rendering, and live WhatsApp delivery remain pending device-side verification.
+- No user/group databases, WhatsApp sessions, backups, .env files, or credentials were modified.

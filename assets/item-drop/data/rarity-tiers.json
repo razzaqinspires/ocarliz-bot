@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "tiers": [
+    {
+      "id": "common",
+      "label": "Common",
+      "weight": 50,
+      "count": 80,
+      "points": [
+        1,
+        3
+      ],
+      "quality": 2,
+      "color": "#aab8c8"
+    },
+    {
+      "id": "uncommon",
+      "label": "Uncommon",
+      "weight": 25,
+      "count": 50,
+      "points": [
+        3,
+        5
+      ],
+      "quality": 3,
+      "color": "#46d58a"
+    },
+    {
+      "id": "rare",
+      "label": "Rare",
+      "weight": 13,
+      "count": 30,
+      "points": [
+        5,
+        8
+      ],
+      "quality": 4,
+      "color": "#48aaff"
+    },
+    {
+      "id": "epic",
+      "label": "Epic",
+      "weight": 7,
+      "count": 20,
+      "points": [
+        8,
+        12
+      ],
+      "quality": 5,
+      "color": "#b277ff"
+    },
+    {
+      "id": "legendary",
+      "label": "Legendary",
+      "weight": 4,
+      "count": 15,
+      "points": [
+        12,
+        18
+      ],
+      "quality": 5,
+      "color": "#ffb547"
+    },
+    {
+      "id": "mythic",
+      "label": "Mythic",
+      "weight": 1,
+      "count": 5,
+      "points": [
+        18,
+        25
+      ],
+      "quality": 5,
+      "color": "#ff5f78"
+    }
+  ]
+}

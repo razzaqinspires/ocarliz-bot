@@ -590,3 +590,12 @@ Wallet records separate available balance, reserved withdrawal balance, lifetime
 Affiliate Marketing and Murid Bot Referral use separate services and databases. In SELF mode, `.affiliate` and `.referral` are explicitly permitted onboarding commands; unrelated bot commands remain restricted.
 
 Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.
+
+
+## Item Drop Catalog and Notification Assets
+
+The item-drop scheduler reads a weighted 200-item JSON catalog at `assets/item-drop/data/item_drop.json`, replacing the former hardcoded five-item list. Catalog entries include item ID/name, category, rarity, drop probability, icon path/index, base points, claim buff, attributes, lore, and stack metadata.
+
+Run `npm run assets:item-drop:generate` after pulling to render 200 individual transparent 512×512 PNG icons, a 10×20 atlas, and a Full-HD notification background PNG. Notifications use the center portal for the item icon and display name, rarity, buff, base points, group, and the .claim deadline. CanvasService draws a vector fallback until PNG generation has been run.
+
+Only claim-triggered point/quality buffs are active. Catalog attributes are informational metadata, not combat stats. Existing progression daily caps remain authoritative.

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatBytes } from '../utils/text.js';
+import { drawItemDropIcon } from './item-drop-visuals.js';
 import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileSkin, listProfileFonts as getProfileFonts, normalizeProfileFont as normalizeFont } from './profile-card-renderer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
@@ -17,6 +18,8 @@ const FIZZO_LIBRARY_COORDINATES = path.join(ROOT, 'fizzo', 'fizzo-library-coordi
 const FIZZO_LIBRARY_LAYOUT = JSON.parse(readFileSync(FIZZO_LIBRARY_COORDINATES, 'utf8'));
 const GROUP_TOOLS_SHELL = path.join(ROOT, 'group-tools', 'group-tools-shell.svg');
 const GROUP_TOOLS_ELEMENTS = path.join(ROOT, 'group-tools', 'group-tools-elements.svg');
+const ITEM_DROP_BACKGROUND_PNG = path.join(ROOT, 'item-drop', 'templates', 'item-drop-notification-background.png');
+const ITEM_DROP_BACKGROUND_SVG = path.join(ROOT, 'item-drop', 'templates', 'item-drop-notification-background.svg');
 let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
@@ -1307,13 +1310,28 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
-  async itemDrop({ item, group, rarity }) {
-    const { canvas, ctx } = await this.#base(1280, 720);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 52px OcarlizSans, sans-serif'; ctx.fillText('ITEM DROP DETECTED', 75, 130);
-    ctx.fillStyle = '#83d5ff'; ctx.font = 'bold 44px OcarlizSans, sans-serif'; ctx.fillText(String(item).slice(0, 30), 80, 260);
-    ctx.fillStyle = '#fff'; ctx.font = '28px OcarlizSans, sans-serif'; ctx.fillText(`RARITY: ${String(rarity).toUpperCase()}`, 80, 335);
-    ctx.fillText(String(group).slice(0, 45), 80, 395);
-    ctx.fillStyle = '#9ec5df'; ctx.font = '22px OcarlizSans, sans-serif'; ctx.fillText('Gunakan .claim untuk mengambil item ini.', 80, 600);
+  async itemDrop({item,group,rarity,expiresAt}) {
+    const width=1920,height=1080,canvas=createCanvas(width,height),ctx=canvas.getContext('2d');
+    const bgPath=existsSync(ITEM_DROP_BACKGROUND_PNG)?ITEM_DROP_BACKGROUND_PNG:ITEM_DROP_BACKGROUND_SVG;
+    try{const bg=await loadImage(bgPath);ctx.drawImage(bg,0,0,width,height);}catch{const g=ctx.createLinearGradient(0,0,width,height);g.addColorStop(0,'#06112c');g.addColorStop(1,'#1e123e');ctx.fillStyle=g;ctx.fillRect(0,0,width,height);}
+    const record=item&&typeof item==='object'?item:{name:String(item||'Unknown Item'),rarity:rarity||'common',points:1};
+    const rarityColor=/^#[0-9a-f]{6}$/i.test(String(record.rarityColor||''))?record.rarityColor:'#75cfff';
+    const fit=(value,x,y,font,fill,maxWidth,align='left')=>{let text=String(value??'—');ctx.save();ctx.font=font;while(text.length>4&&ctx.measureText(text).width>maxWidth)text=text.slice(0,-2)+'…';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=fill;ctx.shadowColor='rgba(4,7,20,.85)';ctx.shadowBlur=8;ctx.fillText(text,x,y);ctx.restore();};
+    const safeId=/^[a-z0-9_-]{1,48}$/i.test(String(record.id||''))?String(record.id):'';
+    const iconPath=safeId?path.join(ROOT,'item-drop','icons',safeId+'.png'):'';
+    if(iconPath&&existsSync(iconPath)){try{const icon=await loadImage(iconPath);ctx.drawImage(icon,790,248,340,340);}catch{drawItemDropIcon(ctx,record,790,248,340);}}
+    else drawItemDropIcon(ctx,record,790,248,340);
+    fit('OCARLIZ BOT  ·  ITEM DROP',960,92,'bold 42px OcarlizSans, sans-serif','#fff0c4',1180,'center');
+    fit(String(group||'Group Drop').toUpperCase(),960,153,'bold 16px OcarlizSans, sans-serif','#a9c9ec',1100,'center');
+    const buff=record.buff&&typeof record.buff==='object'?record.buff:{};
+    fit(String(record.name||'Unknown Item'),960,812,'bold 32px OcarlizSans, sans-serif','#ffffff',470,'center');
+    fit(String(record.rarityLabel||record.rarity||rarity||'common').toUpperCase(),960,870,'bold 21px OcarlizSans, sans-serif',rarityColor,430,'center');
+    fit('BUFF / EFEK KLAIM',106,824,'bold 17px OcarlizSans, sans-serif','#9edcff',480);
+    fit(buff.description||'Tidak ada bonus klaim tambahan',106,870,'18px OcarlizSans, sans-serif','#f0f6ff',480);
+    fit('REWARD DASAR',1306,824,'bold 17px OcarlizSans, sans-serif','#ffdb8a',480);
+    fit(Math.max(0,Number(record.points)||0)+' POIN',1306,870,'bold 28px OcarlizSans, sans-serif','#ffffff',470);
+    const deadline=Number(expiresAt||record.expiresAt)>0?new Date(Number(expiresAt||record.expiresAt)).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta'}):'—';
+    fit('Gunakan .claim sebelum '+deadline,960,991,'bold 27px OcarlizSans, sans-serif','#fff0c2',1320,'center');
     return canvas.toBuffer('image/png');
   }
   async ticTacToe({ board = Array(9).fill(null), turn = 'X', title = 'TIC-TAC-TOE', mode = 'AI', creator = 'PLAYER X', opponent = 'OCARLIZ AI', status = 'active', revision = 0 }) {
