@@ -21,7 +21,9 @@
     "pageRight": 1490,
     "pageBaseline": 214,
     "pageMaxWidth": 180,
-    "dividerY": 264
+    "dividerY": 264,
+    "titleMaxWidth": 650,
+    "subtitleMaxWidth": 790
   },
   "rows": {
     "left": 560,

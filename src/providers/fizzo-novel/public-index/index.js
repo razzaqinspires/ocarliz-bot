@@ -445,23 +445,23 @@ function readXmlTag(source, name) {
   const pattern = new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i');
   const match = String(source || '').match(pattern);
   if (!match) return '';
-  const content = match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1');
+  const content = match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
   return normalizeText(content, 500);
 }
 
 function parseBingRssResults(xml, rawQuery, searchQuery) {
   const items = [];
-  const blocks = String(xml || '').match(/<item\\b[^>]*>[\\s\\S]*?<\\/item>/gi) || [];
+  const blocks = String(xml || '').match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
   for (const block of blocks) {
     const title = cleanTitle(readXmlTag(block, 'title'));
     const link = readXmlTag(block, 'link');
     const description = readXmlTag(block, 'description');
-    const candidates = [link, ...(description.match(/https?:\\/\\/[^\\s<>"']+/gi) || [])];
+    const candidates = [link, ...(description.match(/https?:\/\/[^\s<>"']+/gi) || [])];
     const bookId = candidates.map(extractBookId).find(Boolean);
     if (!bookId || !title) continue;
     items.push({
       bookId, title, author: null,
-      description: normalizeText(description.replace(/https?:\\/\\/[^\\s<>"']+/gi, ''), 240),
+      description: normalizeText(description.replace(/https?:\/\/[^\s<>"']+/gi, ''), 240),
       coverUrl: null,
       url: 'https://www.fizzo.org/page/share/?bid=' + bookId,
       status: 200,

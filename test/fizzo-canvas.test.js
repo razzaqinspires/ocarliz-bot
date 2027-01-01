@@ -105,7 +105,8 @@ test('Fizzo library coordinate map keeps heading, six rows and footer inside sep
   assert.ok(layout.rows.top + (layout.rows.count - 1) * layout.rows.step + layout.rows.height < layout.footer.dividerY);
   assert.ok(layout.footer.hintBaseline < layout.footer.brandBaseline);
   assert.match(shell, /width="1600" height="900"/);
-  assert.doesNotMatch(shell, /<text\\b/i);
+  assert.doesNotMatch(shell, /<text\b/i);
+  assert.ok(layout.header.left + layout.header.titleMaxWidth < layout.header.pageRight - layout.header.pageMaxWidth);
 });
 
 test('Fizzo empty public-search state renders a real 1600x900 status card', async () => {

@@ -528,9 +528,9 @@ export class CanvasService {
       draw(modeHeading, header.left, header.headingBaseline,
         'bold 23px OcarlizSans, Arial, sans-serif', '#f4d7a0', header.maxWidth);
       draw(title, header.left, header.titleBaseline,
-        'bold 19px OcarlizSans, Arial, sans-serif', '#fff7e9', header.maxWidth);
+        'bold 19px OcarlizSans, Arial, sans-serif', '#fff7e9', header.titleMaxWidth || header.maxWidth);
       draw(subtitle, header.left, header.subtitleBaseline,
-        'bold 13px OcarlizSans, Arial, sans-serif', '#d5b879', header.maxWidth);
+        'bold 13px OcarlizSans, Arial, sans-serif', '#d5b879', header.subtitleMaxWidth || header.maxWidth);
       draw('PAGE ' + page + (payload.hasNext ? ' / MORE' : ' / ' + pageCount),
         header.pageRight, header.pageBaseline,
         'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', header.pageMaxWidth, 'right');
