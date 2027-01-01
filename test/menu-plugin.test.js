@@ -116,10 +116,10 @@ test('SELF mode menu is reduced to onboarding commands and exposes the Murid Bot
 
   await menuPlugin.execute(ctx);
 
-  assert.match(sentText, /\\.muridbot/);
-  assert.match(sentText, /\\.affiliate/);
-  assert.match(sentText, /\\.referral/);
-  assert.doesNotMatch(sentText, /\\.profile|\\.nexoraig/);
+  assert.match(sentText, /\.muridbot/);
+  assert.match(sentText, /\.affiliate/);
+  assert.match(sentText, /\.referral/);
+  assert.doesNotMatch(sentText, /\.profile|\.nexoraig/);
   const params = JSON.parse(sentOptions.nativeButtons[0].buttonParamsJson);
   assert.equal(params.title, 'Murid Bot Center');
   assert.deepEqual(params.sections[0].rows.map(row => row.id), [
