@@ -1350,3 +1350,9 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI for the resulting main-branch integration commit is pending and must be checked before calling the integration verified.
 - Termux `npm run check`, `npm test`, startup, and live WhatsApp single-select/text fallback rendering remain pending on the user's device.
 - The old development branch is retained unchanged; no force-push, branch deletion, rebase, reset, local data changes, session changes, `.env`, or credential changes were performed.
+
+
+### CI correction — 1 January 2027
+- GitHub Actions run #1386 passed `npm ci`, `npm run check`, pinned NEXORA setup, and shell validation, then found one failure among 484 tests.
+- The registered Referral status view exposed the commission-per-registration and earned/pending values but omitted the already tracked `summary.paid` amount. The regression test correctly required this value to be displayed.
+- Added `Telah dibayarkan` using `summary.paid`; no assertion was weakened. Full CI is rerun for the corrective commit.

@@ -132,6 +132,7 @@ export default {
       'Pendaftaran valid: ' + summary.qualifiedReferrals,
       'Komisi per pendaftaran valid: ' + money(MURIDBOT_REFERRAL_COMMISSION),
       'Komisi tercatat: ' + money(summary.earned),
+      'Telah dibayarkan: ' + money(summary.paid),
       'Menunggu pencairan: ' + money(summary.pending),
       '',
       'Gunakan .referral income untuk rincian komisi.'
