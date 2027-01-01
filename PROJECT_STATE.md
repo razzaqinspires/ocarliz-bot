@@ -1466,11 +1466,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Reused that validator in normal command validation and bounded read-only command substitution.
 - Kept paths and unapproved options blocked, including `git status .`, `--ignored`, and `--porcelain=v1`.
 - Updated OWNER CLI help, README allowlist documentation, and regression tests.
+- Ported the remaining non-obsolete registered Referral status improvement: an explicit code-sharing instruction and an `Affiliate Marketing` quick reply. The newer main-branch Premium owner-approval wording was retained.
 
 ### Changed files
 - `src/services/owner-cli.js`
 - `src/plugins/owner/safeconsole.js`
+- `src/plugins/user/referral.js`
 - `test/owner-cli.test.js`
+- `test/referral-command.test.js`
 - `README.md`
 - `PROJECT_STATE.md`
 
