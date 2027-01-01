@@ -4,6 +4,7 @@ import { DatabaseManager } from '../database/database-manager.js';
 import { WorkerPool } from '../workers/worker-pool.js';
 import { PolicyManager } from '../workers/policy-manager.js';
 import { CommandRegistry } from './command-registry.js';
+import { BloodCommandLoader } from './blood-command-loader.js';
 import { HotReloader } from './hot-reloader.js';
 import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
 import { EnergyMiddleware } from '../middleware/energy-middleware.js';
@@ -114,7 +115,9 @@ export class OcarlizApplication {
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
     this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'plugins') });
     await this.registry.loadAll();
-    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, logger: loggerFor(this.logger, 'plugins') }).start();
+    this.bloodLoader = new BloodCommandLoader({ directory: path.join(ROOT, 'plugins', 'blood-plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'blood-plugins') });
+    await this.bloodLoader.loadAll(this.registry);
+    this.hotReloader = new HotReloader({ directory: path.join(ROOT, 'plugins'), registry: this.registry, bloodLoader: this.bloodLoader, logger: loggerFor(this.logger, 'plugins') }).start();
     this.web = new WebServer(this);
     await this.web.start();
 
@@ -138,6 +141,7 @@ export class OcarlizApplication {
       ['WhatsApp socket manager', () => this.socketManager?.close()],
       ['feature provider watcher', () => this.featureProviders?.close()],
       ['plugin hot reloader', () => this.hotReloader?.close()],
+      ['Blood command loader', () => this.bloodLoader?.close()],
       ['web server', () => this.web?.close()],
       ['system diagnostics', () => this.diagnostics?.close()],
       ['worker pool', () => this.workerPool?.close()],
