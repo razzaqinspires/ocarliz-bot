@@ -1453,3 +1453,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Uploaded artifact `ocarliz-item-drop-assets-200`, ID `18392387462`, 26,329,386 bytes. Artifact retention is 14 days.
 - Correctness fix: the scheduler now stores the catalog identity as `activeDrop.itemId` while retaining `activeDrop.id` as the unique claim/reward event ID. CanvasService resolves PNG assets with the catalog ID. Regression test confirms the IDs remain distinct.
 - Final runtime boundary remains unchanged: Termux extraction/startup and live WhatsApp media/quick-reply display still require device-side verification.
+
+
+## Hybrid JavaScript + Blood command loader — 1 January 2027
+
+- Added a Blood plugin adapter under `plugins/blood-plugins`; JS remains the WhatsApp transport, policy, middleware and reply layer.
+- Blood metadata declares canonical name, aliases, category, description, usage and access flags. Adapters enter the existing JS registry and pass through normal middleware.
+- JS names/aliases win collisions; Blood-to-Blood duplicates are rejected.
+- Runtime contract uses `BLOOD_BIN` (default `blood`) and `blood run <file>`, exchanging a versioned JSON envelope over stdin/stdout with timeout/output bounds. No direct socket, database or secret access is exposed.
+- Hot reload handles `.blood` add/change/unlink; full registry reload synchronizes both types.
+- Blood CLI installation and runtime compatibility remain unverified. `ping.blood` is metadata-only smoke-test scaffold, not a runnable command.
+- Tests and CI are not yet run against this branch. No credentials, sessions, database, backups or `.env` were changed.
