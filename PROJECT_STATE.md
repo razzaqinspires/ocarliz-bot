@@ -1423,3 +1423,15 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - The repository contains the JSON catalog, SVG source template, renderer, and deterministic PNG generator. Run `npm run assets:item-drop:generate` on Termux to materialize the 200 PNGs under `assets/item-drop/icons/`; the supplied ZIP also contains the generated PNGs for direct extraction.
 - This CI result does not verify Termux runtime, WhatsApp media rendering, or the user's local asset extraction. Those remain device-side checks.
 - No existing user databases, group metadata, WhatsApp sessions, backups, .env files, or credentials were changed.
+
+
+### CI asset-generation verification — 1 January 2027
+- GitHub Actions run #1389 for workflow/artifact commit `6d35e58817b6f80f9089786ff6e76f5646f3ccd8` completed SUCCESS: [run #1389](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/53115535399).
+- `npm ci`: passed. `npm run check`: 158/158 JavaScript files passed.
+- NEXORA setup and shell validation: passed.
+- `npm run assets:item-drop:generate`: passed and reported 200 generated icons, a 10×20 atlas, and a 1920×1080 background PNG.
+- `npm test`: 490 passed, 0 failed. Isolated NEXORA suite: 155 passed, 0 failed.
+- OCARLIZ Engine Python source compilation: passed. Foundation tests: 9 run, 8 passed, 1 optional PyTorch smoke test skipped because the training extra is not installed.
+- GitHub Actions uploaded artifact `ocarliz-item-drop-assets-200`, artifact ID `18390674649`, 26,329,386 bytes, 14-day retention. The ZIP contains 200 per-item PNGs plus the atlas and background PNG.
+- The artifact was downloaded and its ZIP integrity, 200 icon count, and PNG contents were checked. A normalized project-root ZIP and a detailed ImageGen landscape background/preview are supplied with this conversation.
+- Device-side Termux extraction/startup and WhatsApp image/quick-reply verification remain pending; no live WhatsApp runtime is claimed.
