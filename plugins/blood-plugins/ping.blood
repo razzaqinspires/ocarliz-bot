@@ -1,0 +1,9 @@
+/*
+blood-command
+name: bloodping
+aliases: bp, blood-ping
+category: SYSTEM
+description: Blood runtime smoke-test scaffold.
+usage: .bloodping
+ownerOnly: false
+*/
