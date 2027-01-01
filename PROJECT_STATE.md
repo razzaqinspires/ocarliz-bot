@@ -1225,3 +1225,27 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI for the exact merge commit must pass `npm ci`, `npm run check`, NEXORA setup, `npm test`, Python source validation, and OCARLIZ Engine foundation tests before declaring the integration validated.
 - Termux, WhatsApp Android native-flow rendering, live Ebot group identity, Owner eval group routing, Fizzo live indexing, Cloudflare route availability, Ollama TUR bootstrap/model presence, and Instagram authentication/publication remain device/runtime checks.
 - No `.env`, credential, WhatsApp auth state, runtime database, local session, backup, or media was added or modified by the merge.
+
+
+## Owner CLI primary-main branch update access — 1 January 2027
+
+### Root cause
+- The sandboxed Owner CLI allowlist retained a single exact `git switch fix/nexora-local-engine-bootstrap` rule from the previous development-branch workflow. After consolidation, the repository's intended working branch became `main`, so the user's `git switch main` command was rejected.
+
+### Implementation
+- Replaced the single exact switch rule with `git switch main` only.
+- Updated Owner CLI help examples to use `main` for both switch and fast-forward-only pull.
+- Updated regression tests to allow `git switch main`, reject switching to the old feature branch and other unsafe switch variants, and exercise the main update workflow.
+- Preserved shell-disabled process execution, origin-only fetch/pull, `--ff-only` enforcement, safe branch-name validation for pull, working-tree safety checks by Git, and protected-path restrictions.
+
+### Changed files
+- `src/services/owner-cli.js`
+- `src/plugins/owner/safeconsole.js`
+- `test/owner-cli.test.js`
+- `PROJECT_STATE.md`
+
+### Verification boundary
+- Source change prepared against `main` HEAD `0c6e71fb24e0704064700dcff13cb7d862d5a37d`.
+- GitHub Actions for the exact implementation commit must pass `npm run check` and `npm test` before this change is considered CI-verified.
+- Termux sandbox command acceptance and actual fast-forward pull require user-side runtime verification.
+- No branch was created or deleted. No local files, database, backup, session, `.env`, or credentials were accessed or modified.

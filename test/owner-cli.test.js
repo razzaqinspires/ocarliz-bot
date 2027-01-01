@@ -163,7 +163,7 @@ test('owner CLI logs request and command lifecycle without exposing command sour
 });
 
 test('owner CLI accepts the complete fetch, remote-log, fast-forward pull and test workflow', () => {
-  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const targetBranch = 'main';
   const parsed = parseOwnerCli([
     '$ cd ~/ocarliz-bot',
     'git fetch origin',
@@ -182,11 +182,11 @@ test('owner CLI accepts the complete fetch, remote-log, fast-forward pull and te
   assert.deepEqual(parsed.steps[3].args, ['pull', '--ff-only', 'origin', targetBranch]);
 });
 
-test('owner CLI executes fetch, approved branch switch, remote history, pull and tests sequentially', async () => {
+test('owner CLI executes fetch, approved main switch, remote history, pull and tests sequentially', async () => {
   const calls = [];
   const outputs = [
     'From https://github.com/razzaqinspires/ocarliz-bot',
-    "Switched to branch 'fix/nexora-local-engine-bootstrap'",
+    "Switched to branch 'main'",
     '98635e9 docs: latest branch state',
     'Already up to date.',
     'Syntax check passed.',
@@ -207,7 +207,7 @@ test('owner CLI executes fetch, approved branch switch, remote history, pull and
     return child;
   };
 
-  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const targetBranch = 'main';
   const result = await runOwnerCli({}, [
     '$ cd ~/ocarliz-bot',
     'git fetch origin',
@@ -251,13 +251,13 @@ test('owner CLI restricts fetch to origin and remote logs to bounded validated r
   }
 });
 
-test('owner CLI allows switching only to the approved development branch', () => {
-  const parsed = parseOwnerCli('git switch fix/nexora-local-engine-bootstrap', { root, home });
+test('owner CLI allows switching only to the primary main branch', () => {
+  const parsed = parseOwnerCli('git switch main', { root, home });
   assert.equal(parsed.error, undefined);
-  assert.deepEqual(parsed.steps[0].args, ['switch', 'fix/nexora-local-engine-bootstrap']);
+  assert.deepEqual(parsed.steps[0].args, ['switch', 'main']);
 
   for (const source of [
-    'git switch main',
+    'git switch fix/nexora-local-engine-bootstrap',
     'git switch -c fix/nexora-local-engine-bootstrap',
     'git switch --force fix/nexora-local-engine-bootstrap',
     'git checkout fix/nexora-local-engine-bootstrap',
@@ -268,7 +268,7 @@ test('owner CLI allows switching only to the approved development branch', () =>
 });
 
 test('owner CLI accepts the active feature branch for fast-forward-only pulls from origin', () => {
-  const targetBranch = 'fix/nexora-local-engine-bootstrap';
+  const targetBranch = 'main';
   const parsed = parseOwnerCli('$ git pull --ff-only origin ' + targetBranch, { root, home });
 
   assert.equal(parsed.error, undefined);
