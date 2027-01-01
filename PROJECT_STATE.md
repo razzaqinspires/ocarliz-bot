@@ -1220,3 +1220,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Baseline branch head before this implementation: `e1f7d02d50718d86ec0f963d10234099b9200a56` on `fix/nexora-local-engine-bootstrap`.
 - Run `npm run check` and `npm test` in GitHub Actions for the exact resulting commit. WhatsApp/Termux rendering and live campaign data remain device/runtime verification items.
 - `main` was not modified. No secrets, WhatsApp auth/session state, local databases, backups, or existing user media were changed.
+
+### CI correction note — 1 January 2027
+- CI run #1383: `npm run check` passed; `npm test` exposed that the first referral UI patch had updated constants/help text but not the default unregistered and registered status blocks. Those two default status paths are now explicitly updated and covered by the new `test/referral-command.test.js` regression assertions.
+- Run the full CI suite again for the corrective commit before declaring this feature complete.

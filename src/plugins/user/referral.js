@@ -37,6 +37,7 @@ export default {
         prefix + 'daftarmuridbot ' + member.code,
         '',
         'Komisi: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* untuk setiap pendaftaran ' + money(MURIDBOT_REGISTRATION_PRICE) + ' yang dibayar dan disetujui owner.',
+        'Pembagian biaya ' + money(MURIDBOT_REGISTRATION_PRICE) + ': ' + money(MURIDBOT_REFERRAL_COMMISSION) + ' komisi partner + ' + money(MURIDBOT_PROGRAM_SHARE) + ' mentor/program.',
         'Program ini khusus referral pendaftaran Murid Bot; tidak sama dengan Affiliate Marketing.'
       ].join('\n'), {
         quickReplies: [
@@ -109,7 +110,15 @@ export default {
         'Status: BELUM TERDAFTAR',
         'Daftar referral hanya untuk program ajak-murid Murid Bot.',
         '',
-        'Gunakan .referral daftar.'
+        '*SKEMA KOMISI*',
+        'Biaya pendaftaran: ' + money(MURIDBOT_REGISTRATION_PRICE),
+        'Komisi partner: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* per pendaftaran valid.',
+        'Alokasi mentor/program: ' + money(MURIDBOT_PROGRAM_SHARE),
+        'Contoh: 5 pendaftaran valid = ' + money(MURIDBOT_REFERRAL_COMMISSION * 5) + '.',
+        'Pendaftaran dihitung setelah pembayaran diterima dan disetujui owner.',
+        '',
+        'Daftar dan dapatkan kode: .referral daftar',
+        'Referral berbeda dari Affiliate Marketing: .affiliate.'
       ].join('\n'), {
         quickReplies: [{ text: 'Daftar Referral', id: prefix + 'referral daftar' }]
       });
@@ -121,14 +130,18 @@ export default {
       'Status: ACTIVE',
       'Kode: *' + member.code + '*',
       'Pendaftaran valid: ' + summary.qualifiedReferrals,
+      'Komisi per pendaftaran valid: ' + money(MURIDBOT_REFERRAL_COMMISSION),
       'Komisi tercatat: ' + money(summary.earned),
+      'Telah dibayarkan: ' + money(summary.paid),
       'Menunggu pencairan: ' + money(summary.pending),
       '',
-      'Gunakan .referral income untuk rincian komisi.'
+      'Bagikan kode melalui: .daftarmuridbot ' + member.code,
+      'Rincian: .referral income · Program lain: .affiliate.'
     ].join('\n'), {
       quickReplies: [
         { text: 'Lihat Komisi', id: prefix + 'referral income' },
-        { text: 'Bagikan Kode', id: prefix + 'daftarmuridbot ' + member.code }
+        { text: 'Bagikan Kode', id: prefix + 'daftarmuridbot ' + member.code },
+        { text: 'Affiliate Marketing', id: prefix + 'affiliate' }
       ]
     });
   }
