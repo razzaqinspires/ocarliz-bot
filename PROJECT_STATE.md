@@ -1136,3 +1136,28 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI uses mocked process/network calls. It does not install Ollama on the user's device, download a model, confirm the remote AI endpoint's live availability, or exercise WhatsApp/Termux runtime.
 - Pending device verification: deploy the branch to the user's clean Termux checkout, run `npm run check` and `npm test` locally, restart OCARLIZ, check `.flow ai status`, then explicitly run `.flow ai bootstrap` if Ollama setup is approved. Model download remains a separate Owner action. No live Termux install/model pull has been performed by this implementation.
 - Branch remains `fix/nexora-local-engine-bootstrap`; `main` was not changed. No `.env`, credential, WhatsApp session, existing database file or backup was modified.
+
+
+## Owner CLI group access — 1 January 2027
+
+### Root cause
+- `MessageHandler.#ownerOperator()` rejected every group message before distinguishing the sandboxed `$ ...` Owner CLI from the separate JavaScript `=>` evaluator.
+- The rejection applied even when the incoming group participant was a configured, verified owner.
+
+### Implemented on `fix/nexora-local-engine-bootstrap`
+- Allow a verified/configured owner to use the existing shell-disabled, allowlisted `$ ...` Owner CLI in group chats.
+- Keep JavaScript `=>` evaluation restricted to private chats.
+- Keep group mute as a hard gate; a muted group does not execute Owner CLI.
+- Keep outgoing `fromMe` group messages ignored. This change does not widen the existing outbound-message exception or alter PN/LID identity routing and echo suppression.
+- Update Owner CLI telemetry to report `group` versus `private` accurately.
+- Added integration regression tests for owner group execution, non-owner denial, group-mute denial, and ignored outgoing `fromMe` group messages. The existing JavaScript eval group-denial regression remains in place.
+
+### Changed files
+- `src/events/message-handler.js`
+- `test/message-handler-echo.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- GitHub Actions for the implementation commit is pending.
+- Termux and live WhatsApp group verification remain pending. CI cannot establish the state of the linked runtime.
+- `main`, the working WhatsApp sessions, databases, backups, and local configuration were not modified.

@@ -369,3 +369,121 @@ test('owner eval resolves quoted LID participant to mapped PN for m.quoted', asy
   assert.ok(sent[0].message.text.includes(quotedPn));
   assert.ok(!sent[0].message.text.includes(quotedLid));
 });
+
+
+
+function ownerCliGroupFixture({ owner = true, botMuted = false, fromMe = false, text = '$ echo GROUP-CLI-OK' } = {}) {
+  const groupId = '120363012345678901@g.us';
+  const ownerPn = '6281234567890@s.whatsapp.net';
+  const sent = [];
+  const logs = [];
+  const users = {
+    get() { return null; },
+    async set() {}
+  };
+  const ownerConfig = {
+    get(key, fallback) {
+      if (key === 'access-mode') return { mode: 'self', ebotEnabled: true };
+      if (key === 'global') return { antiSpam: false, autoReaction: false };
+      return fallback;
+    }
+  };
+  const app = {
+    config: { prefix: '.', prefixes: ['.'], publicBaseUrl: 'https://ocarliz.invalid' },
+    logger: {
+      info(fields, message) { logs.push({ fields, message }); },
+      warn() {},
+      error() {},
+      debug() {}
+    },
+    isOwner() { return owner; },
+    databases: {
+      get(name) {
+        if (name === 'owner-config') return ownerConfig;
+        if (name === 'users') return users;
+        if (name === 'jid-mappings') return {
+          get() { return null; },
+          async set() {},
+          async update() {}
+        };
+        throw new Error('Unexpected database: ' + name);
+      }
+    },
+    users: {
+      async ensure(id, name) {
+        return { id, name, xp: 0, level: 1, energy: 100, coins: 0, points: 0 };
+      }
+    },
+    groups: {
+      async ensure() { return { id: groupId, botMuted, antiSpam: false }; },
+      isAdmin() { return false; }
+    },
+    moderation: {
+      getPrivateBan() { return null; },
+      async moderateGroupMessage() { return false; },
+      async checkGroupCommandSpam() { return { blocked: false }; }
+    },
+    games: { get() { return null; } }
+  };
+  const sock = {
+    user: { id: '6289998887777@s.whatsapp.net' },
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'owner-cli-group-out-' + sent.length } };
+    }
+  };
+  const message = {
+    key: {
+      remoteJid: groupId,
+      participant: ownerPn,
+      id: 'owner-cli-group-in-' + (fromMe ? 'from-me' : 'inbound') + '-' + text.length,
+      fromMe
+    },
+    pushName: 'Owner',
+    message: { conversation: text }
+  };
+  return { app, sock, message, sent, logs, groupId };
+}
+
+test('verified owner can run sandboxed dollar-prefixed Owner CLI in a group', async () => {
+  const fixture = ownerCliGroupFixture();
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.ok(fixture.sent.some(item => item.chatId === fixture.groupId
+    && item.content.text?.includes('OCARLIZ OWNER PROJECT CLI')));
+  assert.ok(fixture.sent.some(item => item.chatId === fixture.groupId
+    && item.content.text?.includes('GROUP-CLI-OK')));
+  assert.ok(fixture.logs.some(item =>
+    item.message === 'Owner CLI request received from WhatsApp'
+      && item.fields.chatType === 'group'
+  ));
+});
+
+test('non-owner cannot run Owner CLI from a group', async () => {
+  const fixture = ownerCliGroupFixture({ owner: false });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('group mute remains a hard gate for Owner CLI execution', async () => {
+  const fixture = ownerCliGroupFixture({ botMuted: true });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('outgoing fromMe group messages remain ignored and cannot invoke Owner CLI', async () => {
+  const fixture = ownerCliGroupFixture({ fromMe: true });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
