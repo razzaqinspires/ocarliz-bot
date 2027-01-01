@@ -1138,19 +1138,19 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Branch remains `fix/nexora-local-engine-bootstrap`; `main` was not changed. No `.env`, credential, WhatsApp session, existing database file or backup was modified.
 
 
-## Owner CLI group access — 1 January 2027
+## Owner CLI and JavaScript eval group access — 1 January 2027
 
 ### Root cause
-- `MessageHandler.#ownerOperator()` rejected every group message before distinguishing the sandboxed `$ ...` Owner CLI from the separate JavaScript `=>` evaluator.
-- The rejection applied even when the incoming group participant was a configured, verified owner.
+- The first group-access change allowed the constrained `$ ...` Owner CLI but deliberately retained a private-chat-only guard for `=>` JavaScript evaluation.
+- The owner requested that both Owner operator modes work in groups.
 
 ### Implemented on `fix/nexora-local-engine-bootstrap`
-- Allow a verified/configured owner to use the existing shell-disabled, allowlisted `$ ...` Owner CLI in group chats.
-- Keep JavaScript `=>` evaluation restricted to private chats.
-- Keep group mute as a hard gate; a muted group does not execute Owner CLI.
-- Keep outgoing `fromMe` group messages ignored. This change does not widen the existing outbound-message exception or alter PN/LID identity routing and echo suppression.
-- Update Owner CLI telemetry to report `group` versus `private` accurately.
-- Added integration regression tests for owner group execution, non-owner denial, group-mute denial, and ignored outgoing `fromMe` group messages. The existing JavaScript eval group-denial regression remains in place.
+- Allow a configured/verified owner to use both `$ ...` sandboxed Owner CLI and `=>` JavaScript eval in group chats.
+- Both operators still pass the existing owner identity validation before execution.
+- Preserve the hard group-mute gate; no Owner CLI or JavaScript eval executes while the group bot is muted.
+- Preserve the inbound/outbound distinction: outgoing `fromMe` group messages remain ignored and cannot invoke either operator.
+- Eval results and errors are sent to the same group where the command was received. Other group participants can therefore see the code's returned output.
+- Preserve existing PN/LID routing, echo suppression, eval size limit, result-delivery behavior, and the separate shell-disabled allowlisted Owner CLI implementation.
 
 ### Changed files
 - `src/events/message-handler.js`
@@ -1158,6 +1158,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - `PROJECT_STATE.md`
 
 ### Verification
-- GitHub Actions for the implementation commit is pending.
+- GitHub Actions for this implementation commit is pending.
+- Added regression coverage for owner eval success/routing in a group, non-owner denial, group-mute denial, and ignored outgoing `fromMe` group messages.
 - Termux and live WhatsApp group verification remain pending. CI cannot establish the state of the linked runtime.
-- `main`, the working WhatsApp sessions, databases, backups, and local configuration were not modified.
+- `main`, WhatsApp sessions, databases, backups, local configuration, and secrets were not modified.

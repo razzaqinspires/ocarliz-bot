@@ -129,64 +129,21 @@ test('group command anti-spam reads global controls in the command handler scope
   assert.equal(antiSpamChecked, true);
 });
 
-test('owner JavaScript eval is blocked in group chats before source execution', async () => {
-  const ownerConfig = {
-    get(key, fallback) {
-      if (key === 'access-mode') return { mode: 'self', ebotEnabled: true };
-      if (key === 'global') return { antiSpam: false };
-      return fallback;
-    }
-  };
-  const usersDb = { async set() {} };
-  const app = {
-    config: { prefix: '.', prefixes: ['.'] },
-    logger: { error() {}, warn() {} },
-    isOwner: () => true,
-    databases: {
-      get(name) {
-        if (name === 'owner-config') return ownerConfig;
-        if (name === 'users') return usersDb;
-        if (name === 'jid-mappings') return { async set() {} };
-        throw new Error('Unexpected database: ' + name);
-      }
-    },
-    users: { async ensure() { return { xp: 0, energy: 100 }; } },
-    groups: {
-      async ensure() { return { antiSpam: false, botMuted: false }; }
-    },
-    moderation: {
-      getPrivateBan: () => null,
-      async moderateGroupMessage() { return false; }
-    }
-  };
-  const handler = new MessageHandler(app);
-  let reply = null;
-  const sock = {
-    async sendMessage(chatId, content) {
-      reply = { chatId, content };
-      return {};
-    }
-  };
-  const proofKey = '__ocarlizOwnerEvalGroupProof';
-  delete globalThis[proofKey];
-  const message = {
-    key: {
-      remoteJid: '120363012345678901@g.us',
-      participant: '6281234567890@s.whatsapp.net',
-      id: 'owner-eval-group-test',
-      fromMe: false
-    },
-    pushName: 'Owner',
-    message: { conversation: '=> globalThis.' + proofKey + ' = true' }
-  };
+test('verified owner can execute JavaScript eval in a group and receives the result in that group', async () => {
+  const fixture = ownerCliGroupFixture({
+    text: '=> JSON.stringify({ chat: m.chat, sender: m.sender, groupId: group.id })'
+  });
+  const handler = new MessageHandler(fixture.app);
 
-  await handler.handleMessage(sock, message);
+  await handler.handleMessage(fixture.sock, fixture.message);
 
-  assert.equal(globalThis[proofKey], undefined);
-  assert.equal(reply?.chatId, '120363012345678901@g.us');
-  assert.match(reply?.content?.text || '', /chat pribadi dengan bot/);
+  assert.equal(fixture.sent.length, 1);
+  assert.equal(fixture.sent[0].chatId, fixture.groupId);
+  assert.match(fixture.sent[0].content.text, /< EVAL OK/);
+  assert.ok(fixture.sent[0].content.text.includes(fixture.groupId));
+  assert.ok(fixture.sent[0].content.text.includes('6281234567890@s.whatsapp.net'));
+  assert.equal(fixture.sent[0].options.quoted, fixture.message);
 });
-
 
 test('outgoing self-chat echo is suppressed when WhatsApp changes the PN/LID chat alias', () => {
   const handler = new MessageHandler({});
@@ -481,6 +438,33 @@ test('group mute remains a hard gate for Owner CLI execution', async () => {
 
 test('outgoing fromMe group messages remain ignored and cannot invoke Owner CLI', async () => {
   const fixture = ownerCliGroupFixture({ fromMe: true });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('non-owner cannot execute JavaScript eval in a group', async () => {
+  const fixture = ownerCliGroupFixture({ owner: false, text: '=> 1 + 1' });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('group mute remains a hard gate for JavaScript eval execution', async () => {
+  const fixture = ownerCliGroupFixture({ botMuted: true, text: '=> 1 + 1' });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('outgoing fromMe group messages cannot invoke JavaScript eval', async () => {
+  const fixture = ownerCliGroupFixture({ fromMe: true, text: '=> 1 + 1' });
   const handler = new MessageHandler(fixture.app);
 
   await handler.handleMessage(fixture.sock, fixture.message);

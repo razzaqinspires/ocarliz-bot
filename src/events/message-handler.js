@@ -755,13 +755,8 @@ export class MessageHandler {
     if (!isOwner) return;
     const text = serialized.text.trim();
 
-    // The sandboxed dollar-prefixed Owner CLI is available to the verified owner in groups.
-    // JavaScript evaluation remains private-chat-only because it has a broader execution surface.
-    if (serialized.isGroup && text.startsWith('=>')) {
-      return sock.sendMessage(serialized.chatId, {
-        text: 'Owner eval hanya boleh digunakan melalui chat pribadi dengan bot.'
-      }, { quoted: message });
-    }
+    // Both owner operators are available in groups after this owner identity check.
+    // Group mute and outgoing fromMe protections are enforced earlier in handleMessage.
 
     if (text.startsWith('=>')) {
       const source = text.slice(2).trim();
