@@ -95,3 +95,27 @@ test('daily XP, coin and point caps are enforced', async () => {
   assert.equal(users.raw('user1').progressionDaily.points, 30);
   assert.equal(economy.raw('user1').coins, 100);
 });
+
+
+test('equipped equipment modifiers apply positive buffs and downside penalties before daily caps', async () => {
+  const users = createDatabase({ user1: { id: 'user1', xp: 0, points: 0 } });
+  const economy = createDatabase({ user1: { coins: 0, escrow: 0 } });
+  const databases = { get(name) { return name === 'users' ? users : name === 'economy' ? economy : null; } };
+  const policyManager = {
+    async evaluateTaskReward() {
+      return { xp: 100, coins: 100, points: 10, breakdown: {}, agent: 'test' };
+    }
+  };
+  const inventory = {
+    getRewardModifiers() {
+      return { xpPct: 25, coinsPct: -50, pointsPct: 50, sources: [{ itemId: 'itm_001' }], activeCount: 0 };
+    }
+  };
+  const service = new ProgressionRewardService({ databases, policyManager, inventory, timezone: 'Asia/Jakarta' });
+  const result = await service.award({ userId: 'user1', eventId: 'equipment-modifiers-1' });
+  assert.equal(result.reward.xp, 125);
+  assert.equal(result.reward.coins, 50);
+  assert.equal(result.reward.points, 15);
+  assert.equal(result.reward.equipmentModifiers.coinsPct, -50);
+  assert.equal(users.raw('user1').lastProgressionReward.equipmentModifiers.xpPct, 25);
+});

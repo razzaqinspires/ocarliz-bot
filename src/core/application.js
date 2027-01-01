@@ -9,6 +9,7 @@ import { CooldownMiddleware } from '../middleware/cooldown-middleware.js';
 import { EnergyMiddleware } from '../middleware/energy-middleware.js';
 import { UserService } from '../services/user-service.js';
 import { ProgressionRewardService } from '../services/progression-reward-service.js';
+import { PlayerInventoryService } from '../services/player-inventory-service.js';
 import { QuestEngine } from '../services/quest-engine.js';
 import { AIService } from '../services/ai-service.js';
 import { OwnerFlowEngine } from '../services/owner-flow-engine.js';
@@ -73,12 +74,13 @@ export class OcarlizApplication {
 
   async start() {
     await this.databases.openAll();
+    this.inventory = new PlayerInventoryService({ databases: this.databases, logger: loggerFor(this.logger, 'inventory') });
     const ownerConfig = this.databases.get('owner-config');
     if (!ownerConfig.has('global')) await ownerConfig.set('global', { autoReaction: this.config.autoReactionDefault, antiTypo: true, updatedAt: Date.now() });
     if (!ownerConfig.has('access-mode')) await ownerConfig.set('access-mode', { mode: 'self', ebotEnabled: true, updatedAt: Date.now() });
     await this.workerPool.start();
     this.policyManager = new PolicyManager({ workerPool: this.workerPool, databases: this.databases, logger: loggerFor(this.logger, 'policy') });
-    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, timezone: this.config.timezone, logger: loggerFor(this.logger, 'progression') });
+    this.progressionRewards = new ProgressionRewardService({ databases: this.databases, policyManager: this.policyManager, inventory: this.inventory, timezone: this.config.timezone, logger: loggerFor(this.logger, 'progression') });
     this.questEngine = new QuestEngine({ databases: this.databases, progressionRewards: this.progressionRewards, timezone: this.config.timezone, logger: loggerFor(this.logger, 'quests') });
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();

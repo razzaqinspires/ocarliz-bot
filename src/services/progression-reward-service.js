@@ -22,9 +22,10 @@ function dayDistance(previous, current) {
 }
 
 export class ProgressionRewardService {
-  constructor({ databases, policyManager, timezone = 'UTC', logger }) {
+  constructor({ databases, policyManager, inventory = null, timezone = 'UTC', logger }) {
     this.databases = databases;
     this.policyManager = policyManager;
+    this.inventory = inventory;
     this.timezone = timezone;
     this.logger = logger;
     this.locks = new Map();
@@ -74,12 +75,27 @@ export class ProgressionRewardService {
         streakDays
       });
 
+      let equipmentModifiers = { xpPct: 0, coinsPct: 0, pointsPct: 0, sources: [], activeCount: 0 };
+      try {
+        equipmentModifiers = this.inventory?.getRewardModifiers?.(key, now) || equipmentModifiers;
+      } catch (error) {
+        this.logger?.warn?.({ err: error, userId: key }, 'Equipment reward modifiers unavailable; neutral reward applied');
+      }
+      const applyEquipmentPercent = (value, keyName) => Math.max(0, Math.floor(
+        (Math.max(0, Number(value) || 0)) * (1 + Math.max(-60, Math.min(60, Number(equipmentModifiers[keyName]) || 0)) / 100)
+      ));
+      const adjusted = {
+        ...evaluated,
+        xp: applyEquipmentPercent(evaluated.xp, 'xpPct'),
+        coins: applyEquipmentPercent(evaluated.coins, 'coinsPct'),
+        points: applyEquipmentPercent(Math.max(0, Number(evaluated.points) || 0) + Math.max(0, Number(bonusPoints) || 0), 'pointsPct')
+      };
       const remainingDailyXp = Math.max(0, DAILY_XP_CAP - (sameDay ? Math.max(0, Number(oldDaily.xp) || 0) : 0));
-      const xp = Math.min(Math.max(0, Math.floor(Number(evaluated.xp) || 0)), remainingDailyXp);
+      const xp = Math.min(Math.max(0, Math.floor(Number(adjusted.xp) || 0)), remainingDailyXp);
       const remainingDailyCoins = Math.max(0, 100 - (sameDay ? Math.max(0, Number(oldDaily.coins) || 0) : 0));
-      const coins = Math.min(Math.max(0, Math.floor(Number(evaluated.coins) || 0)), remainingDailyCoins);
+      const coins = Math.min(Math.max(0, Math.floor(Number(adjusted.coins) || 0)), remainingDailyCoins);
       const remainingDailyPoints = Math.max(0, 30 - (sameDay ? Math.max(0, Number(oldDaily.points) || 0) : 0));
-      const points = Math.min(Math.max(0, Math.floor(Number(evaluated.points) || 0) + (Number(bonusPoints) || 0)), remainingDailyPoints);
+      const points = Math.min(Math.max(0, Math.floor(Number(adjusted.points) || 0)), remainingDailyPoints);
       const previousLevel = levelFromXp(user.xp || 0).level;
 
       user.xp = Math.max(0, Number(user.xp) || 0) + xp;
@@ -93,7 +109,8 @@ export class ProgressionRewardService {
         xp,
         coins,
         points,
-        breakdown: evaluated.breakdown || {},
+        breakdown: adjusted.breakdown || {},
+        equipmentModifiers: { xpPct: equipmentModifiers.xpPct, coinsPct: equipmentModifiers.coinsPct, pointsPct: equipmentModifiers.pointsPct },
         at: now
       };
       user.progressionDaily = {
@@ -116,11 +133,12 @@ export class ProgressionRewardService {
       await users.set(key, user);
 
       const reward = {
-        ...evaluated,
+        ...adjusted,
         xp,
         coins,
         points,
         dailyXpRemaining: Math.max(0, DAILY_XP_CAP - user.progressionDaily.xp),
+        equipmentModifiers
         previousLevel,
         currentLevel: progression.level,
         levelUp: progression.level > previousLevel
