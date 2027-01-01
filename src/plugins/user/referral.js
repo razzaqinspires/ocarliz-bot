@@ -135,11 +135,13 @@ export default {
       'Telah dibayarkan: ' + money(summary.paid),
       'Menunggu pencairan: ' + money(summary.pending),
       '',
-      'Gunakan .referral income untuk rincian komisi.'
+      'Bagikan kode melalui: .daftarmuridbot ' + member.code,
+      'Rincian: .referral income · Program lain: .affiliate.'
     ].join('\n'), {
       quickReplies: [
         { text: 'Lihat Komisi', id: prefix + 'referral income' },
-        { text: 'Bagikan Kode', id: prefix + 'daftarmuridbot ' + member.code }
+        { text: 'Bagikan Kode', id: prefix + 'daftarmuridbot ' + member.code },
+        { text: 'Affiliate Marketing', id: prefix + 'affiliate' }
       ]
     });
   }
