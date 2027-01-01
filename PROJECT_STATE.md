@@ -1226,3 +1226,8 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Run the full CI suite again for the corrective commit before declaring this feature complete.
 ### CI compatibility correction — 1 January 2027
 - CI #1384 passed syntax checks but `npm test` exposed a legacy assertion expecting the existing `PROMOTION CATALOG` heading in the affiliate reply. The new directory heading is retained as a subtitle; the original title phrase is restored for backward compatibility.
+### Final CI verification — 1 January 2027
+- CI #1383 passed `npm run check` but failed two new referral status assertions because the status-view patch had not been retained in the first corrective commit. The default registered/unregistered referral views were updated in commit `b3937473c65d934264cc088480c5e81c25ac3485`.
+- CI #1384 passed `npm run check` but failed one legacy Affiliate assertion because the established `PROMOTION CATALOG` heading had been renamed. The compatible heading was restored with the new directory subtitle in commit `a0e6901e3a2167968d2847604ca0c6003eff6b6a`.
+- GitHub Actions run #1385 for implementation commit `a0e6901e3a2167968d2847604ca0c6003eff6b6a` completed SUCCESS. `npm ci`, `npm run check`, NEXORA isolated setup, `npm test`, Python source validation, and OCARLIZ Engine foundation tests all passed.
+- Implementation remains on `fix/nexora-local-engine-bootstrap`; `main` was not changed. Termux and live WhatsApp display verification remain pending.
