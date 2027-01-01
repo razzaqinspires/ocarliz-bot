@@ -1,9 +1,10 @@
 import chokidar from 'chokidar';
 
 export class HotReloader {
-  constructor({ directory, registry, logger, stabilityThreshold = 350, debounceMs = 200 }) {
+  constructor({ directory, registry, bloodLoader = null, logger, stabilityThreshold = 350, debounceMs = 200 }) {
     this.directory = directory;
     this.registry = registry;
+    this.bloodLoader = bloodLoader;
     this.logger = logger;
     this.stabilityThreshold = stabilityThreshold;
     this.debounceMs = debounceMs;
@@ -27,7 +28,7 @@ export class HotReloader {
     });
 
     const queue = (file, action) => {
-      if (this.closed || !String(file).endsWith('.js')) return;
+      if (this.closed || !(/\.js$|\.blood$/i.test(String(file)))) return;
       clearTimeout(this.debounce.get(file));
       const timer = setTimeout(() => {
         this.debounce.delete(file);
@@ -35,7 +36,10 @@ export class HotReloader {
         const task = previous.catch(() => {}).then(async () => {
           if (this.closed) return;
           try {
-            if (action === 'unlink') {
+            if (String(file).endsWith('.blood')) {
+              await this.bloodLoader?.syncFile(file, action, this.registry);
+              this.logger.info({ file, action }, 'Blood plugin hot reload synchronized');
+            } else if (action === 'unlink') {
               await this.registry.removeFile(file);
               this.logger.info({ file }, 'Plugin removed by hot reload');
             } else {
@@ -71,6 +75,7 @@ export class HotReloader {
     this.debounce.clear();
     await Promise.all([...this.processing.values()]);
     const result = await this.registry.reloadAll();
+    await this.bloodLoader?.loadAll(this.registry);
     const loaded = Number(result?.loaded ?? this.registry.list({ includeHidden: true, includeOwner: true }).length);
     const removed = Number(result?.removed ?? 0);
     this.logger.info({ loaded, removed }, 'Plugin registry synchronized');
