@@ -632,3 +632,39 @@ test('owner CLI blocks npm start when hidden behind redirects or a pipeline', ()
   assert.equal(standalone.error, undefined);
   assert.equal(standalone.steps[0].type, 'restart');
 });
+
+test('owner CLI allows plain, short, and verbose read-only Git status forms', () => {
+  const allowed = [
+    ['git status', ['status']],
+    ['git status --short', ['status', '--short']],
+    ['git status -sb', ['status', '-sb']],
+    ['git status --short --branch', ['status', '--short', '--branch']]
+  ];
+
+  for (const [source, expectedArgs] of allowed) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.equal(parsed.error, undefined, 'expected allowlist acceptance for: ' + source);
+    assert.deepEqual(parsed.steps[0].pipeline[0].args, expectedArgs);
+  }
+
+  for (const source of [
+    'git status --ignored',
+    'git status --porcelain=v1',
+    'git status --short --branch --ignored',
+    'git status .'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.ok(parsed.error, 'expected rejection for: ' + source);
+  }
+});
+
+test('owner CLI recognizes verbose Git status as read-only in bounded substitution', () => {
+  for (const source of [
+    'echo "$(git status)"',
+    'echo "$(git status --short --branch)"',
+    'echo "$(git status -sb)"'
+  ]) {
+    const parsed = parseOwnerCli(source, { root, home });
+    assert.equal(parsed.error, undefined, 'expected read-only substitution acceptance for: ' + source);
+  }
+});
