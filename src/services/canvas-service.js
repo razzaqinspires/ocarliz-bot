@@ -1317,7 +1317,8 @@ export class CanvasService {
     const record=item&&typeof item==='object'?item:{name:String(item||'Unknown Item'),rarity:rarity||'common',points:1};
     const rarityColor=/^#[0-9a-f]{6}$/i.test(String(record.rarityColor||''))?record.rarityColor:'#75cfff';
     const fit=(value,x,y,font,fill,maxWidth,align='left')=>{let text=String(value??'—');ctx.save();ctx.font=font;while(text.length>4&&ctx.measureText(text).width>maxWidth)text=text.slice(0,-2)+'…';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=fill;ctx.shadowColor='rgba(4,7,20,.85)';ctx.shadowBlur=8;ctx.fillText(text,x,y);ctx.restore();};
-    const safeId=/^[a-z0-9_-]{1,48}$/i.test(String(record.id||''))?String(record.id):'';
+    const iconId=record.itemId||record.id;
+    const safeId=/^[a-z0-9_-]{1,48}$/i.test(String(iconId||''))?String(iconId):'';
     const iconPath=safeId?path.join(ROOT,'item-drop','icons',safeId+'.png'):'';
     if(iconPath&&existsSync(iconPath)){try{const icon=await loadImage(iconPath);ctx.drawImage(icon,790,248,340,340);}catch{drawItemDropIcon(ctx,record,790,248,340);}}
     else drawItemDropIcon(ctx,record,790,248,340);

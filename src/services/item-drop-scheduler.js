@@ -8,7 +8,7 @@ export class ItemDropScheduler {
   for(const [jid,record] of records){
    if(record.botMuted||record.activeDrop||!record.nextDropAt||Date.now()<record.nextDropAt)continue;
    const item=pickRandomItem(),now=Date.now();
-   record.activeDrop={...item,id:`${now}-${Math.random().toString(36).slice(2,7)}`,droppedAt:now,expiresAt:now+10*60*1000,claimedBy:null};
+   record.activeDrop={...item,itemId:item.id,id:`${now}-${Math.random().toString(36).slice(2,7)}`,droppedAt:now,expiresAt:now+10*60*1000,claimedBy:null};
    record.nextDropAt=now+(6+Math.floor(Math.random()*12))*60*60*1000;
    await this.groups.save(record);
    const sock=sockets.find(candidate=>candidate.user);if(!sock)continue;

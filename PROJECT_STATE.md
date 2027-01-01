@@ -1435,3 +1435,10 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions uploaded artifact `ocarliz-item-drop-assets-200`, artifact ID `18390674649`, 26,329,386 bytes, 14-day retention. The ZIP contains 200 per-item PNGs plus the atlas and background PNG.
 - The artifact was downloaded and its ZIP integrity, 200 icon count, and PNG contents were checked. A normalized project-root ZIP and a detailed ImageGen landscape background/preview are supplied with this conversation.
 - Device-side Termux extraction/startup and WhatsApp image/quick-reply verification remain pending; no live WhatsApp runtime is claimed.
+
+
+### Renderer icon-ID correction — 1 January 2027
+- A catalog item ID and the per-drop event ID have different purposes. The scheduler originally overwrote the catalog ID with a unique claim event ID before CanvasService resolved the PNG file path.
+- Preserved the catalog reference as `activeDrop.itemId` and kept the unique `activeDrop.id` for claim idempotency/event IDs.
+- CanvasService now resolves the icon using `itemId` first. Added a scheduler regression test to keep these identities separate.
+- CI for this correction is pending; no change to reward caps, user/group databases, or WhatsApp auth state.
