@@ -20,7 +20,7 @@ export function isLoopbackRequest(req) {
 }
 
 export function isPublicAffiliateTrackingPath(pathname) {
-  return /^\\/go\\/[a-f0-9]{24}$/i.test(String(pathname || ''));
+  return /^\/go\/[a-f0-9]{24}$/i.test(String(pathname || ''));
 }
 
 
