@@ -196,30 +196,44 @@ export default {
       ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
-    // Keep the Player Center for normal mode. In SELF mode the menu becomes
-    // the onboarding hub for the explicitly allowlisted commands.
-    const quickAccessRows = selfRestricted
-      ? [
-          { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
-          { title: 'Pendaftaran Murid Bot', description: 'Buat invoice pendaftaran Rp40.000', id: prefix + 'daftarmuridbot' },
-          { title: 'Affiliate Marketing', description: 'Katalog promosi, tracking link, dan wallet', id: prefix + 'affiliate' },
-          { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
-        ]
+    // Player destinations and earning programs have separate sections so
+    // membership, independent affiliate marketing and student referral are easy to find.
+    const quickAccessSections = selfRestricted
+      ? [{
+          title: 'INFORMASI PENDAFTARAN',
+          highlight_label: 'MURID BOT & AFFILIATE',
+          rows: [
+            { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
+            { title: 'Pendaftaran Murid Bot', description: 'Buat invoice pendaftaran Rp40.000', id: prefix + 'daftarmuridbot' },
+            { title: 'Affiliate Marketing', description: 'Katalog promosi, tracking link, dan wallet', id: prefix + 'affiliate' },
+            { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
+          ]
+        }]
       : [
-          { header: 'STORE · GAME COSMETICS', title: 'Store Game', description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.', id: prefix + 'store' },
-          { header: 'PREMIUM · MEMBERSHIP', title: 'Premium & Membership', description: 'Lihat status, benefit, masa aktif, dan pilihan upgrade premium.', id: prefix + 'premium' },
-          { header: 'RPG · GAME WORLD', title: 'RPG World', description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.', id: prefix + 'rpg' }
+          {
+            title: '01 · PLAYER CENTER',
+            highlight_label: 'STORE · MEMBERSHIP · RPG',
+            rows: [
+              { header: 'STORE · GAME COSMETICS', title: 'Store Game', description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.', id: prefix + 'store' },
+              { header: 'PREMIUM · MEMBERSHIP', title: 'Premium & Membership', description: 'Benefit Premium AI, masa aktif, serta paket 7–365 hari.', id: prefix + 'premium' },
+              { header: 'RPG · GAME WORLD', title: 'RPG World', description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.', id: prefix + 'rpg' }
+            ]
+          },
+          {
+            title: '02 · MEMBERSHIP & EARNING',
+            highlight_label: 'PROGRAM TERPISAH DARI PREMIUM',
+            rows: [
+              { header: 'AFFILIATE MARKETING', title: 'Affiliate Marketing', description: 'Kampanye CPC/CPA/CPL/CPS, tracking URL, dan wallet.', id: prefix + 'affiliate' },
+              { header: 'MURID BOT REFERRAL', title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi Rp10.000 per pendaftaran valid.', id: prefix + 'referral' }
+            ]
+          }
         ];
     const quickAccess = {
       nativeButtons: [{
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
-          title: selfRestricted ? 'Murid Bot Center' : 'Player Center',
-          sections: [{
-            title: selfRestricted ? 'Informasi pendaftaran' : '01 · PLAYER CENTER',
-            highlight_label: selfRestricted ? 'MURID BOT & AFFILIATE' : 'THREE CORE DESTINATIONS',
-            rows: quickAccessRows
-          }]
+          title: selfRestricted ? 'Murid Bot Center' : 'Player & Earning Center',
+          sections: quickAccessSections
         })
       }]
     };

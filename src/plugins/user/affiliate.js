@@ -74,26 +74,37 @@ export default {
     if (action === 'catalog' || action === 'campaigns' || action === 'home') {
       const campaigns = service.listCampaigns({ activeOnly: true });
       const body = [
-        '*AFFILIATE MARKETING · PROMOTION CATALOG*',
-        'Program promosi katalog, produk, atau layanan melalui tracking URL.',
+        '*AFFILIATE MARKETING · PROGRAM & CAMPAIGN DIRECTORY*',
+        'Program independen untuk mempromosikan kampanye advertiser. Tidak perlu menjadi anggota Murid Bot atau Premium.',
         '',
+        '*MODEL KOMPENSASI*',
+        'CPC — reward per klik unik yang valid dan disetujui.',
+        'CPA — reward per tindakan yang berhasil dan diverifikasi.',
+        'CPL — reward per lead valid yang diverifikasi.',
+        'CPS — persentase dari nilai penjualan yang tervalidasi.',
+        '',
+        '*KAMPANYE AKTIF & TERDANAI*',
         ...(campaigns.length ? campaigns.map((item, index) =>
           (index + 1) + '. *' + item.title + '* · ' + item.model + ' · ' +
           (item.model === 'CPS' ? item.rewardValue + '% dari penjualan tervalidasi' : money(item.rewardValue) + ' per event valid') +
           '\n' + String(item.description || 'Tidak ada deskripsi.').slice(0, 180)
         ) : ['Belum ada kampanye aktif yang didanai.']),
         '',
+        'Untuk bergabung: .affiliate register',
         'Untuk membuat tracking URL: .affiliate link ID_KAMPANYE [placement]',
         'Contoh placement: group-umum, status-wa, telegram-channel.',
+        'Wallet: .affiliate balance · Statistik: .affiliate stats · Riwayat: .affiliate history',
         '',
-        'Klik akan dicatat sebagai data tracking. Pendapatan baru masuk ke wallet setelah event divalidasi dan dana kampanye tersedia.'
+        'Klik/conversion bukan pendapatan otomatis. Reward masuk ke wallet setelah event diperiksa owner dan dana kampanye tersedia.',
+        'Referral pendaftaran Murid Bot adalah program terpisah: .referral.'
       ].join('\n');
       const registered = service.getMember(ctx.senderId);
       const rows = campaigns.map(item => campaignRow(item, prefix));
       const quickReplies = [
         ...(!registered ? [{ text: 'Daftar Affiliate', id: prefix + 'affiliate register' }] : []),
         { text: 'Affiliate Balance', id: prefix + 'affiliate balance' },
-        { text: 'Promotion Stats', id: prefix + 'affiliate stats' }
+        { text: 'Promotion Stats', id: prefix + 'affiliate stats' },
+        { text: 'Referral Murid Bot', id: prefix + 'referral' }
       ];
       return ctx.reply(body, {
         ...(rows.length ? { nativeButtons: [listButton('Promotion Catalog', 'Kampanye aktif', rows)] } : {}),

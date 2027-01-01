@@ -59,13 +59,21 @@ test('menu shows one canonical entry per plugin and never expands menuCommands o
   const button = sentOptions.nativeButtons.find(item => item.name === 'single_select');
   assert.ok(button, 'Menu must expose its native command selector');
   const params = JSON.parse(button.buttonParamsJson);
-  assert.equal(params.sections.length, 1);
-  assert.deepEqual(params.sections.map(section => section.highlight_label), ['THREE CORE DESTINATIONS']);
+  assert.equal(params.sections.length, 2);
+  assert.deepEqual(params.sections.map(section => section.highlight_label), [
+    'STORE · MEMBERSHIP · RPG',
+    'PROGRAM TERPISAH DARI PREMIUM'
+  ]);
   assert.ok(params.sections.every(section => section.highlight_label.trim().length > 0));
-  const rows = params.sections.flatMap(section => section.rows || []);
-  assert.equal(rows.length, 3);
-  assert.deepEqual(rows.map(row => row.id), ['.store', '.premium', '.rpg']);
-  assert.deepEqual(rows.map(row => row.title), ['Store Game', 'Premium & Membership', 'RPG World']);
+  const playerRows = params.sections[0].rows || [];
+  const earningRows = params.sections[1].rows || [];
+  const rows = [...playerRows, ...earningRows];
+  assert.equal(playerRows.length, 3);
+  assert.equal(earningRows.length, 2);
+  assert.deepEqual(playerRows.map(row => row.id), ['.store', '.premium', '.rpg']);
+  assert.deepEqual(earningRows.map(row => row.id), ['.affiliate', '.referral']);
+  assert.deepEqual(playerRows.map(row => row.title), ['Store Game', 'Premium & Membership', 'RPG World']);
+  assert.deepEqual(earningRows.map(row => row.title), ['Affiliate Marketing', 'Referral Murid Bot']);
   for (const row of rows) {
     assert.ok(row.id.startsWith('.'));
     assert.ok(row.title.length > 3);

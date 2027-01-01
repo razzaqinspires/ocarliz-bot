@@ -1190,3 +1190,33 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Public Cloudflare tracking bypass is limited to a correctly formatted `/go/<24-hex-token>` path. The private dashboard access gate remains intact.
 - Added separate JSON database namespaces and regression tests for referral, independent affiliate enrollment, campaign funding, conversion settlement, wallet withdrawal, tracking-route isolation, and SELF-mode menu/access.
 - Full target-host verification remains required. This port does not alter NEXORA Instagram session, queue, media, or publication workflows.
+
+## Premium, Affiliate, and Referral command directories — 1 January 2027
+
+### User-visible gap
+- The normal `.menu` exposed `.premium`, `.affiliate`, and `.referral` as canonical commands, but the Player Center single-select only linked Store, Premium, and RPG. The Premium landing reply showed price tiers but no implemented benefit summary or direct navigation to the two earning programs.
+- Affiliate and Murid Bot Referral are independent programs with different funding, event settlement, and payout rules. The prior UI did not explain this distinction prominently enough.
+
+### Implemented on `fix/nexora-local-engine-bootstrap`
+- Premium landing now documents only verified entitlements: access to `.premiumai` (three-stage analysis), membership state/expiry on `.premium status` and `.profile`, and extension stacking when a renewal is approved. Dynamic 7/30/90/365-day quotes are retained; custom duration 1–3,650 days remains available. Package choice and program navigation use `single_select`.
+- Affiliate landing now explains CPC, CPA, CPL, and CPS, displays active funded campaigns, and lists registration, tracking-link, wallet, stats, and history paths. It explicitly states that commissions are credited only after event review and available campaign funding. `.affiliate` and `.affiliate catalog` remain catalog entry points.
+- Referral landing now explains the Murid Bot split using the service's exported constants (registration price, partner commission, and mentor/program share), shows the registered member's code and earned/paid/pending totals, and keeps registration/payout controls private-chat and owner-gated as before.
+- Normal `.menu` Player Center now includes a separate second section for Affiliate Marketing and Murid Bot Referral. The SELF-mode onboarding section is preserved.
+- No public roster of other people's referral members or private account data was introduced.
+
+### Changed files
+- `src/plugins/user/premium.js`
+- `src/plugins/user/affiliate.js`
+- `src/plugins/user/referral.js`
+- `src/plugins/system/menu.js`
+- `test/premium-plugin-list.test.js`
+- `test/affiliate-command.test.js`
+- `test/menu-plugin.test.js`
+- `test/referral-command.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- Regression tests cover Premium benefit/package navigation, Affiliate compensation model visibility and cross-program navigation, Referral commission breakdown/status, and the expanded Menu Player Center.
+- Baseline branch head before this implementation: `e1f7d02d50718d86ec0f963d10234099b9200a56` on `fix/nexora-local-engine-bootstrap`.
+- Run `npm run check` and `npm test` in GitHub Actions for the exact resulting commit. WhatsApp/Termux rendering and live campaign data remain device/runtime verification items.
+- `main` was not modified. No secrets, WhatsApp auth/session state, local databases, backups, or existing user media were changed.

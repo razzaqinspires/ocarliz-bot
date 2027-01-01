@@ -121,27 +121,56 @@ export default {
     const quote30 = service.quote(30);
     const quote90 = service.quote(90);
     const quote365 = service.quote(365);
+    const activeStatus = status.active ? 'PREMIUM · ' + status.remainingLabel : 'FREE';
+    const packageRows = [
+      { header: 'MEMBERSHIP · 7 DAYS', title: '7 hari', description: PremiumService.money(quote7.total) + ' · harga reguler', id: '.premium buy 7' },
+      { header: 'MEMBERSHIP · 30 DAYS', title: '30 hari', description: PremiumService.money(quote30.total) + ' · diskon ' + quote30.discountPercent + '%', id: '.premium buy 30' },
+      { header: 'MEMBERSHIP · 90 DAYS', title: '90 hari', description: PremiumService.money(quote90.total) + ' · diskon ' + quote90.discountPercent + '%', id: '.premium buy 90' },
+      { header: 'MEMBERSHIP · 365 DAYS', title: '365 hari', description: PremiumService.money(quote365.total) + ' · diskon ' + quote365.discountPercent + '%', id: '.premium buy 365' }
+    ];
     return ctx.reply([
-      '*OCARLIZ PREMIUM*',
-      'Membership berbayar dengan aktivasi setelah verifikasi owner.',
-      '',
-      'Status akun: ' + (status.active ? 'PREMIUM · ' + status.remainingLabel : 'FREE'),
+      '*OCARLIZ PREMIUM · MEMBERSHIP DIRECTORY*',
+      'Status akun: *' + activeStatus + '*',
       'Harga dasar: ' + PremiumService.money(settings.dailyRate) + '/hari',
       '',
-      '*PILIH DURASI*',
+      '*BENEFIT YANG AKTIF DI SISTEM*',
+      '1. Premium AI melalui .premiumai — analisis bertahap: dekomposisi kebutuhan, review risiko/desain, lalu sintesis solusi.',
+      '2. Status membership dan sisa masa aktif tercatat pada .premium status dan profil .profile.',
+      '3. Perpanjangan menumpuk: durasi baru dimulai setelah masa aktif berjalan berakhir.',
+      '',
+      '*DAFTAR PAKET MEMBERSHIP*',
       '7 hari · ' + PremiumService.money(quote7.total),
       '30 hari · ' + PremiumService.money(quote30.total) + ' (diskon ' + quote30.discountPercent + '%)',
       '90 hari · ' + PremiumService.money(quote90.total) + ' (diskon ' + quote90.discountPercent + '%)',
       '365 hari · ' + PremiumService.money(quote365.total) + ' (diskon ' + quote365.discountPercent + '%)',
       '',
-      'Paket khusus: .premium custom JUMLAH_HARI',
+      'Durasi khusus: .premium custom JUMLAH_HARI (1–3.650 hari).',
       'Contoh: .premium custom 45',
-      'Status langganan: .premium status'
+      'Checkout: pilih paket → pilih metode → kirim referensi → tunggu verifikasi owner.',
+      'Invoice berlaku 24 jam. Membership aktif setelah pembayaran disetujui.',
+      '',
+      '*PROGRAM PENGHASILAN TERPISAH*',
+      '.affiliate — katalog kampanye, tracking link, statistik, dan wallet affiliate.',
+      '.referral — kode ajak-murid Murid Bot dengan komisi pendaftaran tervalidasi.',
+      'Affiliate dan Referral bukan benefit Premium dan tidak memerlukan membership Premium.'
     ].join('\n'), {
+      nativeButtons: [{
+        name: 'single_select',
+        buttonParamsJson: JSON.stringify({
+          title: 'Premium & Earning Programs',
+          sections: [
+            { title: '01 · MEMBERSHIP PACKAGES', highlight_label: 'PILIH DURASI PREMIUM', rows: packageRows },
+            { title: '02 · PROGRAM PENGHASILAN', highlight_label: 'INDEPENDENT FROM PREMIUM', rows: [
+              { header: 'AFFILIATE MARKETING', title: 'Buka Affiliate', description: 'Katalog promosi, komisi kampanye, tracking URL, dan wallet.', id: '.affiliate' },
+              { header: 'MURID BOT REFERRAL', title: 'Buka Referral', description: 'Kode ajak-murid dan komisi Rp10.000 per pendaftaran valid.', id: '.referral' }
+            ] }
+          ]
+        })
+      }],
       quickReplies: [
-        { text: '7 hari', id: '.premium buy 7' },
-        { text: '30 hari', id: '.premium buy 30' },
-        { text: '90 hari', id: '.premium buy 90' }
+        { text: 'Status Premium', id: '.premium status' },
+        { text: 'Affiliate Marketing', id: '.affiliate' },
+        { text: 'Referral Murid Bot', id: '.referral' }
       ],
       footer: 'OCARLIZ PREMIUM · MEMBERSHIP'
     });

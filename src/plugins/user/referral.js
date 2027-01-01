@@ -1,4 +1,4 @@
-import { MURIDBOT_REFERRAL_COMMISSION } from '../../services/muridbot-service.js';
+import { MURIDBOT_REGISTRATION_PRICE, MURIDBOT_REFERRAL_COMMISSION, MURIDBOT_PROGRAM_SHARE } from '../../services/muridbot-service.js';
 
 function money(value) {
   return 'Rp' + Math.max(0, Math.round(Number(value) || 0)).toLocaleString('id-ID');
@@ -36,7 +36,7 @@ export default {
         'Gunakan kode pada invoice pendaftar:',
         prefix + 'daftarmuridbot ' + member.code,
         '',
-        'Komisi: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* untuk setiap pendaftaran Rp40.000 yang dibayar dan disetujui owner.',
+        'Komisi: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* untuk setiap pendaftaran ' + money(MURIDBOT_REGISTRATION_PRICE) + ' yang dibayar dan disetujui owner.',
         'Program ini khusus referral pendaftaran Murid Bot; tidak sama dengan Affiliate Marketing.'
       ].join('\n'), {
         quickReplies: [
@@ -97,7 +97,7 @@ export default {
         '.daftarmuridbot KODE — cantumkan kode pada invoice pendaftar',
         '.referral payout KODE NOMINAL — owner mencatat pencairan manual',
         '',
-        'Komisi Rp10.000 berasal dari pendaftaran Murid Bot Rp40.000 yang dibayar dan disetujui owner.',
+        'Komisi ' + money(MURIDBOT_REFERRAL_COMMISSION) + ' berasal dari pendaftaran Murid Bot ' + money(MURIDBOT_REGISTRATION_PRICE) + ' yang dibayar dan disetujui owner.',
         'Referral tidak sama dengan program Affiliate Marketing. Gunakan .affiliate untuk promosi katalog/URL dan wallet affiliate.'
       ].join('\n'));
     }
