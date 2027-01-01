@@ -138,7 +138,7 @@ export class ProgressionRewardService {
         coins,
         points,
         dailyXpRemaining: Math.max(0, DAILY_XP_CAP - user.progressionDaily.xp),
-        equipmentModifiers
+        equipmentModifiers,
         previousLevel,
         currentLevel: progression.level,
         levelUp: progression.level > previousLevel

@@ -17,12 +17,13 @@ if(!existsSync(spritePath)){
 }
 const sprite=await readFile(spritePath,'utf8'),rendered=[];
 for(const item of ITEM_DROP_ITEMS){
- const match=sprite.match(new RegExp('<symbol id="'+item.id+'"[\\\\s\\\\S]*?<\\\\/symbol>'));
- const canvas=createCanvas(512,512),ctx=canvas.getContext('2d');
- if(match){
-  const inner=match[0].slice(match[0].indexOf('>')+1,match[0].lastIndexOf('</symbol>'));
+ const symbolStart=sprite.indexOf('<symbol id="'+item.id+'"');
+ const symbolEnd=symbolStart>=0?sprite.indexOf('</symbol>',symbolStart):-1;
+ if(symbolStart>=0&&symbolEnd>symbolStart){
+  const inner=sprite.slice(sprite.indexOf('>',symbolStart)+1,symbolEnd);
   try{const image=await loadImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'+inner+'</svg>'));ctx.drawImage(image,0,0,512,512);}
   catch{drawItemDropIcon(ctx,item,0,0,512);}
+ 
  }else drawItemDropIcon(ctx,item,0,0,512);
  await writeFile(path.join(icons,item.id+'.png'),canvas.toBuffer('image/png'));
  rendered.push(canvas);

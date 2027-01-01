@@ -64,7 +64,7 @@ test('.character renders user-specific gear data and labels the model placeholde
   await characterPlugin.execute(ctx);
   assert.ok(ctx.replies[0].options.image);
   assert.match(ctx.replies[0].text, /MODEL STATUS: PLACEHOLDER/);
-  assert.match(ctx.replies[0].text, /Aurora Crystal|CORE/);
+  assert.match(ctx.replies[0].text, /CORE:/);
 });
 
 test('.achievement links to the existing Quest Engine without creating a duplicate ledger', async () => {

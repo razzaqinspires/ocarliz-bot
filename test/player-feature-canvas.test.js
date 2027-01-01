@@ -30,6 +30,8 @@ test('inventory and character cards render Full-HD landscape PNGs with placehold
     equipped: { weapon: { name: 'Test Blade' }, armor: null, accessory: null, core: null, relic: null },
     modifiers: { xpPct: 12, coinsPct: -8, pointsPct: 2 }
   });
-  assert.deepEqual(readPngSize(inventory), { width: 1600, height: 900 });
-  assert.deepEqual(readPngSize(character), { width: 1600, height: 900 });
+  assert.equal(inventory.readUInt32BE(16), 1600);
+  assert.equal(inventory.readUInt32BE(20), 900);
+  assert.equal(character.readUInt32BE(16), 1600);
+  assert.equal(character.readUInt32BE(20), 900);
 });
