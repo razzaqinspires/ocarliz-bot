@@ -74,7 +74,8 @@ export default {
     if (action === 'catalog' || action === 'campaigns' || action === 'home') {
       const campaigns = service.listCampaigns({ activeOnly: true });
       const body = [
-        '*AFFILIATE MARKETING · PROGRAM & CAMPAIGN DIRECTORY*',
+        '*AFFILIATE MARKETING · PROMOTION CATALOG*',
+        '*PROGRAM & CAMPAIGN DIRECTORY*',
         'Program independen untuk mempromosikan kampanye advertiser. Tidak perlu menjadi anggota Murid Bot atau Premium.',
         '',
         '*MODEL KOMPENSASI*',

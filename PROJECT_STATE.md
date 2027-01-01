@@ -1224,3 +1224,5 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 ### CI correction note — 1 January 2027
 - CI run #1383: `npm run check` passed; `npm test` exposed that the first referral UI patch had updated constants/help text but not the default unregistered and registered status blocks. Those two default status paths are now explicitly updated and covered by the new `test/referral-command.test.js` regression assertions.
 - Run the full CI suite again for the corrective commit before declaring this feature complete.
+### CI compatibility correction — 1 January 2027
+- CI #1384 passed syntax checks but `npm test` exposed a legacy assertion expecting the existing `PROMOTION CATALOG` heading in the affiliate reply. The new directory heading is retained as a subtitle; the original title phrase is restored for backward compatibility.
