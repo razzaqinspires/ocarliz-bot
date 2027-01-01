@@ -118,6 +118,21 @@ export class CommandRegistry {
     return true;
   }
 
+  registerExternal(plugin, file) {
+    if (!plugin || typeof plugin.name !== 'string' || typeof plugin.execute !== 'function') throw new Error('Invalid external adapter');
+    const keys = [plugin.name, ...(plugin.aliases || [])].map(value => String(value).toLowerCase());
+    if (keys.some(key => this.aliases.has(key))) throw new Error('Duplicate external command: ' + plugin.name);
+    this.commands.set(plugin.name, plugin); this.files.set(file, plugin.name);
+    for (const key of keys) this.aliases.set(key, plugin.name);
+    return plugin;
+  }
+  unregisterExternal(name) {
+    const plugin = this.commands.get(name); if (!plugin || plugin.runtime !== 'blood') return false;
+    this.commands.delete(name);
+    for (const key of [name, ...(plugin.aliases || [])].map(value => String(value).toLowerCase())) if (this.aliases.get(key) === name) this.aliases.delete(key);
+    this.files.delete(plugin.file); return true;
+  }
+
   get(name) {
     const canonical = this.aliases.get(String(name).toLowerCase());
     return canonical ? this.commands.get(canonical) : undefined;
