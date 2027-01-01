@@ -116,3 +116,17 @@ test('withdrawal account details are restricted to owner private chat', async ()
   assert.match(privateOwner.replies[0].text, /081234567890/);
   assert.match(privateOwner.replies[0].text, /Affiliate Name/);
 });
+
+
+test('.affiliate home lists earning models, active campaigns, and the separate student referral path', async () => {
+  const { ctx, replies } = createContext({ args: [] });
+  await affiliatePlugin.execute(ctx);
+  assert.match(replies[0].text, /PROGRAM & CAMPAIGN DIRECTORY/);
+  assert.match(replies[0].text, /CPC/);
+  assert.match(replies[0].text, /CPA/);
+  assert.match(replies[0].text, /CPL/);
+  assert.match(replies[0].text, /CPS/);
+  assert.match(replies[0].text, /\.referral/);
+  assert.match(replies[0].text, /Catalog Sample/);
+  assert.ok(replies[0].options.quickReplies.some(item => item.id === '.referral'));
+});

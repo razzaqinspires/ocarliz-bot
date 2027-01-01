@@ -2,7 +2,7 @@
 
 Last updated: 2027-01-01
 Repository: https://github.com/razzaqinspires/ocarliz-bot
-Target branch: fix/nexora-local-engine-bootstrap
+Target branch: main
 Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ## NEXORA Instagram CLI integration
@@ -1316,3 +1316,37 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #1382 for exact final fix commit `37d8bf1705152203cbb560d161357522aab6f487` completed SUCCESS: `npm ci`, `npm run check`, pinned NEXORA setup, shell validation, `npm test`, Python compilation, and OCARLIZ Engine foundation tests all passed.
 - Bing RSS is a separate provider and still requires live Termux verification. If Bing also cannot be reached from the device network, the UI now reports provider unavailability rather than asserting that no Fizzo title exists.
 - No `.env`, credentials, WhatsApp session/auth state, runtime databases, backups, or user media were modified.
+
+
+## Premium, Affiliate, and Referral interface integration on main — 1 January 2027
+
+### Root cause
+- The local development checkout's fast-forward pull failed because its development branch had diverged from the remote branch.
+- GitHub history inspection found that `main` had 82 commits not present on `fix/nexora-local-engine-bootstrap`, while the development branch had four unique commits after common base `e1f7d02`.
+- A direct PR merge was not safe: GitHub marked PR #14 as `dirty` because the relevant plugin and menu files had evolved independently on `main`.
+- The current `main` services already contained the newer Affiliate and Murid Bot Referral implementation, so replacing files from the stale branch would discard newer code.
+
+### Integrated into main
+- Ported only the still-relevant interface improvements while retaining the current main-branch service implementations.
+- Normal `.menu` now separates Player Center destinations from independent Affiliate and Murid Bot Referral programs. SELF-mode onboarding access remains unchanged.
+- `.premium` now explains implemented benefits, displays 7/30/90/365-day package details, provides native-flow package/program selection, and includes typed-command fallback instructions.
+- `.affiliate` now explains CPC/CPA/CPL/CPS, identifies campaigns as funded/active listings, clarifies approval/funding requirements, and links to the independent Referral program.
+- `.referral` now derives registration and commission splits from the service's exported constants and shows the scheme in unregistered/registered status views.
+- Added regression coverage for the menu sections, Premium landing controls/text fallback, Affiliate program directory, and Referral economics.
+
+### Changed files
+- `src/plugins/system/menu.js`
+- `src/plugins/user/premium.js`
+- `src/plugins/user/affiliate.js`
+- `src/plugins/user/referral.js`
+- `test/menu-plugin.test.js`
+- `test/premium-plugin-list.test.js`
+- `test/affiliate-command.test.js`
+- `test/referral-command.test.js`
+- `PROJECT_STATE.md`
+
+### Verification
+- The predecessor implementation commit `a0e6901e3a2167968d2847604ca0c6003eff6b6a` passed GitHub Actions CI run #1385; this is evidence for the original implementation, not this new main-branch port.
+- CI for the resulting main-branch integration commit is pending and must be checked before calling the integration verified.
+- Termux `npm run check`, `npm test`, startup, and live WhatsApp single-select/text fallback rendering remain pending on the user's device.
+- The old development branch is retained unchanged; no force-push, branch deletion, rebase, reset, local data changes, session changes, `.env`, or credential changes were performed.

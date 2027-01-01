@@ -1,4 +1,4 @@
-import { MURIDBOT_REFERRAL_COMMISSION } from '../../services/muridbot-service.js';
+import { MURIDBOT_REGISTRATION_PRICE, MURIDBOT_REFERRAL_COMMISSION, MURIDBOT_PROGRAM_SHARE } from '../../services/muridbot-service.js';
 
 function money(value) {
   return 'Rp' + Math.max(0, Math.round(Number(value) || 0)).toLocaleString('id-ID');
@@ -36,7 +36,8 @@ export default {
         'Gunakan kode pada invoice pendaftar:',
         prefix + 'daftarmuridbot ' + member.code,
         '',
-        'Komisi: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* untuk setiap pendaftaran Rp40.000 yang dibayar dan disetujui owner.',
+        'Komisi: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* untuk setiap pendaftaran ' + money(MURIDBOT_REGISTRATION_PRICE) + ' yang dibayar dan disetujui owner.',
+        'Pembagian biaya ' + money(MURIDBOT_REGISTRATION_PRICE) + ': ' + money(MURIDBOT_REFERRAL_COMMISSION) + ' komisi partner + ' + money(MURIDBOT_PROGRAM_SHARE) + ' mentor/program.',
         'Program ini khusus referral pendaftaran Murid Bot; tidak sama dengan Affiliate Marketing.'
       ].join('\n'), {
         quickReplies: [
@@ -97,7 +98,7 @@ export default {
         '.daftarmuridbot KODE — cantumkan kode pada invoice pendaftar',
         '.referral payout KODE NOMINAL — owner mencatat pencairan manual',
         '',
-        'Komisi Rp10.000 berasal dari pendaftaran Murid Bot Rp40.000 yang dibayar dan disetujui owner.',
+        'Komisi ' + money(MURIDBOT_REFERRAL_COMMISSION) + ' berasal dari pendaftaran Murid Bot ' + money(MURIDBOT_REGISTRATION_PRICE) + ' yang dibayar dan disetujui owner.',
         'Referral tidak sama dengan program Affiliate Marketing. Gunakan .affiliate untuk promosi katalog/URL dan wallet affiliate.'
       ].join('\n'));
     }
@@ -109,7 +110,15 @@ export default {
         'Status: BELUM TERDAFTAR',
         'Daftar referral hanya untuk program ajak-murid Murid Bot.',
         '',
-        'Gunakan .referral daftar.'
+        '*SKEMA KOMISI*',
+        'Biaya pendaftaran: ' + money(MURIDBOT_REGISTRATION_PRICE),
+        'Komisi partner: *' + money(MURIDBOT_REFERRAL_COMMISSION) + '* per pendaftaran valid.',
+        'Alokasi mentor/program: ' + money(MURIDBOT_PROGRAM_SHARE),
+        'Contoh: 5 pendaftaran valid = ' + money(MURIDBOT_REFERRAL_COMMISSION * 5) + '.',
+        'Pendaftaran dihitung setelah pembayaran diterima dan disetujui owner.',
+        '',
+        'Daftar dan dapatkan kode: .referral daftar',
+        'Referral berbeda dari Affiliate Marketing: .affiliate.'
       ].join('\n'), {
         quickReplies: [{ text: 'Daftar Referral', id: prefix + 'referral daftar' }]
       });
@@ -121,6 +130,7 @@ export default {
       'Status: ACTIVE',
       'Kode: *' + member.code + '*',
       'Pendaftaran valid: ' + summary.qualifiedReferrals,
+      'Komisi per pendaftaran valid: ' + money(MURIDBOT_REFERRAL_COMMISSION),
       'Komisi tercatat: ' + money(summary.earned),
       'Menunggu pencairan: ' + money(summary.pending),
       '',
