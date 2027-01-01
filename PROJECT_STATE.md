@@ -1442,3 +1442,14 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - Preserved the catalog reference as `activeDrop.itemId` and kept the unique `activeDrop.id` for claim idempotency/event IDs.
 - CanvasService now resolves the icon using `itemId` first. Added a scheduler regression test to keep these identities separate.
 - CI for this correction is pending; no change to reward caps, user/group databases, or WhatsApp auth state.
+
+
+### Final CI verification after catalog/icon identity correction — 1 January 2027
+- GitHub Actions run #1390 for commit `4f242c3ce765d7dc79222466ac113f768bbbe17e` completed SUCCESS: [run #1390](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/53116054421).
+- `npm ci`: passed. `npm run check`: 158/158 JavaScript files passed.
+- NEXORA setup, shell validation, and `npm run assets:item-drop:generate`: passed. Generator output confirmed 200 icons and a 1920×1080 background.
+- `npm test`: 491 passed, 0 failed. Isolated NEXORA suite: 155 passed, 0 failed.
+- OCARLIZ Engine source compilation: passed. Python foundation tests: 9 run, 8 passed, 1 optional PyTorch smoke test skipped because the training extra is not installed.
+- Uploaded artifact `ocarliz-item-drop-assets-200`, ID `18392387462`, 26,329,386 bytes. Artifact retention is 14 days.
+- Correctness fix: the scheduler now stores the catalog identity as `activeDrop.itemId` while retaining `activeDrop.id` as the unique claim/reward event ID. CanvasService resolves PNG assets with the catalog ID. Regression test confirms the IDs remain distinct.
+- Final runtime boundary remains unchanged: Termux extraction/startup and live WhatsApp media/quick-reply display still require device-side verification.
