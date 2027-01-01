@@ -1275,6 +1275,7 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 
 ### Verification
 - User-reported baseline: `npm run check` passed 156/156 JavaScript files; `npm test` failed 4 of 471 tests on the Termux checkout. This is a user-provided runtime log, not GitHub Actions.
-- GitHub Actions for the exact fix commit is pending; do not treat the 467/471 baseline or source-branch CI as successful post-fix verification.
+- GitHub Actions run #1380 for exact implementation commit `1180a4c3dea3a734c5e74da5a6e6afd439437474` completed SUCCESS: `npm ci`, `npm run check`, pinned NEXORA setup, setup-shell validation, `npm test`, Python source compilation, and OCARLIZ Engine foundation tests all passed.
+- The success is repository CI evidence; the user's Termux test run still needs to be repeated after pulling and restarting the updated bot.
 - Termux working tree contains untracked supplied assets and backups. These were not staged, deleted, reset, or otherwise modified. The user's local branch name remains `fix/nexora-local-engine-bootstrap` even though its commit was fast-forwarded to the `main` content; do not assume it is a clean `main` checkout.
 - No `.env`, credential, WhatsApp session/auth state, database, backup, or user media was committed or modified.
