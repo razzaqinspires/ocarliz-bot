@@ -52,6 +52,8 @@ test('.referral home shows personal code and complete commission state when regi
   assert.match(replies[0].text, /Telah dibayarkan: Rp10.000/);
   assert.match(replies[0].text, /Menunggu pencairan: Rp40.000/);
   assert.ok(replies[0].options.quickReplies.some(item => item.id === '.referral income'));
+  assert.ok(replies[0].options.quickReplies.some(item => item.id === '.affiliate' && item.text === 'Affiliate Marketing'));
+  assert.match(replies[0].text, /Bagikan kode melalui/);
 });
 
 test('.referral management rejects group chats', async () => {
