@@ -12,6 +12,7 @@ async function walk(dir) {
   }
 }
 await walk(root);
+files.push(path.resolve('scripts/check-blood-plugins.mjs'));
 let failed = 0;
 for (const file of files) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
