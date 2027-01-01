@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071426"><meta name="description" content="Fizzo Novel curated library, public Book ID discovery, and chapter preview tools.">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" type="image/svg+xml" href="/assets/ocarliz-logo.svg"><link rel="stylesheet" href="/fizzo.css"><script defer src="/fizzo.js"></script>
+<title>Fizzo Novel Library · OCARLIZ BOT</title>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><img src="/assets/ocarliz-logo.svg" alt="OCARLIZ BOT"><span>OCARLIZ <b>BOT</b></span></a>
+  <nav><a href="/">Control Center</a><a href="#library">Library</a><a href="#builder">Command Builder</a><a href="https://www.fizzo.org/" target="_blank" rel="noopener noreferrer">Fizzo Official</a></nav>
+  <span class="status-pill">PUBLIC BOOK DIRECTORY</span>
+</header>
+<main>
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">OCARLIZ BOT / FICTION LIBRARY</p>
+    <h1>Every story.<br><span>One library.</span></h1>
+    <p class="hero-sub">Telusuri koleksi pilihan, cari judul pada indeks halaman share publik Fizzo, salin Book ID, lalu buka daftar chapter preview.</p>
+    <div class="hero-actions"><a class="btn btn-primary" href="#library">Explore 21 books</a><a class="btn btn-ghost" href="#builder">Build command</a></div>
+    <div class="hero-meta"><span><b id="hero-books">21</b> CURATED BOOKS</span><span><b id="hero-categories">7</b> CATEGORIES</span><span>MAX 23 CHAPTER PREVIEWS</span></div>
+  </div>
+  <div class="hero-art" role="img" aria-label="Fizzo Novel illustrated library artwork"></div>
+</section>
+
+<section class="library-section" id="library">
+  <div class="section-heading">
+    <div><p class="eyebrow">CURATED COLLECTION</p><h2>Novel directory</h2><p>Daftar pilihan yang dicatat manual. Pilih kategori atau cari berdasarkan judul dan Book ID.</p></div>
+    <div class="library-count"><b id="visible-count">21</b><span>BOOKS AVAILABLE</span></div>
+  </div>
+  <div class="filter-bar">
+    <label class="search-field"><span>Search titles or IDs</span><input id="book-search" type="search" placeholder="Cari judul novel atau Book ID…" autocomplete="off"></label>
+    <label class="category-field"><span>Category</span><select id="category-filter"><option value="">All categories</option></select></label>
+  </div>
+  <div id="library-grid" class="library-grid" aria-live="polite">
+    <div class="loading-card">Loading curated library…</div>
+  </div>
+  <p class="library-note">Katalog ini berisi judul yang dimasukkan manual dan bukan katalog internal lengkap Fizzo. Pencarian publik hanya menemukan halaman share yang terindeks mesin pencari.</p>
+</section>
+
+<section class="workspace" id="builder">
+  <div class="section-heading"><div><p class="eyebrow">WHATSAPP COMMAND BUILDER</p><h2>Prepare your Fizzo command</h2><p>Salin perintah ke chat OCARLIZ BOT. Website ini hanya menyusun command, tidak mengakses akun Fizzo.</p></div><span class="secure-pill">ONE CANONICAL COMMAND</span></div>
+  <div class="workspace-grid">
+    <form id="fizzo-form" class="builder panel">
+      <label for="book-input">Keyword, Book ID or Fizzo share link</label>
+      <input id="book-input" name="book" type="text" autocomplete="off" spellcheck="false" placeholder="contoh: romance fantasy atau 7715522812051455230">
+      <p class="hint">Keyword mencari indeks share publik. Book ID atau link share membuka detail novel secara langsung.</p>
+      <label class="toggle curated-mode"><input id="curated-mode" type="checkbox"><span class="toggle-ui"></span><span><b>Search saved 21-book library</b><small>Cari judul, Book ID, atau kategori di katalog pilihan internal.</small></span></label>
+      <div class="mode-row">
+        <label class="toggle"><input id="chapters-mode" type="checkbox"><span class="toggle-ui"></span><span><b>Chapter ID List</b><small>Judul bab, Chapter ID, CTA Copy, dan handoff baca resmi.</small></span></label>
+        <div class="limit-field"><label for="chapter-limit">Preview limit</label><select id="chapter-limit" disabled><option value="5">5 titles</option><option value="10" selected>10 titles</option><option value="15">15 titles</option><option value="23">23 titles · maximum</option></select></div>
+      </div>
+      <div class="form-error" id="form-error" role="alert" aria-live="polite"></div>
+      <div class="command-output"><span>GENERATED COMMAND</span><code id="command-preview">.fizzo</code></div>
+      <div class="actions"><button id="copy-command" class="btn btn-primary" type="button">Copy command</button><button id="open-share" class="btn btn-ghost" type="button" disabled>Open Fizzo share</button></div>
+    </form>
+    <aside class="guide panel">
+      <div class="guide-icon">✦</div><p class="eyebrow">ONE COMMAND · FOUR ENTRY POINTS</p><h3>Discover.<br>Select. Read.</h3>
+      <div class="guide-item"><span>01</span><div><b>Curated library</b><p>.fizzo catalog membuka tujuh kategori, .fizzo catalog all menampilkan seluruh judul, dan .fizzo catalog search <keyword> mencari di daftar kurasi.</p></div></div>
+      <div class="guide-item"><span>02</span><div><b>Public discovery</b><p>.fizzo search mencari judul atau tema di halaman share Fizzo yang terindeks.</p></div></div>
+      <div class="guide-item"><span>03</span><div><b>Book and chapter IDs</b><p>Pilih buku untuk membuka detail, daftar judul bab preview, dan CTA Copy untuk Book ID maupun Chapter ID.</p></div></div>
+      <div class="guide-item"><span>04</span><div><b>Read on Fizzo</b><p>Isi chapter tidak disalin ke bot. Buka link resmi dan lanjutkan membaca di aplikasi Fizzo.</p></div></div>
+    </aside>
+  </div>
+</section>
+
+<section class="policy-panel">
+  <p class="eyebrow">DATA & READING POLICY</p>
+  <h2>Public metadata, official reading</h2>
+  <p>Detail dan judul chapter berasal dari data publik yang tersedia. Pencarian web tidak menjamin semua judul di katalog internal Fizzo dapat ditemukan. Chapter body tidak diunduh atau ditampilkan oleh integrasi ini; tombol baca membuka halaman share resmi Fizzo.</p>
+  <a href="https://www.fizzo.org/" target="_blank" rel="noopener noreferrer">Open Fizzo Official ↗</a>
+</section>
+</main>
+<footer><span>© <span id="year"></span> OCARLIZ BOT</span><span>FIZZO NOVEL · CURATED LIBRARY & PUBLIC INDEX</span><a href="/">Back to Control Center ↑</a></footer>
+</body></html>

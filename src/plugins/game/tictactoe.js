@@ -56,7 +56,7 @@ async function showBoard(ctx, game) {
       id: '.tictactoe move ' + (index + 1)
     })).filter((row, index) => !game.board[index]);
     nativeButtons.push({ name: 'single_select', buttonParamsJson: JSON.stringify({
-      title: 'Pilih posisi', sections: [{ title: 'Kotak yang tersedia', rows }]
+      title: 'Pilih posisi', sections: [{ title: 'Kotak yang tersedia', highlight_label: 'AVAILABLE BOARD POSITIONS', rows }]
     }) });
   }
   if (webUrl) nativeButtons.push({ name: 'cta_url', buttonParamsJson: JSON.stringify({

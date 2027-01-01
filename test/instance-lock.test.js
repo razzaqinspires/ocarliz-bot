@@ -57,3 +57,16 @@ test('instance lock checks ps when Android denies kill permission', async () => 
     process.kill = originalKill;
   }
 });
+
+
+test('concurrent shutdown callers share one lock release', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'ocarliz-lock-release-'));
+  const lockPath = path.join(directory, '.ocarliz.lock');
+  try {
+    const release = await acquireInstanceLock(directory);
+    await Promise.all([release(), release()]);
+    await assert.rejects(readFile(lockPath, 'utf8'), { code: 'ENOENT' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

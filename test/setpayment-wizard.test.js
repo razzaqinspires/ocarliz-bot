@@ -69,7 +69,10 @@ function createContext({ prefix = '.', args = [] } = {}) {
 function rowsOf(message) {
   const button = message.options.nativeButtons?.find(item => item.name === 'single_select');
   assert.ok(button, 'expected a native single-select button');
-  return JSON.parse(button.buttonParamsJson).sections.flatMap(section => section.rows || []);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.ok(params.sections.length > 0);
+  assert.ok(params.sections.every(section => typeof section.highlight_label === 'string' && section.highlight_label.trim()));
+  return params.sections.flatMap(section => section.rows || []);
 }
 
 test('payment home menu exposes all settings as button actions', async () => {
@@ -184,4 +187,22 @@ test('payment input sessions can be cancelled and use the configured prefix', as
   await paymentPlugin.execute(ctx);
   assert.equal(sessions.get(ctx.senderId, null), null);
   assert.ok(messages.at(-1).text.includes('Proses input dibatalkan.'));
+});
+
+
+test('removing a saved payment method and reviewing payment configuration retain highlight labels', async () => {
+  const { ctx, settings, messages } = createContext();
+  settings.methods.push({
+    code: 'DANA', accountNumber: '081234567890', accountName: 'Owner', enabled: true
+  });
+
+  ctx.args = ['remove'];
+  await paymentPlugin.execute(ctx);
+  const removeRows = rowsOf(messages.at(-1));
+  assert.ok(removeRows.some(row => row.id === '.setpayment remove-method DANA'));
+
+  ctx.args = ['list'];
+  await paymentPlugin.execute(ctx);
+  const configRows = rowsOf(messages.at(-1));
+  assert.ok(configRows.some(row => row.id === '.setpayment add'));
 });

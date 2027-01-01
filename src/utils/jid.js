@@ -12,10 +12,9 @@ export function jidNumber(value) {
   return value.slice(0, -PN_SUFFIX.length).replace(/\D/g, '') || null;
 }
 
-// Baileys v7 separates routing identity from the alternate phone-number identity.
-// Keep remoteJid as the transport chat ID (it may be @lid); capture remoteJidAlt/
-// participantAlt as senderPn when WhatsApp supplies a PN. PN aliases are optional,
-// and a LID remains a valid canonical identity when no alternate is available.
+// Keep the transport chat ID unchanged for replies, but use a phone-number JID
+// as the canonical sender identity whenever Baileys supplies one. LIDs remain
+// available as aliases for mapping and fallback when no PN is exposed.
 export function resolveMessageIdentity(key = {}) {
   if (isGroupJid(key.remoteJid)) {
     const primary = normalizeJid(key.participant || key.participantPn || key.participantAlt || '');
@@ -24,11 +23,11 @@ export function resolveMessageIdentity(key = {}) {
     const senderLid = candidates.find(isLidJid) || null;
     return {
       chatId: normalizeJid(key.remoteJid),
-      senderId: primary,
+      senderId: senderPn || (isPnJid(primary) ? primary : ''),
       senderPn,
       senderLid,
-      senderAlternate: candidates.find(value => value !== primary) || null,
-      usedLidFallback: isLidJid(primary)
+      senderAlternate: candidates.find(value => value !== (senderPn || (isPnJid(primary) ? primary : ''))) || null,
+      usedLidFallback: !senderPn && isLidJid(senderLid || primary)
     };
   }
   const primary = normalizeJid(key.remoteJid || key.remoteJidPn || key.remoteJidAlt || '');
@@ -37,11 +36,11 @@ export function resolveMessageIdentity(key = {}) {
   const senderLid = candidates.find(isLidJid) || null;
   return {
     chatId: primary,
-    senderId: primary,
+    senderId: senderPn || (isPnJid(primary) ? primary : ''),
     senderPn,
     senderLid,
-    senderAlternate: candidates.find(value => value !== primary) || null,
-    usedLidFallback: isLidJid(primary)
+    senderAlternate: candidates.find(value => value !== (senderPn || (isPnJid(primary) ? primary : ''))) || null,
+    usedLidFallback: !senderPn && isLidJid(senderLid || primary)
   };
 }
 export function safeMentionJid(value) {

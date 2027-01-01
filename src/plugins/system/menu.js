@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { getProgression } from '../../systems/progression/index.js';
-import { getLocalClock } from '../../utils/text.js';
+import { getLocalClock, formatDuration } from '../../utils/text.js';
 import { SELF_MODE_PUBLIC_COMMANDS } from '../../services/access-mode.js';
 
 const CATEGORY_ORDER = [
@@ -97,12 +97,8 @@ export default {
     // Only canonical plugin commands are shown. Executable aliases remain usable but hidden from the menu.
     for (const plugin of plugins) {
       addEntry(plugin.name, plugin.commandCategories?.[plugin.name] || plugin.category, plugin.ownerOnly, plugin.adminOnly);
-      for (const subcommand of plugin.menuCommands || []) {
-        const commandPath = String(subcommand || '').trim().toLowerCase();
-        if (/^[a-z0-9_-]+(?: [a-z0-9_-]+)*$/.test(commandPath)) {
-          addEntry(plugin.name + ' ' + commandPath, plugin.category, plugin.ownerOnly, plugin.adminOnly);
-        }
-      }
+      // One plugin is one command-directory entry. Runtime arguments and
+      // sub-actions remain part of that command, not separate menu entries.
     }
 
     const grouped = new Map();
@@ -124,19 +120,25 @@ export default {
     const hasOwnerCommands = menuGroups.some(group => group.commands.some(command => command.ownerOnly));
     const hasAdminCommands = menuGroups.some(group => group.commands.some(command => command.adminOnly));
 
-    const profile = await ctx.app.users.getStatus(ctx.senderId);
+    // Use the command context's cached/transient profile. Creating or refreshing
+    // a profile must not block the menu on a slow JSON WAL write.
+    const profile = ctx.user
+      || ctx.app.databases.get('users').get(ctx.senderId, { xp: 0, energy: 100, points: 0, warnings: 0 });
     const progression = getProgression(profile.xp || 0);
     const wallet = ctx.app.databases.get('economy').get(ctx.senderId, { coins: 0 });
     const rank = progression.rank;
 
+    // Show cached weather immediately and refresh it in the background.
     let weather = 'Unavailable';
-    try {
-      const current = await ctx.app.weather.current();
-      weather = current.location + ' ' + current.temperature + '°C';
-    } catch {}
+    const cachedWeather = ctx.app.weather?.cache;
+    if (cachedWeather && Date.now() - (ctx.app.weather.cacheAt || 0) < 10 * 60 * 1000) {
+      weather = cachedWeather.location + ' ' + cachedWeather.temperature + '°C';
+    } else {
+      void ctx.app.weather?.current().catch(() => {});
+    }
 
     const time = getLocalClock(ctx.app.config.timezone).formatted;
-    const telemetry = await ctx.app.diagnostics.snapshot().catch(() => null);
+    const uptime = formatDuration(Math.max(0, Date.now() - (ctx.app.startedAt || Date.now())));
     const botName = String(ctx.app.config.botName || 'OCARLIZ BOT').toUpperCase();
     const footer = 'OCARLIZ BOT  •  COMMAND DIRECTORY';
 
@@ -157,7 +159,7 @@ export default {
       points: profile.points || 0,
       rank,
       warnings: profile.warnings || 0,
-      uptime: telemetry?.bot?.uptime || '—'
+      uptime
     };
 
     // Pick one of the exact user-supplied reference images per menu call.
@@ -194,8 +196,8 @@ export default {
       ...(banner ? [] : ['⚠️ Banner PNG belum terpasang pada assets/menu/templates.'])
     ].join('\n');
 
-    // Keep the menu banner and directory; the shared sender adds the Player Center list,
-    // protected website CTA, and Murid Bot quick reply as one native-flow response.
+    // Keep the Player Center for normal mode. In SELF mode the menu becomes
+    // the onboarding hub for the explicitly allowlisted commands.
     const quickAccessRows = selfRestricted
       ? [
           { title: 'Program Murid Bot', description: 'Informasi, kurikulum, dan dokumentasi', id: prefix + 'muridbot' },
@@ -204,9 +206,9 @@ export default {
           { title: 'Referral Murid Bot', description: 'Kode ajak-murid dan komisi pendaftaran', id: prefix + 'referral' }
         ]
       : [
-          { title: 'Store', description: 'Beli profile skin menggunakan koin', id: prefix + 'store' },
-          { title: 'Upgrade Premium', description: 'Lihat paket dan invoice membership', id: prefix + 'upgrade' },
-          { title: 'Loadout', description: 'Kelola dan pasang skin yang dimiliki', id: prefix + 'loadout' }
+          { header: 'STORE · GAME COSMETICS', title: 'Store Game', description: 'Jelajahi skin profil, item kosmetik, dan koleksi pemain.', id: prefix + 'store' },
+          { header: 'PREMIUM · MEMBERSHIP', title: 'Premium & Membership', description: 'Lihat status, benefit, masa aktif, dan pilihan upgrade premium.', id: prefix + 'premium' },
+          { header: 'RPG · GAME WORLD', title: 'RPG World', description: 'Masuk ke hub RPG dengan profile, quest, loadout, dan roadmap game.', id: prefix + 'rpg' }
         ];
     const quickAccess = {
       nativeButtons: [{
@@ -214,14 +216,18 @@ export default {
         buttonParamsJson: JSON.stringify({
           title: selfRestricted ? 'Murid Bot Center' : 'Player Center',
           sections: [{
-            title: selfRestricted ? 'Informasi pendaftaran' : 'Informasi penting',
+            title: selfRestricted ? 'Informasi pendaftaran' : '01 · PLAYER CENTER',
+            highlight_label: selfRestricted ? 'MURID BOT & AFFILIATE' : 'THREE CORE DESTINATIONS',
             rows: quickAccessRows
           }]
         })
-      }],
-      ...(ctx.commandUrl ? { urlButton: { text: 'Website Command Menu', url: ctx.commandUrl } } : {}),
-      quickReplies: [{ text: 'Join Murid Bot', id: prefix + 'muridbot' }]
+      }]
     };
-    await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess });
+    await ctx.reply(body, { ...(banner ? { image: banner } : {}), footer, ...quickAccess,
+      urlButtons: selfRestricted
+        ? (ctx.commandUrl ? [{ text: 'Website Command Menu', url: ctx.commandUrl }] : [])
+        : [{ text: 'Katalog LUMÓRA', url: 'https://wa.me/c/6283193905842' }],
+      ...(selfRestricted ? { quickReplies: [{ text: 'Program Murid Bot', id: prefix + 'muridbot' }] } : {})
+    });
   }
 };

@@ -6,6 +6,16 @@ import { formatBytes } from '../utils/text.js';
 import { renderProfileCard, renderLoadoutCard, listProfileSkins, resolveProfileSkin, listProfileFonts as getProfileFonts, normalizeProfileFont as normalizeFont } from './profile-card-renderer.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets');
+const QUEST_BACKGROUND = path.join(ROOT, 'quest', 'quest-journal-shell.svg');
+const QUEST_ELEMENTS = path.join(ROOT, 'quest', 'elements.svg');
+const FIZZO_CARD_SHELL = path.join(ROOT, 'fizzo', 'fizzo-card-shell.svg');
+const FIZZO_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-elements.svg');
+const FIZZO_LIST_SHELL = path.join(ROOT, 'fizzo', 'fizzo-list-shell.svg');
+const FIZZO_LIBRARY_SHELL = path.join(ROOT, 'fizzo', 'fizzo-library-shell.svg');
+const FIZZO_LIBRARY_ELEMENTS = path.join(ROOT, 'fizzo', 'fizzo-library-elements.svg');
+const GROUP_TOOLS_SHELL = path.join(ROOT, 'group-tools', 'group-tools-shell.svg');
+const GROUP_TOOLS_ELEMENTS = path.join(ROOT, 'group-tools', 'group-tools-elements.svg');
+let questElementSheetPromise;
 const BANNER = path.join(ROOT, 'ocarliz-banner.png');
 const LOGO = path.join(ROOT, 'ocarliz-logo.svg');
 const FONT_REGULAR = path.join(ROOT, 'fonts', 'OcarlizSans-Regular.ttf');
@@ -84,6 +94,425 @@ export class CanvasService {
     return canvas.toBuffer('image/png');
   }
 
+  async questJournal(payload = {}) {
+    const width = 1600;
+    const height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    try {
+      const background = await loadImage(QUEST_BACKGROUND);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#06152c');
+      gradient.addColorStop(1, '#111a3d');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    let elements = null;
+    try {
+      questElementSheetPromise ||= loadImage(QUEST_ELEMENTS);
+      elements = await questElementSheetPromise;
+    } catch {
+      questElementSheetPromise = null;
+    }
+
+    const palette = {
+      fire: '#ff9b68', water: '#63dfff', earth: '#9cdda1', wind: '#a9eeee',
+      lightning: '#ffe27a', ice: '#a8e4ff', light: '#ffedb1', shadow: '#c4a4ff'
+    };
+    const elementIndex = { fire:0, water:1, earth:2, wind:3, lightning:4, ice:5, light:6, shadow:7 };
+    const categoryElement = {
+      activity:'lightning', knowledge:'light', community:'earth', exploration:'wind',
+      game:'fire', collection:'ice', mastery:'shadow', quest:'water'
+    };
+    const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+    const percentage = (progress, goal) => Number(goal) > 0 ? clamp((Number(progress) || 0) / Number(goal) * 100) : 0;
+
+    const fit = (value, font, maxWidth) => {
+      let text = String(value ?? '—').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (text.length > 1 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2).trimEnd() + '…';
+      return text;
+    };
+    const drawText = (value, x, y, options = {}) => {
+      const font = options.font || '16px OcarlizSans, Arial, sans-serif';
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = options.color || '#f0f6ff';
+      ctx.textAlign = options.align || 'left';
+      ctx.textBaseline = 'alphabetic';
+      if (options.shadow) { ctx.shadowColor = options.shadow; ctx.shadowBlur = 8; }
+      ctx.fillText(fit(value, font, options.maxWidth || 1000), x, y);
+      ctx.restore();
+    };
+    const wrapText = (value, font, maxWidth, maxLines = 2) => {
+      ctx.font = font;
+      const words = String(value || '').replace(/[\r\n]+/g, ' ').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      for (const word of words) {
+        const candidate = line ? line + ' ' + word : word;
+        if (ctx.measureText(candidate).width <= maxWidth) line = candidate;
+        else {
+          if (line) lines.push(line);
+          line = word;
+          if (lines.length >= maxLines) break;
+        }
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+        lines[maxLines - 1] = fit(lines[maxLines - 1] + '…', font, maxWidth);
+      }
+      return lines;
+    };
+    const drawBar = (x, y, barWidth, value, color, barHeight = 8) => {
+      const amount = clamp(value) / 100;
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(x, y, barWidth, barHeight, barHeight / 2);
+      ctx.fillStyle = 'rgba(220,237,255,.16)'; ctx.fill();
+      if (amount > 0) {
+        const gradient = ctx.createLinearGradient(x, y, x + barWidth, y);
+        gradient.addColorStop(0, color); gradient.addColorStop(1, '#f0fbff');
+        ctx.beginPath(); ctx.roundRect(x, y, Math.max(barHeight, barWidth * amount), barHeight, barHeight / 2);
+        ctx.fillStyle = gradient; ctx.fill();
+      }
+      ctx.restore();
+    };
+    const drawElement = (element, x, y, size = 42) => {
+      const selected = elementIndex[element] === undefined ? 'water' : element;
+      if (elements) {
+        ctx.drawImage(elements, elementIndex[selected] * 96, 0, 96, 96, x, y, size, size);
+        return;
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x + size/2, y + size/2, size/2 - 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6,25,52,.9)'; ctx.fill();
+      ctx.strokeStyle = palette[selected]; ctx.lineWidth = 2; ctx.stroke();
+      drawText(selected[0].toUpperCase(), x + size/2, y + size*.69, {
+        font:'bold 21px OcarlizSans, Arial, sans-serif', color:palette[selected], align:'center'
+      });
+      ctx.restore();
+    };
+
+    drawText('OCARLIZ BOT · PLAYER ADVENTURE SYSTEM', 800, 101, {
+      font:'bold 14px OcarlizSans, Arial, sans-serif', color:'#8fe2ff', align:'center', maxWidth:1050
+    });
+    drawText('QUEST JOURNAL', 800, 145, {
+      font:'bold 43px OcarlizSans, Arial, sans-serif', color:'#ffffff', align:'center',
+      maxWidth:1100, shadow:'rgba(61,183,255,.52)'
+    });
+    drawText(String(payload.name || 'Player') + ' · ' + String(payload.timezone || 'Asia/Jakarta') + ' · LIVE PLAYER RECORD', 800, 174, {
+      font:'14px OcarlizSans, Arial, sans-serif', color:'#b8d6ee', align:'center', maxWidth:1200
+    });
+
+    const dailySummary = payload.dailySummary || {};
+    const weeklySummary = payload.weeklySummary || {};
+    const chain = payload.workChain || {};
+    const allTime = payload.allTime || {};
+    const unlockedCount = Number(payload.unlockedAchievementCount) || 0;
+    const totalCount = Number(payload.totalAchievementCount) || 0;
+    const metricItems = [
+      {label:'DAILY QUESTS',value:(Number(dailySummary.completed)||0)+'/'+(Number(dailySummary.total)||0),color:'#6cddfa'},
+      {label:'WEEKLY QUESTS',value:(Number(weeklySummary.completed)||0)+'/'+(Number(weeklySummary.total)||0),color:'#c1a7ff'},
+      {label:'ACHIEVEMENTS',value:unlockedCount+'/'+totalCount,color:'#f5d79e'},
+      {label:'WORK CHAIN',value:(Array.isArray(chain.steps)?chain.steps.length:0)+'/4',color:'#83e3c2'},
+      {label:'COMMUNITY',value:(Number(allTime.groupContributions)||0).toLocaleString('id-ID'),color:'#9ed4ff'}
+    ];
+    [215,520,824,1128,1433].forEach((center,index)=>{
+      const item=metricItems[index];
+      drawText(item.label,center,250,{font:'bold 11px OcarlizSans, Arial, sans-serif',color:'#a9cbe5',align:'center',maxWidth:230});
+      drawText(item.value,center,282,{font:'bold 25px OcarlizSans, Arial, sans-serif',color:item.color,align:'center',maxWidth:230,shadow:'rgba(59,167,255,.42)'});
+    });
+
+    const drawMissionPanel = (panelX,panelWidth,heading,period,accent)=>{
+      drawText(heading,panelX+panelWidth/2,360,{font:'bold 19px OcarlizSans, Arial, sans-serif',color:accent,align:'center',maxWidth:panelWidth-80});
+      drawText('PERIOD · '+String(period?.key||'CURRENT').toUpperCase(),panelX+panelWidth/2,383,{font:'11px OcarlizSans, Arial, sans-serif',color:'#a9c9e3',align:'center',maxWidth:panelWidth-60});
+      const quests=Array.isArray(period?.quests)?period.quests.slice(0,3):[];
+      if(!quests.length){drawText('Belum ada misi untuk periode ini.',panelX+28,472,{font:'15px OcarlizSans, Arial, sans-serif',color:'#d1e1ef',maxWidth:panelWidth-56});return;}
+      quests.forEach((item,index)=>{
+        const top=393+index*128;
+        const element=categoryElement[String(item.category||'quest').toLowerCase()]||'water';
+        const color=palette[element];
+        const goal=Math.max(0,Number(item.goal)||0);
+        const progress=Math.min(goal,Math.max(0,Number(item.progress)||0));
+        const percent=percentage(progress,goal);
+        const left=panelX+26;
+        const textX=left+58;
+        const textWidth=panelWidth-106;
+        if(index>0){ctx.save();ctx.strokeStyle='rgba(171,210,239,.18)';ctx.beginPath();ctx.moveTo(panelX+24,top-9);ctx.lineTo(panelX+panelWidth-24,top-9);ctx.stroke();ctx.restore();}
+        drawElement(element,left,top+6,42);
+        drawText((item.completedAt?'✓ ':'◇ ')+item.title,textX,top+23,{font:'bold 16px OcarlizSans, Arial, sans-serif',color:item.completedAt?'#9af0c5':'#f5f9ff',maxWidth:textWidth});
+        drawText(String(item.category||'quest').toUpperCase()+' · '+String(item.difficulty||'NORMAL').toUpperCase(),textX,top+43,{font:'10px OcarlizSans, Arial, sans-serif',color,maxWidth:textWidth});
+        wrapText(item.description||'Selesaikan target misi ini.','12px OcarlizSans, Arial, sans-serif',textWidth,2).forEach((line,lineIndex)=>drawText(line,textX,top+61+lineIndex*14,{font:'12px OcarlizSans, Arial, sans-serif',color:'#c5d9e9',maxWidth:textWidth}));
+        drawBar(textX,top+91,textWidth-12,percent,color,7);
+        drawText(progress+' / '+goal+' · '+(item.completedAt?'COMPLETED':Math.round(percent)+'%'),textX,top+111,{font:'10px OcarlizSans, Arial, sans-serif',color:'#e4eff9',maxWidth:textWidth});
+      });
+    };
+    drawMissionPanel(42,520,'DAILY QUESTS',payload.daily,'#70def2');
+    drawMissionPanel(577,500,'WEEKLY QUESTS',payload.weekly,'#c2a5ff');
+
+    const panelX=1090;
+    const panelWidth=500;
+    drawText('ACHIEVEMENT TRACKER',panelX+panelWidth/2,360,{font:'bold 19px OcarlizSans, Arial, sans-serif',color:'#f1d49d',align:'center',maxWidth:panelWidth-64});
+    drawText('UNLOCKED · '+unlockedCount+' / '+totalCount,panelX+panelWidth/2,383,{font:'11px OcarlizSans, Arial, sans-serif',color:'#c6d8e9',align:'center',maxWidth:panelWidth-80});
+    const achievements=Array.isArray(payload.achievementProgress)?payload.achievementProgress.slice(0,3):[];
+    if(!achievements.length)drawText('Semua milestone telah terbuka.',panelX+30,455,{font:'14px OcarlizSans, Arial, sans-serif',color:'#d6e2ef',maxWidth:panelWidth-60});
+    achievements.forEach((item,index)=>{
+      const top=395+index*88;
+      const element=categoryElement[String(item.category||'quest').toLowerCase()]||'light';
+      const color=String(item.rarity).toUpperCase()==='LEGENDARY'?'#ffe0a1':palette[element]||'#d3c5ff';
+      const textX=panelX+76;
+      const textWidth=panelWidth-110;
+      drawElement(element,panelX+26,top+6,38);
+      drawText(item.title||'Milestone',textX,top+21,{font:'bold 14px OcarlizSans, Arial, sans-serif',color:'#f5f8ff',maxWidth:textWidth});
+      drawText(String(item.rarity||'COMMON').toUpperCase()+' · '+(item.progress||0)+'/'+(item.goal||0),textX,top+39,{font:'10px OcarlizSans, Arial, sans-serif',color,maxWidth:textWidth});
+      const description=wrapText(item.description||'','10px OcarlizSans, Arial, sans-serif',textWidth,1)[0]||'';
+      if(description)drawText(description,textX,top+52,{font:'10px OcarlizSans, Arial, sans-serif',color:'#c2d5e6',maxWidth:textWidth});
+      drawBar(textX,top+61,textWidth-12,percentage(item.progress,item.goal),color,6);
+    });
+
+    const chainTop=676;
+    ctx.save();ctx.strokeStyle='rgba(216,190,142,.38)';ctx.beginPath();ctx.moveTo(panelX+24,chainTop-7);ctx.lineTo(panelX+panelWidth-24,chainTop-7);ctx.stroke();ctx.restore();
+    drawText('WORK CHAIN · '+(Array.isArray(chain.steps)?chain.steps.length:0)+' / 4',panelX+28,chainTop+16,{font:'bold 14px OcarlizSans, Arial, sans-serif',color:'#f5dfb0',maxWidth:panelWidth-56});
+    const stepNames=['COMMAND','AI','GAME','CLAIM'];
+    const completedSteps=new Set(Array.isArray(chain.steps)?chain.steps.map(step=>String(step).toLowerCase()):[]);
+    stepNames.forEach((name,index)=>{
+      const x=panelX+27+index*109;
+      const done=completedSteps.has(name.toLowerCase());
+      ctx.save();ctx.beginPath();ctx.roundRect(x,chainTop+28,98,28,9);ctx.fillStyle=done?'rgba(48,139,119,.45)':'rgba(8,30,58,.86)';ctx.fill();ctx.strokeStyle=done?'rgba(112,236,194,.72)':'rgba(173,211,240,.28)';ctx.stroke();ctx.restore();
+      drawText((done?'✓ ':'')+name,x+49,chainTop+47,{font:'bold 10px OcarlizSans, Arial, sans-serif',color:done?'#a1efcb':'#bfd5e9',align:'center',maxWidth:92});
+    });
+    drawBar(panelX+28,chainTop+68,panelWidth-56,Number(chain.percent)||0,'#68d8ed',7);
+    drawText('NEXT · '+String(chain.nextStep||'command').toUpperCase(),panelX+28,chainTop+92,{font:'10px OcarlizSans, Arial, sans-serif',color:'#c7dded',maxWidth:panelWidth-56});
+
+    drawText('OCARLIZ BOT · QUEST JOURNAL · LIVE PROGRESSION SNAPSHOT',800,866,{font:'bold 12px OcarlizSans, Arial, sans-serif',color:'#e2edf7',align:'center',maxWidth:1100});
+    drawText('MISSIONS / ACHIEVEMENTS / REWARDS / COMMUNITY',800,887,{font:'10px OcarlizSans, Arial, sans-serif',color:'#b3cce1',align:'center',maxWidth:900});
+    return canvas.toBuffer('image/png');
+  }
+
+  async fizzoNovelCard(payload = {}) {
+    const width = 1600;
+    const height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+
+    try {
+      const background = await loadImage(FIZZO_CARD_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch (error) {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#061327');
+      gradient.addColorStop(.58, '#091a34');
+      gradient.addColorStop(1, '#1b132d');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = '#cda96a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(18, 18, width - 36, height - 36);
+    }
+
+    let icons = null;
+    try { icons = await loadImage(FIZZO_ELEMENTS); } catch {}
+    const drawIcon = (index, x, y, size = 38) => {
+      if (!icons) return;
+      ctx.drawImage(icons, index * 128, 0, 128, 128, x, y, size, size);
+    };
+    const panel = (x, y, w, h, radius = 20, fill = 'rgba(3,12,28,.78)', stroke = 'rgba(213,174,108,.34)') => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    };
+    const fit = (value, font, maxWidth) => {
+      let text = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (text.length > 1 && ctx.measureText(text).width > maxWidth) {
+        text = text.slice(0, -2).trimEnd() + '…';
+      }
+      return text;
+    };
+    const draw = (value, x, y, font, color = '#f7f0e5', maxWidth = 700) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(fit(value, font, maxWidth), x, y);
+      ctx.restore();
+    };
+    const wrap = (value, font, maxWidth, maxLines = 2) => {
+      ctx.font = font;
+      const words = String(value || '').replace(/[\r\n]+/g, ' ').split(/\s+/).filter(Boolean);
+      const output = [];
+      let line = '';
+      for (const word of words) {
+        const next = line ? line + ' ' + word : word;
+        if (ctx.measureText(next).width <= maxWidth) line = next;
+        else {
+          if (line) output.push(line);
+          line = word;
+          if (output.length >= maxLines) break;
+        }
+      }
+      if (line && output.length < maxLines) output.push(line);
+      if (output.length === maxLines && words.join(' ').length > output.join(' ').length) {
+        output[maxLines - 1] = fit(output[maxLines - 1] + '…', font, maxWidth);
+      }
+      return output;
+    };
+
+    const mode = String(payload.mode || 'catalog').toLowerCase();
+    const title = String(payload.title || (mode === 'catalog' ? 'Explore the public novel catalog' : 'Fizzo Novel')).trim();
+    const author = String(payload.author || '').trim();
+    const category = String(payload.category || '').trim();
+    const bookId = String(payload.bookId || '').trim();
+    const synopsis = String(payload.synopsis || '').trim();
+    const chapterCount = payload.chapterCount === null || payload.chapterCount === undefined
+      ? null : Math.max(0, Number(payload.chapterCount) || 0);
+    const limit = Math.max(1, Math.min(23, Number(payload.limit) || 23));
+
+    // The right-side information panel is a Canvas layer over the generated SVG shell.
+    panel(758, 330, 770, 420, 24, 'rgba(3,11,26,.79)', 'rgba(211,171,103,.45)');
+    ctx.fillStyle = '#d7b273';
+    ctx.font = 'bold 16px OcarlizSans, Arial, sans-serif';
+    ctx.fillText(mode === 'chapters' ? 'CHAPTER PREVIEW' : mode === 'detail' ? 'PUBLIC BOOK DETAIL' : mode === 'error' ? 'PROVIDER STATUS' : 'FEATURE OVERVIEW', 804, 382);
+
+    draw(title, 804, 438, 'bold 37px OcarlizSans, Arial, sans-serif', '#fff6e8', 680);
+    if (author) {
+      drawIcon(2, 804, 466, 34);
+      draw('AUTHOR  /  ' + author, 852, 491, 'bold 17px OcarlizSans, Arial, sans-serif', '#e5c995', 620);
+    } else {
+      draw('PUBLIC CATALOG · BOOK INFORMATION', 804, 491, '17px OcarlizSans, Arial, sans-serif', '#c9b38e', 660);
+    }
+
+    const firstMetricY = author ? 548 : 536;
+    const metricItems = [
+      { icon: 0, label: 'BOOK ID', value: bookId ? bookId : 'Paste a public Fizzo ID or share link' },
+      { icon: 3, label: 'CATEGORY', value: category || 'Public novel metadata' },
+      { icon: 1, label: mode === 'chapters' ? 'PREVIEW TITLES' : 'CHAPTER PREVIEW', value: chapterCount === null ? (mode === 'catalog' ? 'Detail + chapter preview' : 'Not available') : String(chapterCount) + ' titles available' }
+    ];
+    metricItems.forEach((item, index) => {
+      const y = firstMetricY + index * 58;
+      drawIcon(item.icon, 804, y - 28, 30);
+      draw(item.label, 848, y - 8, 'bold 11px OcarlizSans, Arial, sans-serif', '#b28b52', 150);
+      draw(item.value, 1004, y - 8, '16px OcarlizSans, Arial, sans-serif', '#f0e5d2', 480);
+    });
+
+    const description = synopsis || (mode === 'catalog'
+      ? 'Open a public Fizzo share link to see novel details, categories, and chapter-title previews.'
+      : mode === 'chapters'
+        ? 'Preview titles only. Full chapter text is not fetched by this integration.'
+        : mode === 'error'
+          ? 'The upstream provider did not return usable public catalog data.'
+          : 'Public catalog metadata supplied by Fizzo.');
+    const synopsisLines = wrap(description, '14px OcarlizSans, Arial, sans-serif', 670, 2);
+    synopsisLines.forEach((line, index) => draw(line, 804, 704 + index * 23, '14px OcarlizSans, Arial, sans-serif', '#c9d2dc', 670));
+
+    panel(802, 782, 682, 56, 14, 'rgba(129,83,37,.25)', 'rgba(225,189,126,.4)');
+    draw('.fizzo <book_id/link> [--chapters] [--limit 1-23]', 826, 817,
+      'bold 17px OcarlizSans, Arial, sans-serif', '#f3d8a9', 635);
+
+    try {
+      const logo = await loadImage(LOGO);
+      ctx.drawImage(logo, 1450, 54, 88, 88);
+    } catch {}
+
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL', 804, 868,
+      'bold 13px OcarlizSans, Arial, sans-serif', '#bba47d', 700);
+    draw('PUBLIC METADATA ONLY  ·  WATERMARK PRESERVED  ·  MAX 23 PREVIEW TITLES', 804, 889,
+      '11px OcarlizSans, Arial, sans-serif', '#9ba8b8', 700);
+
+    return canvas.toBuffer('image/png');
+  }
+
+  async fizzoNovelListCard(payload = {}) {
+    const width = 1600, height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    const mode = String(payload.mode || 'list').toLowerCase();
+    const libraryMode = ['home', 'categories', 'curated', 'search'].includes(mode);
+    try {
+      const background = await loadImage(libraryMode ? FIZZO_LIBRARY_SHELL : FIZZO_LIST_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#080f2b');
+      gradient.addColorStop(.55, '#11153a');
+      gradient.addColorStop(1, '#241735');
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, width, height);
+    }
+    const fit = (value, font, maxWidth) => {
+      let output = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+      ctx.font = font;
+      while (output.length > 1 && ctx.measureText(output).width > maxWidth) output = output.slice(0, -2).trimEnd() + '…';
+      return output;
+    };
+    const draw = (value, x, y, font, color, maxWidth = 800) => {
+      ctx.save(); ctx.font = font; ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5;
+      ctx.fillText(fit(value, font, maxWidth), x, y); ctx.restore();
+    };
+    const title = String(payload.title || 'FIZZO LIST');
+    const bookId = String(payload.bookId || '');
+    const items = Array.isArray(payload.items) ? payload.items.slice(0, 6) : [];
+    const page = Math.max(1, Number(payload.page) || 1);
+    const pageCount = Math.max(1, Number(payload.pageCount) || 1);
+    const modeHeading = mode === 'home' ? 'FIZZO NOVEL · CURATED LIBRARY'
+      : mode === 'categories' ? 'FIZZO NOVEL · CATEGORY DIRECTORY'
+        : mode === 'curated' ? 'FIZZO NOVEL · BOOK ID DIRECTORY'
+          : mode === 'search' || mode === 'catalog' ? 'FIZZO NOVEL · PUBLIC SEARCH RESULTS'
+            : mode === 'copy' ? 'CHAPTER ID READY'
+              : mode === 'action' ? 'CHAPTER ACTION CENTER'
+                : mode === 'open' ? 'OPEN READING IN FIZZO' : 'FIZZO LIST · CHAPTER ID DIRECTORY';
+    draw(modeHeading, 625, 157, 'bold 24px OcarlizSans, Arial, sans-serif', '#f5d9a5', 850);
+    draw(title, 625, 190, 'bold 19px OcarlizSans, Arial, sans-serif', '#fff8eb', 820);
+    draw(libraryMode ? String(payload.subtitle || (mode === 'search' ? 'PUBLIC SHARE PAGE INDEX' : '21 CURATED TITLES · 7 NOVEL CATEGORIES')) : 'BOOK ID  ' + bookId, 625, 214, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9b878', 820);
+    draw(libraryMode
+      ? 'PAGE ' + page + (payload.hasNext ? ' · MORE RESULTS' : ' / ' + pageCount)
+      : 'PAGE ' + page + ' / ' + pageCount,
+    1390, 190, 'bold 13px OcarlizSans, Arial, sans-serif', '#e8c98f', 170);
+    let elementSheet = null;
+    if (libraryMode) {
+      try { elementSheet = await loadImage(FIZZO_LIBRARY_ELEMENTS); } catch {}
+    }
+    items.forEach((item, index) => {
+      const y = (libraryMode ? 255 : 225) + index * (libraryMode ? 88 : 90);
+      if (libraryMode) {
+        const iconIndex = Math.max(0, Math.min(6, Number(item.iconIndex) || 0));
+        if (elementSheet) {
+          ctx.drawImage(elementSheet, iconIndex * 128, 0, 128, 128, 615, y - 10, 46, 46);
+        }
+        const isBook = mode === 'curated' || mode === 'search' || mode === 'catalog';
+        const itemLabel = String(item.title || (isBook ? 'Novel Fizzo' : 'Category'))
+          .replace(/[\\r\\n]+/g, ' ').trim();
+        const idLabel = isBook
+          ? 'BOOK ID  ' + String(item.itemId || '')
+          : String(item.itemId || item.subtitle || '');
+        draw(itemLabel, 680, y + 17, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 760);
+        draw(idLabel, 680, y + 42, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 760);
+        if (item.subtitle && isBook) {
+          draw(item.subtitle, 680, y + 62, '11px OcarlizSans, Arial, sans-serif', '#9eb3c9', 760);
+        }
+      } else {
+        const itemLabel = mode === 'catalog'
+          ? 'BOOK ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Novel Fizzo')
+          : 'CHAPTER ' + String(item.no || index + 1).padStart(2, '0') + '  ·  ' + String(item.title || 'Untitled chapter');
+        const idLabel = (mode === 'catalog' ? 'BOOK ID  ' : 'ID  ') + String(item.itemId || '');
+        draw(itemLabel, 665, y + 30, 'bold 17px OcarlizSans, Arial, sans-serif', '#fff7e9', 700);
+        draw(idLabel, 665, y + 53, '13px OcarlizSans, Arial, sans-serif', '#d6bd91', 700);
+      }
+    });
+    draw(libraryMode ? 'SELECT A ROW IN WHATSAPP TO OPEN THE CATEGORY OR COPY A BOOK ID' : mode === 'copy' && items[0]?.itemId ? 'READY TO COPY  ·  ' + items[0].itemId : mode === 'action' ? 'CHOOSE READ IN FIZZO OR COPY BOOK / CHAPTER ID' : mode === 'open' ? 'OPEN THE OFFICIAL SHARE PAGE TO CONTINUE READING IN FIZZO' : 'SELECT A ROW IN WHATSAPP TO OPEN THE CHAPTER ACTIONS', 625, 790, 'bold 13px OcarlizSans, Arial, sans-serif', '#d9bf8f', 850);
+    draw('OCARLIZ BOT  ·  FIZZO NOVEL  ·  PUBLIC BOOK DIRECTORY', 625, 850, 'bold 12px OcarlizSans, Arial, sans-serif', '#c5a875', 880);
+    return canvas.toBuffer('image/png');
+  }
   async menuBanner({ template = 'purple', menuGroups = [], total = 0, categoryCount = menuGroups.length }) {
     // The supplied PNG remains the full composition. Draw only live values
     // into the intentionally blank title, catalogue and category-tab zones.
@@ -703,6 +1132,79 @@ export class CanvasService {
       });
     });
 
+    return canvas.toBuffer('image/png');
+  }
+
+  async groupCommandCard({ mode = 'info', title = 'GROUP OPERATIONS', groupName = 'WhatsApp Group', memberCount = 0, detail = '' } = {}) {
+    const width = 1600, height = 900;
+    const canvas = createCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    try {
+      const background = await loadImage(GROUP_TOOLS_SHELL);
+      ctx.drawImage(background, 0, 0, width, height);
+    } catch {
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, '#071526');
+      gradient.addColorStop(1, '#151b34');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
+    try {
+      const icons = await loadImage(GROUP_TOOLS_ELEMENTS);
+      ctx.drawImage(icons, 1000, 255, 460, 82);
+    } catch {
+      // The vector icon atlas is optional; the main SVG shell remains usable.
+    }
+    const clean = value => String(value ?? '').replace(/[\\r\\n]+/g, ' ').trim();
+    const fit = (value, font, maxWidth) => {
+      let output = clean(value);
+      ctx.font = font;
+      while (output.length > 1 && ctx.measureText(output).width > maxWidth) {
+        output = output.slice(0, -2).trimEnd() + '…';
+      }
+      return output;
+    };
+    const draw = (value, x, y, font, color, maxWidth = 1100) => {
+      ctx.save();
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.shadowColor = 'rgba(0,0,0,.4)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(fit(value, font, maxWidth), x, y);
+      ctx.restore();
+    };
+    const palette = mode === 'error' || mode === 'warning'
+      ? '#fbbf75'
+      : mode === 'success'
+        ? '#5eead4'
+        : '#7dd3fc';
+    draw('OCARLIZ BOT  /  GROUP MANAGEMENT', 116, 132,
+      'bold 22px OcarlizSans, Arial, sans-serif', '#5eead4', 760);
+    draw(String(title).toUpperCase(), 116, 285,
+      'bold 52px OcarlizSans, Arial, sans-serif', '#f5fbff', 820);
+    draw('GROUP  ·  ' + clean(groupName), 116, 350,
+      'bold 23px OcarlizSans, Arial, sans-serif', '#d8eafa', 780);
+    draw('PARTICIPANTS  ·  ' + Number(memberCount || 0).toLocaleString('id-ID'),
+      116, 398, 'bold 19px OcarlizSans, Arial, sans-serif', '#8fb5cf', 760);
+    ctx.save();
+    ctx.fillStyle = palette;
+    ctx.globalAlpha = .14;
+    ctx.beginPath();
+    ctx.roundRect(116, 455, 710, 86, 18);
+    ctx.fill();
+    ctx.strokeStyle = palette;
+    ctx.globalAlpha = .55;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    draw(clean(detail || mode).toUpperCase(), 148, 510,
+      'bold 22px OcarlizSans, Arial, sans-serif', palette, 650);
+    draw('MEMBERSHIP  ·  ADMIN ROLES  ·  INVITE SECURITY  ·  PRIVATE DELIVERY',
+      116, 626, 'bold 17px OcarlizSans, Arial, sans-serif', '#b7d1e4', 1190);
+    draw('Use the highlighted WhatsApp action list to open the supported group commands.',
+      116, 672, '17px OcarlizSans, Arial, sans-serif', '#88a9c2', 1190);
+    draw('OCARLIZ BOT  ·  GROUP OPERATIONS  ·  ACTIONS REQUIRE VERIFIED GROUP PERMISSIONS',
+      116, 820, 'bold 15px OcarlizSans, Arial, sans-serif', '#a9c9dc', 1360);
     return canvas.toBuffer('image/png');
   }
 

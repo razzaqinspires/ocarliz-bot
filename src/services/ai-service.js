@@ -26,6 +26,7 @@ export class AIService {
     this.providerState = { active: 'unknown', lastError: null, lastCheckedAt: 0 };
     this.providerDb = databases.get('ai-provider-state');
     this.userQueues = new Map();
+    this.ollamaRuntime = dependencies.ollamaRuntime || null;
 
     const remoteUrl = String(this.config.ai.apiUrl || '').trim();
     const remoteToken = String(this.config.ai.apiToken || '').trim();
@@ -248,6 +249,12 @@ export class AIService {
     let primaryError = null;
     if (primaryEnabled) {
       try {
+        if (this.ollamaRuntime) {
+          const runtime = await this.ollamaRuntime.ensureAvailable();
+          if (!runtime?.ready) {
+            throw new Error(runtime?.reason || 'Ollama local runtime is unavailable.');
+          }
+        }
         const answer = await this.#callOllama(messages, profile);
         this.providerState = { active: 'ollama', lastError: null, lastCheckedAt: Date.now() };
         return { answer, provider: 'ollama' };
@@ -469,6 +476,22 @@ export class AIService {
         } else providers.ollama.error = 'HTTP ' + response.status;
       } catch (error) { providers.ollama.error = safeText(error.message, 160); }
     } else providers.ollama.error = 'Provider dinonaktifkan di konfigurasi.';
+
+    if (this.ollamaRuntime) {
+      try {
+        const runtime = await this.ollamaRuntime.getStatus();
+        providers.ollama.installed = runtime.installed;
+        providers.ollama.version = runtime.version;
+        providers.ollama.autoStartOnFallback = runtime.autoStartOnFallback;
+        providers.ollama.autoInstallOnFallback = runtime.autoInstallOnFallback;
+        providers.ollama.platform = runtime.platform;
+        providers.ollama.architecture = runtime.architecture;
+        providers.ollama.modelInstalled = runtime.modelInstalled;
+        providers.ollama.error ||= runtime.error || null;
+      } catch (error) {
+        providers.ollama.runtimeError = safeText(error.message, 160);
+      }
+    }
 
     if (providers.tgpt.configured) {
       try {

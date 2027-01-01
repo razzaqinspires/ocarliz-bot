@@ -58,7 +58,168 @@ ollama serve
 
 These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
 
-Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`. The owner can pause all automatic AI replies in both chat types with `.aichat off` and restore them with `.aichat on`; check `.aichat status` for the current state.
+Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`. The owner can pause all automatic AI replies with `.aichat off` and restore them with `.aichat on`. Per-group and all-private-chat overrides are available through `.aichat group on|off|status|reset` (run in the target group) and `.aichat private on|off|status|reset`; check `.aichat status` for the effective state.
+
+## 4. Free data sources and device telemetry
+
+- **Weather:** Open-Meteo current weather endpoint; no API key. Configure latitude, longitude and location in `config.js` under `weather`.
+- **Time:** Node.js `Intl.DateTimeFormat` using `TIMEZONE=Asia/Jakarta`.
+- **CPU/RAM/runtime:** Node `os`, `process`, CPU delta sampling and optional `systeminformation`.
+- **Speed test:** optional `speedtest-net`/Ookla test. It transfers network data and can be unavailable or restricted by the host. It is only started using `.dashboard speedtest`.
+- **Dashboard:** Express website, `/api/dashboard`, `/api/commands`, `/api/leaderboard` and `/play`. Command replies use a WhatsApp CTA URL to open their matching dashboard page; workflows that need a choice also include native-flow quick replies.
+
+Speed tests are not run automatically on every dashboard request.
+
+## 5. Command basics
+
+Default prefix: `.`
+
+```text
+.menu
+.ping
+.dashboard
+.dashboard speedtest
+.weather
+.leaderboard users
+.leaderboard commands
+.status
+.profile
+.energy
+.help ping
+.ping -- help
+.contact optin
+.contact optout
+.findfriend
+.tictactoe ai
+.tictactoe @mention 10
+.ttt accept
+.ttt decline
+.ttt 5
+.ttt resign
+.ttt leaderboard
+.claim
+.quest
+.quest daily
+.quest weekly
+.quest achievements
+.quest chain
+.quest group
+.quest group all
+.quest rewards
+.quest stats
+.quest catalog daily
+.quest catalog weekly
+.quest help
+```
+
+### Quest & Achievement Engine
+
+The Quest Journal assigns three deterministic daily objectives and three weekly objectives from expanded catalogs. Objectives cover activity, AI, game matches and wins, item claims, command variety, and group participation. Use `.quest daily` or `.quest weekly` to inspect progress; `.quest achievements` shows unlocked milestones and the next targets; `.quest chain` tracks the ordered command → AI → game → claim sequence; and `.quest group` shows the current group's weekly contributor board. Add `all` to inspect lifetime group contributions. `.quest rewards` shows the reward ledger and pending deliveries, while `.quest stats` shows lifetime activity.
+
+Quest rewards are automatic and use the shared progression reward service, including its daily caps and event idempotency. Failed deliveries remain in a persisted pending-reward queue and are retried on the next Quest Journal read or quest event. Group contributions require a non-command group message of at least 12 characters and are limited by a 60-second per-user/per-group cooldown. The state store upgrades legacy quest records in place; no player progression or quest history reset is required.
+
+Group setup and moderation commands:
+
+```text
+.mute on|off                 # owner only; new groups are muted by default
+.welcome on|off              # group admin or owner
+.antilink on|off             # group admin or owner
+.antispam on|off             # owner only
+.badword on|off               # group admin or owner
+.groupname <new name>        # group admin or owner
+.groupdesc <new description> # group admin or owner
+.setgrouppic                 # reply to an image; group admin or owner
+.tagall [message]            # group admin or owner
+```
+
+Owner-only hidden controls:
+
+```text
+.autoreaction on|off
+.antistypo on|off
+.aichat status|on|off
+.aichat group status|on|off|reset
+.aichat private status|on|off|reset
+.controls status
+.groupfeatures
+$ help
+$ health
+$ memory
+$ uptime
+$ workers
+$ db
+$ cd ~/ocarliz-bot
+$ git pull --ff-only origin main
+$ npm run check
+$ npm test
+$ npm start
+=> help
+=> 1 + 1
+```
+
+`.aichat off` is the global AI kill switch. It suppresses automatic AI conversation in all private chats and groups; regular bot commands remain available. Use `.aichat on` to restore the global master. In a group, `.aichat group off` blocks AI only in that group, while `.aichat group on` enables it there; `.aichat group reset` removes that group's override. `.aichat private off|on` controls automatic AI in all private chats without changing group settings, and `.aichat private reset` restores inheritance. The global OFF always has precedence over local ON overrides. The same policy is enforced by automatic chat AI and `.premiumai`. Settings persist in `owner-config`; missing values preserve the legacy enabled-by-default behavior.
+
+`# OCARLIZ BOT
+
+**Ocarliz BOT** is a JavaScript ES Modules WhatsApp automation project built on `@whiskeysockets/baileys` v7.2.3. It includes a plugin command registry, hot reload, worker-thread policy engine, independent JSON databases, a web control centre, moderation, economy/XP, and Tic-Tac-Toe.
+
+ > This is a source package, not a connected WhatsApp account. Normal settings live in `config.js`; private device overrides live in gitignored `config.local.js`; `.env` is reserved for API keys and passwords. The first live login and real WhatsApp delivery must be validated on the target device.
+
+## 1. Runtime and install
+
+Required: Node.js 22 or later, npm, and a persistent Linux/VPS/Termux environment. A serverless function is not suitable for the always-on Baileys socket.
+
+```bash
+unzip ocarliz-bot.zip
+cd ocarliz-bot
+npm install
+cp config.local.example.js config.local.js
+# Edit config.local.js and add your owner number before starting.
+npm start
+```
+
+When a session is not registered, OCARLIZ asks for the pairing number in an interactive Termux terminal. To avoid the prompt, set `pairingNumber` in the private, gitignored `config.local.js`. Keep phone numbers and account identifiers out of public files.
+
+The socket browser identity is configured as `Ubuntu / Chrome`. Session credentials are stored separately under `sessions/<session-id>/` and are excluded from Git by `.gitignore`.
+
+### Multiple sessions
+
+Set the session list in `config.js` or override it in private `config.local.js`:
+
+```js
+sessionIds: ['primary', 'secondary']
+```
+
+Each session gets its own auth directory and terminal pairing prompt. Pair them sequentially. Do not copy or publish session folders.
+
+## 2. Connect to the separate OCARLIZ AI server
+
+The bot can send standard AI conversations to the independent `ocarliz-ai` repository over HTTPS. Configure these private variables in the bot host's `.env`:
+
+```env
+OCARLIZ_AI_URL=https://ocarliz-ai.vercel.app
+OCARLIZ_AI_TOKEN=<same long random bearer token configured on the AI gateway/runtime>
+```
+
+When both values are present, the remote OCARLIZ AI API is tried first. If it is unreachable or inference fails, the bot continues to its configured local Ollama, tgpt, and Gemini fallback chain. Conversation context and the current system prompt are forwarded to the AI server; the bot keeps its own local history and memory records as a recovery copy.
+
+Do not put the token in `config.js`, `config.local.js`, source code, or a public repository. Keep it in `.env` or the host's secret store. The Vercel gateway must be configured with the same token and a persistent upstream AI runtime before the remote path becomes available.
+
+## 3. AI without an API key
+
+The package does **not** embed the ChatGPT mobile/web application or use an unofficial ChatGPT endpoint. A ChatGPT subscription is not a free, embeddable API credential.
+
+The default adapter is local **Ollama**, which requires no API key:
+
+```bash
+# Install Ollama separately using its official instructions.
+ollama pull llama3.2:3b
+ollama serve
+```
+
+These operational values are maintained in `config.js` under `ai`. Edit that object to change the provider, Ollama URL, or model. No `.env` file is needed for local Ollama.
+
+Choose a smaller model if the host has limited RAM. If Ollama is unavailable, OCARLIZ attempts its Gemini fallback when `GEMINI_API_KEY` is present in `.env` or the host's secret store; without that key, ordinary commands remain available and AI messages return a clear offline notice. AI replies in private chats. In groups, invoke AI by replying to a bot message, mentioning the bot, or starting the message with `#ai`.
 
 ## 4. Free data sources and device telemetry
 
@@ -105,9 +266,9 @@ Group setup and moderation commands:
 ```text
 .mute on|off                 # owner only; new groups are muted by default
 .welcome on|off              # group admin or owner
-.antilink on|off             # group admin or owner
+.antilink on|off             # owner only
 .antispam on|off             # owner only
-.badword on|off               # group admin or owner
+.badword on|off               # owner only
 .groupname <new name>        # group admin or owner
 .groupdesc <new description> # group admin or owner
 .setgrouppic                 # reply to an image; group admin or owner
@@ -119,105 +280,10 @@ Owner-only hidden controls:
 ```text
 .autoreaction on|off
 .antistypo on|off
-.aichat status|on|off
-.controls status
 .groupfeatures
-$ help
-$ health
-$ memory
-$ uptime
-$ workers
-$ db
-$ cd ~/ocarliz-bot
-$ git pull --ff-only origin main
-$ npm run check
-$ npm test
-$ npm start
-=> help
-=> 1 + 1
-```
+ opens the restricted project CLI for the configured owner in a private chat. It accepts only the documented allowlist: `cd ~/ocarliz-bot`, `git pull --ff-only origin main`, `git status --short`, `git log -1 --oneline`, `npm run check`, `npm test`, `npm start`, `node --version`, and `npm --version`. Commands may be submitted as separate lines or joined with `&&`; a sequence stops at the first failed step, and `npm start` must be the final step because it requests a coordinated restart. It is not a general shell: arbitrary commands, pipes, redirects, chaining operators, and paths outside the project are rejected.
 
-`.aichat off` is the global AI kill switch. It silently suppresses automatic AI conversation in private chats and group triggers (mentions/replies); regular bot commands remain available. It also prevents `.premiumai` from calling an AI provider while disabled. Use `.aichat on` to restore AI responses and `.aichat status` to inspect the current state. The setting persists in `owner-config` and defaults to ON when no value has been saved, preserving existing installations.
-
-## Murid Bot Registration and Referral Program
-
-The `.muridbot` command provides Murid Bot Research & Development information, curriculum, methodology, advanced engineering topics, and official Baileys references.
-
-```text
-.muridbot
-.muridbot query overview|kurikulum|metode|advanced|tools|referral|ethics|faq
-.muridbot docs
-```
-
-Murid Bot registration is a separate paid program:
-```text
-.daftarmuridbot
-.daftarmuridbot REFERRAL_CODE
-.daftarmuridbot pay <invoice> <method>
-.daftarmuridbot paid <invoice> <transfer-reference>
-.daftarmuridbot referral <code>
-.daftarmuridbot status
-.daftarmuridbot pending
-.daftarmuridbot approve <invoice>
-.daftarmuridbot reject <invoice>
-```
-
-Registration costs Rp40,000 and invoices expire after 24 hours. Checkout reuses payment destinations configured through `.setpayment`, but uses its own invoice records and owner approval flow. It does not create or extend a Premium subscription. Referral partners are registered separately through `.referral daftar`; an approved paid registration earns Rp10,000 for its referral partner and allocates Rp30,000 to the mentor/program. Referral payouts are recorded manually by the owner.
-
-```text
-.referral daftar
-.referral status
-.referral income
-.referral help
-.referral payout <code> <amount>  # owner: record an already completed manual payout
-```
-
-## Affiliate Marketing Program
-
-Affiliate Marketing is independent from Murid Bot membership and the student referral program. Any eligible user may register; no Murid Bot enrollment is required.
-
-```text
-.affiliate register
-.affiliate catalog
-.affiliate link <campaign-id> [placement]
-.affiliate stats
-.affiliate balance
-.affiliate history
-.affiliate withdraw <amount>|<method>|<account>|<account-name>
-.affiliate help
-```
-
-An affiliate selects a funded campaign from the catalog, generates a public tracking URL, and shares it in WhatsApp groups or other promotion channels. The public redirect route is `/go/<tracking-token>`; unlike the private dashboard it does not require the Cloudflare dashboard access token. It records a privacy-minimized visitor hash and redirects to the campaign destination.
-
-Campaigns are created by the owner:
-```text
-.affiliate campaign create TITLE|DESCRIPTION|URL|MODEL|REWARD|BUDGET
-.affiliate campaign fund <id> <amount> <received-reference>
-.affiliate campaign activate <id>
-.affiliate campaign stop <id>
-.affiliate campaign inspect <id>  # owner: budget, traffic and event report
-.affiliate events
-.affiliate review <event-id> approve|reject
-.affiliate conversion <tracking-token> <external-reference> [sale-amount]
-.affiliate withdrawals
-.affiliate payout <withdrawal-id>
-.affiliate reject-withdrawal <withdrawal-id>
-.affiliate withdrawal-detail <withdrawal-id>  # owner-only, private chat
-```
-
-Supported campaign models:
-- CPC: a unique click is tracked first; owner validation is required before crediting the configured fixed reward.
-- CPA/CPL: an externally confirmed action/lead is recorded as a conversion and reviewed before crediting a fixed reward.
-- CPS: an externally confirmed sale is recorded with its sale amount; the configured percentage determines the pending reward, which still requires review.
-- CPM is not active because an impression/pixel measurement pipeline has not been implemented.
-
-Campaigns start in `pending_funding`. The owner may record funding only after advertiser funds are actually received; each external funding reference is unique across campaigns and cannot be credited twice. Campaigns cannot activate without available funding. Rewards are credited to `affiliate-wallets` only after event approval and are bounded by the campaign's funded balance. Ordinary clicks, impressions not instrumented by the platform, and unverified conversions are not earnings.
-
-Wallet records separate available balance, reserved withdrawal balance, lifetime approved earnings, and paid withdrawals. Every reward, reserve, refund, and payout has an immutable-style ledger record. Withdrawal requests reserve funds and are processed manually by the owner; the bot does not transfer money automatically. The owner can retrieve full payout-account details with `.affiliate withdrawal-detail <id>` only in a private chat; group chats never display those details. The owner can inspect campaign budget, remaining funds, traffic, and event-review totals with `.affiliate campaign inspect <id>`. External ad-network postbacks, automated billing, and CPM impression tracking remain future integrations.
-
-Affiliate Marketing and Murid Bot Referral use separate services and databases. In SELF mode, `.affiliate` and `.referral` are explicitly permitted onboarding commands; unrelated bot commands remain restricted.
-
-Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.
+`=>` is the owner JavaScript evaluation interface. It has access to the running Node.js process and application context; it is not an isolated JavaScript sandbox. It is accepted only from the configured owner in a private chat. Treat it as unrestricted process-level access, keep the owner number protected, and never expose it in groups or public mode.
 
 ## 6. Cooldown, energy and XP policy
 
@@ -362,20 +428,13 @@ Commands:
 
 Instagram discovery is search-engine indexing, not direct Instagram account access. Private posts and content not indexed by search engines cannot be found. Search cache is stored under `data/cache/google-search/`; no API key or external npm dependency is required.
 
-Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `cta_url` actions; the final carousel card provides a next-page action when more results exist. Carousel thumbnail uploads have a bounded 12-second timeout and fall back to readable text if media preparation or relay fails.
+Google Search, Instagram Discovery, and YouTube Search results use the shared WhatsApp native-flow carousel sender. Cards use extracted source thumbnails where available. WhatsApp fallback previews are rendered locally in the Ocarliz brand style; Search Studio uses the public `assets/search-fallback.svg` artwork when a remote thumbnail is missing. Website/source CTAs use WhatsApp `open_webview` actions; the final carousel card provides a next-page action when more results exist.
 
 ### Ocarliz Search Studio
 
 Open `/search` from the Ocarliz website or use the `Buka Ocarliz` action in a search carousel. Search Studio provides Google/web search, public Instagram discovery (posts/reels/profiles), and YouTube search in a responsive interface. It calls the same search services as the WhatsApp bot through `POST /api/search`, keeping search behavior and pagination consistent. The website route and API are protected by the same Cloudflare access-cookie gate as the dashboard.
 
 Website search is rate-limited to 25 requests per client address per five minutes. Owner-only bot controls and private user data are not exposed by Search Studio.
-
-Button-list variants are available separately from the original carousel commands:
-- `.ytsearchv2 <query> [--limit 1-10] [--page 1-20]` (alias `.ytsv2`) — YouTube results in a native-flow `single_select` list; selecting a row opens video details and watch/download actions.
-- `.gsearchv2 <query> [--news] [--provider auto|google|ddg|bing|news] [--limit 1-10] [--page 1-20]` (alias `.gsv2`) — web/news result list; selecting a row opens the summary and source action.
-- `.igsearchv2 <query> [posts|reels|profiles] [--limit 1-10] [--page 1-20]` (alias `.igsv2`) — indexed public Instagram result list; selecting a row opens the summary and Instagram action.
-
-Selection tokens expire after 10 minutes, are bound to the originating chat and sender, and are consumed once. Search telemetry records command receipt, execution, response transport, and delivery outcome.
 
 ## YouTube Toolkit
 
@@ -408,14 +467,15 @@ Ocarliz runs the NEXORA engine locally on the same internal server. No second NE
 npm run nexora:setup
 ```
 
-The default source snapshot is pinned to commit `695e1898d9204712e8351bd6087b90300719f54d`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`. It validates the Python provider entry point, watermark source, XARVIONEX lock-up PNG, Space Grotesk font and OFL license before marking the engine ready.
+The default source is NEXORA v1.23.0 commit `695e1898d9204712e8351bd6087b90300719f54d`. Override it only with a reviewed full 40-character SHA in `NEXORA_ENGINE_REF`. The installer installs source at `data/nexora/engine`, then installs locked Node.js dependencies and Python 3.11+ dependencies in the engine-local `.venv`. It validates the Python provider entry point, watermark source, XARVIONEX lock-up PNG, Space Grotesk font and OFL license before marking the engine ready.
 
-Setup is manual and does not run at bot startup. If an existing engine is incomplete, setup downloads a pinned archive and adds only missing required source files; existing files are never overwritten. To refresh only the managed CLI entrypoint and terminal logger, set `NEXORA_UPDATE_MANAGED_SOURCE=1` for `npm run nexora:setup`; both old files are backed up before replacement. The private session, config, queue and media are not updated. `NEXORA_SKIP_RUNTIME_INSTALL=1` skips dependency installation only when explicitly requested. It does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
+Setup is manual and does not run at bot startup. If an existing engine is incomplete, setup downloads a pinned archive and adds only missing required source files; existing files are never overwritten. It does not copy, rewrite, delete, or display Instagram session data. GitHub source archives exclude `auth_ig/`. A complete adjacent checkout is reused rather than duplicated. When detecting embedded and adjacent engines, the resolver prefers the one that already contains `auth_ig/instagrapi-settings.json`. Keep the transferred Python session inside that engine and never print or commit its contents.
 
 Owner-only WhatsApp commands:
 - `.nexoraig status` — integration, authentication, Permission Gate, queue and Autopilot status.
 - `.nexoraig login` — prints the terminal-only NEXORA login command. Credentials and security challenges must never be sent through WhatsApp.
 - `.nexoraig doctor` — checks NEXORA installation and dependencies.
+- `.nexoraig search <kata kunci> [--type all|reel|post|profile]` — discover indexed public Instagram posts, reels, or profiles.
 - `.nexoraig permission status|enable|disable` — inspect and toggle the per-Reel Permission Gate.
 - `.nexoraig queue` — inspect queue state.
 - `.nexoraig once` — one non-publishing dry-run preparation cycle.
@@ -448,4 +508,85 @@ The owner command directory lists the NEXORA integration and its supported subco
 .nexoraig autopilot stop
 ```
 
-The integration is owner-only. `.nexoraig once` and `.nexoraig autopilot dry-run|start` are non-publishing preparation flows. `.nexoraig autopilot once` is a LIVE one-shot operation and can publish due queue jobs. Permission Gate DISABLED is an audited owner override that bypasses per-Reel approval and queue confirmation; use it only for media you own or have permission to publish. Login and security challenges remain terminal-only.
+The integration is owner-only. Login is performed in the NEXORA host terminal. `.nexoraig autopilot dry-run|start` prepares without publishing; `.nexoraig autopilot once` is an explicit LIVE one-shot and may publish queued media.
+
+
+## Murid Bot Registration and Referral Program
+
+The `.muridbot` command provides Murid Bot Research & Development information, curriculum, methodology, advanced engineering topics, and official Baileys references.
+
+```text
+.muridbot
+.muridbot query overview|kurikulum|metode|advanced|tools|referral|ethics|faq
+.muridbot docs
+```
+
+Murid Bot registration is a separate paid program:
+```text
+.daftarmuridbot
+.daftarmuridbot REFERRAL_CODE
+.daftarmuridbot pay <invoice> <method>
+.daftarmuridbot paid <invoice> <transfer-reference>
+.daftarmuridbot referral <code>
+.daftarmuridbot status
+.daftarmuridbot pending
+.daftarmuridbot approve <invoice>
+.daftarmuridbot reject <invoice>
+```
+
+Registration costs Rp40,000 and invoices expire after 24 hours. Checkout reuses payment destinations configured through `.setpayment`, but uses its own invoice records and owner approval flow. It does not create or extend a Premium subscription. Referral partners are registered separately through `.referral daftar`; an approved paid registration earns Rp10,000 for its referral partner and allocates Rp30,000 to the mentor/program. Referral payouts are recorded manually by the owner.
+
+```text
+.referral daftar
+.referral status
+.referral income
+.referral help
+.referral payout <code> <amount>  # owner: record an already completed manual payout
+```
+
+## Affiliate Marketing Program
+
+Affiliate Marketing is independent from Murid Bot membership and the student referral program. Any eligible user may register; no Murid Bot enrollment is required.
+
+```text
+.affiliate register
+.affiliate catalog
+.affiliate link <campaign-id> [placement]
+.affiliate stats
+.affiliate balance
+.affiliate history
+.affiliate withdraw <amount>|<method>|<account>|<account-name>
+.affiliate help
+```
+
+An affiliate selects a funded campaign from the catalog, generates a public tracking URL, and shares it in WhatsApp groups or other promotion channels. The public redirect route is `/go/<tracking-token>`; unlike the private dashboard it does not require the Cloudflare dashboard access token. It records a privacy-minimized visitor hash and redirects to the campaign destination.
+
+Campaigns are created by the owner:
+```text
+.affiliate campaign create TITLE|DESCRIPTION|URL|MODEL|REWARD|BUDGET
+.affiliate campaign fund <id> <amount> <received-reference>
+.affiliate campaign activate <id>
+.affiliate campaign stop <id>
+.affiliate campaign inspect <id>  # owner: budget, traffic and event report
+.affiliate events
+.affiliate review <event-id> approve|reject
+.affiliate conversion <tracking-token> <external-reference> [sale-amount]
+.affiliate withdrawals
+.affiliate payout <withdrawal-id>
+.affiliate reject-withdrawal <withdrawal-id>
+.affiliate withdrawal-detail <withdrawal-id>  # owner-only, private chat
+```
+
+Supported campaign models:
+- CPC: a unique click is tracked first; owner validation is required before crediting the configured fixed reward.
+- CPA/CPL: an externally confirmed action/lead is recorded as a conversion and reviewed before crediting a fixed reward.
+- CPS: an externally confirmed sale is recorded with its sale amount; the configured percentage determines the pending reward, which still requires review.
+- CPM is not active because an impression/pixel measurement pipeline has not been implemented.
+
+Campaigns start in `pending_funding`. The owner may record funding only after advertiser funds are actually received; each external funding reference is unique across campaigns and cannot be credited twice. Campaigns cannot activate without available funding. Rewards are credited to `affiliate-wallets` only after event approval and are bounded by the campaign's funded balance. Ordinary clicks, impressions not instrumented by the platform, and unverified conversions are not earnings.
+
+Wallet records separate available balance, reserved withdrawal balance, lifetime approved earnings, and paid withdrawals. Every reward, reserve, refund, and payout has an immutable-style ledger record. Withdrawal requests reserve funds and are processed manually by the owner; the bot does not transfer money automatically. The owner can retrieve full payout-account details with `.affiliate withdrawal-detail <id>` only in a private chat; group chats never display those details. The owner can inspect campaign budget, remaining funds, traffic, and event-review totals with `.affiliate campaign inspect <id>`. External ad-network postbacks, automated billing, and CPM impression tracking remain future integrations.
+
+Affiliate Marketing and Murid Bot Referral use separate services and databases. In SELF mode, `.affiliate` and `.referral` are explicitly permitted onboarding commands; unrelated bot commands remain restricted.
+
+Baileys references: [Official guide](https://baileys.wiki/) · [WhiskeySockets/Baileys source](https://github.com/WhiskeySockets/Baileys). Native-flow `single_select` compatibility varies by WhatsApp client; the existing sender retains a readable fallback when interactive delivery fails.

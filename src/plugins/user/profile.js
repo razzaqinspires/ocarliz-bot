@@ -15,32 +15,49 @@ const usage = prefix => [
 
 export async function resolveAvatarUrl(ctx) {
   const serialized = ctx.serialized || {};
+  const toPhoneJid = value => {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const input = value.trim().replace(/:\d+@/, '@');
+    if (input.endsWith('@s.whatsapp.net')) return input;
+    if (input.includes('@')) return null;
+    const digits = input.replace(/\D/g, '');
+    return /^\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
+  };
+
   const candidates = [
     serialized.isEbot ? ctx.sock.user?.id : null,
+    ctx.sock.user?.phoneNumber,
     serialized.senderPn,
-    serialized.senderPnNumber ? String(serialized.senderPnNumber).replace(/\D/g, '') + '@s.whatsapp.net' : null,
+    serialized.senderPnNumber,
     serialized.senderAlternate,
-    ctx.senderId,
-    serialized.senderLid
-  ].map(value => String(value || '').trim().replace(/:\d+@/, '@')).filter(Boolean);
+    ctx.senderId
+  ].map(toPhoneJid).filter(Boolean);
 
-  // Baileys v7 caches known LID ↔ PN pairs from message traffic. Resolve only
-  // through that verified cache; never manufacture a phone number from a LID.
-  const lid = serialized.senderLid || (String(ctx.senderId || '').endsWith('@lid') ? ctx.senderId : null);
-  if (lid && ctx.sock.signalRepository?.lidMapping?.getPNForLID) {
+  // LIDs are used only as lookup keys for Baileys' verified mapping. They are
+  // never passed to profilePictureUrl or exposed as canonical sender identity.
+  const lid = serialized.senderLid
+    || (String(ctx.senderId || '').endsWith('@lid') ? ctx.senderId : null);
+  if (lid) {
+    let mapped = null;
     try {
-      const mapped = await ctx.sock.signalRepository.lidMapping.getPNForLID(lid);
-      if (mapped) candidates.unshift(mapped);
-    } catch { /* profile-picture lookup continues with the original LID */ }
+      const stored = ctx.app.databases.get('jid-mappings')?.get?.(lid);
+      mapped = toPhoneJid(stored?.pn || stored?.phoneNumber || '');
+    } catch { /* Fall back to Baileys' mapping cache. */ }
+    if (!mapped && ctx.sock.signalRepository?.lidMapping?.getPNForLID) {
+      try {
+        mapped = toPhoneJid(await ctx.sock.signalRepository.lidMapping.getPNForLID(lid));
+      } catch { /* Use generated avatar fallback when no PN is available. */ }
+    }
+    if (mapped) candidates.unshift(mapped);
   }
-  const unique = [...new Set(candidates)];
-  for (const jid of unique) {
+
+  for (const jid of [...new Set(candidates)]) {
     for (const imageType of ['image', 'preview']) {
       try {
         const url = await ctx.sock.profilePictureUrl(jid, imageType);
         if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url;
       } catch {
-        // Try the PN/LID alternate before switching to the generated avatar fallback.
+        // Try the next verified PN before using the generated avatar fallback.
       }
     }
   }

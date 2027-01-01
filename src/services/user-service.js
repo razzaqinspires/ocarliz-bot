@@ -5,9 +5,21 @@ export { levelFromXp, xpForLevel };
 
 export class UserService {
   constructor(databases, policyManager, logger) { this.databases = databases; this.policyManager = policyManager; this.logger = logger; }
-  async ensure(userId, name = 'Pengguna') {
+  async ensure(userId, name = 'Pengguna', aliases = []) {
     const db = this.databases.get('users');
-    const user = db.get(userId);
+    let user = db.get(userId);
+    if (!user && Array.isArray(aliases)) {
+      // Migrate a legacy LID-keyed profile to the PN key without deleting the
+      // old record. This preserves progression when Baileys starts exposing PN.
+      for (const alias of aliases) {
+        if (!alias || alias === userId) continue;
+        const legacy = db.get(alias);
+        if (!legacy) continue;
+        user = { ...legacy, id: userId };
+        await db.set(userId, user);
+        break;
+      }
+    }
     if (user) {
       if (name && name !== 'Pengguna' && user.name !== name) { user.name = name; await db.set(userId, user); }
       return user;

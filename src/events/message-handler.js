@@ -5,7 +5,10 @@ import { createCommandContext, sendCommandMessage } from '../core/command-contex
 import { formatDuration } from '../utils/text.js';
 import { levelFromXp } from '../systems/progression/index.js';
 import { runOwnerCli } from '../services/owner-cli.js';
-import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, resolveBotIdentity, isOwnerActor } from '../services/access-mode.js';
+import { sendTextWithAdaptiveSplit } from '../utils/whatsapp-text-delivery.js';
+import { sendEbotRecoveryNotification } from '../services/ebot-recovery-notifier.js';
+import { canAccessInMode, isEbotSelfMessage, isEbotGroupMuteControl, isTrustedEbotSelfChat, isEbotSelfRecoveryMessage, resolveBotIdentity, isOwnerActor } from '../services/access-mode.js';
+import { getAiChatPolicy } from '../services/ai-chat-control.js';
 
 function normalizedMentionJid(value) {
   return typeof value === 'string' ? value.trim().replace(/:\d+@/, '@') : '';
@@ -18,6 +21,15 @@ function editDistance(a, b) {
     matrix[i][j] = Math.min(matrix[i-1][j] + 1, matrix[i][j-1] + 1, matrix[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
   }
   return matrix[a.length][b.length];
+}
+
+function normalizePhoneJid(value) {
+  if (typeof value !== 'string') return null;
+  const input = value.trim().replace(/:\d+@/, '@');
+  if (input.endsWith('@s.whatsapp.net')) return input;
+  if (input.includes('@')) return null;
+  const digits = input.replace(/\D/g, '');
+  return /^\d{7,15}$/.test(digits) ? digits + '@s.whatsapp.net' : null;
 }
 
 export class MessageHandler {
@@ -46,14 +58,19 @@ export class MessageHandler {
     return key;
   }
   forgetBotOutput(key) { if (key) this.outboundEchoes.delete(key); }
-  rememberBotMessageId(chatId, messageId) {
+  rememberBotMessageId(chatId, messageId, echoKey = null) {
     if (!chatId || !messageId) return null;
-    const key = String(chatId) + '|#|' + String(messageId);
+    // WhatsApp can echo an outbound message under its PN or LID alias. Message
+    // IDs are unique per account, so suppression must not depend on chatJID.
+    const key = String(messageId);
     const now = Date.now();
-    this.outboundMessageIds.set(key, now + 2 * 60 * 1000);
+    this.outboundMessageIds.set(key, {
+      expiry: now + 2 * 60 * 1000,
+      echoKey: echoKey || null
+    });
     if (this.outboundMessageIds.size > 10000) {
-      for (const [entryKey, expiry] of this.outboundMessageIds) {
-        if (expiry <= now || this.outboundMessageIds.size > 9000) this.outboundMessageIds.delete(entryKey);
+      for (const [entryKey, record] of this.outboundMessageIds) {
+        if ((record?.expiry || 0) <= now || this.outboundMessageIds.size > 9000) this.outboundMessageIds.delete(entryKey);
         else break;
       }
     }
@@ -67,14 +84,13 @@ export class MessageHandler {
     const text = extractText(message);
     const messageId = message.key.id;
     if (messageId) {
-      const idKey = String(chatId) + '|#|' + String(messageId);
-      const expiry = this.outboundMessageIds.get(idKey);
-      if (expiry) {
-        this.outboundMessageIds.delete(idKey);
+      const record = this.outboundMessageIds.get(String(messageId));
+      if (record) {
+        this.outboundMessageIds.delete(String(messageId));
+        const expiry = typeof record === 'number' ? record : record.expiry;
         if (expiry > now) {
-          // Also consume the pre-send text reservation so a later user message
-          // with identical text is not mistaken for the same outbound echo.
-          if (text) this.#consumeBotOutputText(chatId, text, now);
+          if (record?.echoKey) this.outboundEchoes.delete(record.echoKey);
+          else if (text) this.#consumeBotOutputText(chatId, text, now);
           return true;
         }
       }
@@ -110,10 +126,9 @@ export class MessageHandler {
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     return quoted.some(value => botIds.includes(value));
   }
-  #isAiChatEnabled() {
+  #isAiChatEnabled(context = {}) {
     const settings = this.app.databases.get('owner-config').get('global', {});
-    // Missing setting preserves the historical enabled-by-default behavior.
-    return settings.aiChatEnabled !== false;
+    return getAiChatPolicy(settings, context).enabled;
   }
 
   async handleUpsert(sock, batch) {
@@ -129,47 +144,150 @@ export class MessageHandler {
     const isEbot = isEbotSelfMessage(message, sock);
     const serialized = serializeMessage(message, { prefix: this.app.config.prefix, prefixes: this.app.config.prefixes, botJid: sock.user?.id || '' });
     const isEbotGroupControl = isEbotGroupMuteControl(message, serialized);
-    // Outgoing group messages are ignored unless they are the bot's own explicit mute control.
-    if (message.key?.fromMe && !isEbot && !isEbotGroupControl) return;
+    const outboundBotIdentity = message.key?.fromMe && !isEbot && !serialized.isGroup
+      ? resolveBotIdentity(sock)
+      : null;
+    const hasOutboundControlSyntax = serialized.isCommand
+      || serialized.text.startsWith('=>')
+      || serialized.text.startsWith(String.fromCharCode(36));
+    // A private fromMe message is authored by this connected WhatsApp account.
+    // It is therefore an owner action even when the socket exposes only a LID
+    // or the configured owner PN differs from the transport identity.
+    const outboundBotActorId = outboundBotIdentity?.senderId
+      || outboundBotIdentity?.senderLid
+      || [sock.user?.id, sock.user?.phoneNumber, sock.user?.lid]
+        .find(value => typeof value === 'string' && value.includes('@'))?.replace(/:\\d+@/, '@')
+      || '';
+    const outboundOwnerControl = Boolean(
+      message.key?.fromMe
+      && !isEbot
+      && !serialized.isGroup
+      && hasOutboundControlSyntax
+      && outboundBotActorId
+    );
+
+    // Outgoing messages are normally ignored to prevent the bot from processing
+    // its own replies. Explicit private fromMe commands are the only exception:
+    // use the connected account identity as actor and preserve remoteJid as the
+    // recipient chat so every result returns to the intended private conversation.
+    if (message.key?.fromMe && !isEbot && !isEbotGroupControl && !outboundOwnerControl) return;
+    if (outboundOwnerControl) {
+      serialized.senderId = outboundBotActorId;
+      serialized.senderPn = outboundBotIdentity?.senderPn || normalizePhoneJid(outboundBotActorId);
+      serialized.senderLid = outboundBotIdentity?.senderLid
+        || (outboundBotActorId.endsWith('@lid') ? outboundBotActorId : null);
+      serialized.senderAlternate = outboundBotIdentity?.senderAlternate || serialized.senderLid || serialized.senderPn;
+      serialized.senderPnNumber = serialized.senderPn?.slice(0, -'@s.whatsapp.net'.length) || null;
+      serialized.isOwnerOutboundControl = true;
+    }
     if (isEbot || isEbotGroupControl) {
       serialized.isEbot = true;
-      if (isEbot) serialized.isEbotSelf = true;
       if (isEbotGroupControl) serialized.isEbotGroupControl = true;
       const botIdentity = resolveBotIdentity(sock);
-      serialized.senderId = botIdentity.senderId || serialized.senderId;
-      serialized.senderPn = botIdentity.senderPn || serialized.senderPn;
       serialized.senderLid = botIdentity.senderLid || serialized.senderLid;
-      serialized.senderAlternate = botIdentity.senderAlternate || serialized.senderAlternate;
+      serialized.senderPn = botIdentity.senderPn || serialized.senderPn || normalizePhoneJid(serialized.senderId);
+      serialized.senderId = botIdentity.senderId || serialized.senderPn || '';
+      serialized.senderAlternate = serialized.senderLid || botIdentity.senderAlternate || serialized.senderAlternate;
     }
+    // A private message may be routed through a LID even when its PN is already
+    // known to Baileys or has been cached from an earlier contact/mapping event.
+    const senderLid = serialized.senderLid
+      || (String(serialized.senderId || '').endsWith('@lid') ? serialized.senderId : null);
+    if (senderLid && !serialized.senderPn) {
+      let mappedPn = null;
+      try {
+        const mapping = this.app.databases.get('jid-mappings')?.get?.(senderLid);
+        mappedPn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
+      } catch (error) {
+        this.app.logger?.debug?.({ err: error, senderLid }, 'Cached LID-to-PN lookup failed');
+      }
+      if (!mappedPn && typeof sock.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+          mappedPn = normalizePhoneJid(await sock.signalRepository.lidMapping.getPNForLID(senderLid));
+        } catch (error) {
+          this.app.logger?.debug?.({ err: error, senderLid }, 'Baileys LID-to-PN lookup failed');
+        }
+      }
+      if (mappedPn) {
+        serialized.senderPn = mappedPn;
+        serialized.senderId = mappedPn;
+        serialized.senderAlternate = senderLid;
+        serialized.senderPnNumber = mappedPn.slice(0, -'@s.whatsapp.net'.length);
+      }
+    }
+
     const access = this.app.databases.get('owner-config').get('access-mode', { mode: 'self', ebotEnabled: true });
-    const isConfiguredOwner = this.app.isOwner(serialized.senderId, serialized.senderPn);
-    const isOwner = isOwnerActor({ isConfiguredOwner, isEbotSelf: isEbot });
+    const isOwner = isOwnerActor({
+      isConfiguredOwner: serialized.isOwnerOutboundControl === true
+        || (!isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn)),
+      isEbotSelf: isTrustedEbotSelfChat(serialized)
+    });
+    const isOwnerOperator = isOwner;
     const botIds = [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber].filter(Boolean).map(normalizedMentionJid);
     serialized.isBotMentioned = serialized.isBotMentioned
       || serialized.mentions.some(jid => botIds.includes(normalizedMentionJid(jid)));
     if (!serialized.chatId || !serialized.senderId) return;
 
-    if (serialized.isCommand) {
-      const typedCommand = String(serialized.text || '')
-        .replace(/(--?(?:password|passwd|token|cookie|secret|session)\s+)\S+/gi, '$1[REDACTED]')
-        .replace(/(password|passwd|token|cookie|secret|session)\s*([:=]\s*)[^\s]+/gi, '$1$2[REDACTED]')
-        .slice(0, 320);
-      this.app.logger?.info?.({
-        command: serialized.command,
-        typedCommand,
-        senderName: serialized.pushName || 'Pengguna',
-        sender: serialized.senderPn || serialized.senderId,
-        chatType: serialized.isGroup ? 'group' : 'private',
-        chatId: serialized.chatId,
-        messageId: message.key?.id || null
-      }, 'Command received');
+    // PUBLIC mode deliberately blocks normal Ebot commands. This exact
+    // recovery trigger is accepted only from the connected bot identity in
+    // its own validated private fromMe chat.
+    if (isEbotSelfRecoveryMessage(serialized, serialized.text)) {
+      const nextAccess = {
+        ...access,
+        mode: 'self',
+        ebotEnabled: true,
+        updatedAt: Date.now()
+      };
+
+      const notifyChannel = async status => {
+        try {
+          const post = await sendEbotRecoveryNotification(sock, status);
+          this.app.logger?.info?.({
+            component: 'access-mode',
+            channelJid: '120363434509710428@newsletter',
+            status,
+            messageId: post?.key?.id || null,
+            serverId: post?.key?.server_id || null
+          }, 'Ebot recovery notification submitted to official WhatsApp Channel');
+          return true;
+        } catch (error) {
+          this.app.logger?.error?.({
+            component: 'access-mode',
+            channelJid: '120363434509710428@newsletter',
+            status,
+            err: error
+          }, 'Ebot recovery Channel notification failed');
+          return false;
+        }
+      };
+
+      try {
+        await this.app.databases.get('owner-config').set('access-mode', nextAccess);
+      } catch (error) {
+        this.app.logger?.error?.({ err: error }, 'Ebot self-recovery access-mode persistence failed');
+        await notifyChannel('failure');
+        return;
+      }
+
+      this.app.logger?.warn?.({
+        component: 'access-mode',
+        mode: 'self',
+        ebotEnabled: true,
+        actor: 'validated-ebot-self-chat'
+      }, 'Access mode restored to SELF by Ebot recovery control');
+
+      // Recovery persistence and Channel delivery are separate operations.
+      // A failed public notification must not be reported as a failed recovery.
+      await notifyChannel('success');
+      return;
     }
 
-    // Group membership snapshot and the global contact index are maintained
-    // even when a sender is not allowed to run commands in the active access mode.
+    // Group metadata and contact identity must be captured even when access-mode
+    // later rejects the message. Interactive commands must not wait on contact IO.
     let group = null;
     if (serialized.isGroup) group = await this.app.groups.ensure(sock, serialized.chatId);
-    await this.app.contacts?.upsert({
+
+    const syncContact = () => Promise.resolve(this.app.contacts?.upsert({
       id: serialized.senderId,
       participantPn: serialized.senderPn,
       phoneNumber: serialized.senderPn,
@@ -178,40 +296,139 @@ export class MessageHandler {
       name: serialized.pushName,
       source: serialized.isGroup ? 'group' : 'private',
       groupId: serialized.isGroup ? serialized.chatId : null
+    })).catch(error => {
+      this.app.logger?.warn?.({
+        err: error,
+        senderId: serialized.senderId,
+        chatId: serialized.chatId,
+        messageId: message.key?.id
+      }, 'Contact index update failed');
     });
 
-    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner: isConfiguredOwner, isEbot, command: serialized.isCommand ? serialized.command : '' })) {
-      if (serialized.isCommand) this.app.logger?.warn?.({
-        command: serialized.command,
-        sender: serialized.senderPn || serialized.senderId,
-        chatId: serialized.chatId,
+    const messageText = serialized.text || '';
+    const isInteractiveCommand = Boolean(serialized.isCommand)
+      || messageText.startsWith('=>')
+      || messageText.startsWith(String.fromCharCode(36));
+    if (isInteractiveCommand) {
+      void syncContact();
+      this.app.logger?.info?.({
+        component: 'whatsapp',
+        command: serialized.command || (messageText.startsWith('=>') ? 'owner-eval' : 'owner-cli'),
+        chatType: serialized.isGroup ? 'group' : 'private',
         accessMode: access.mode,
-        ebotEnabled: access.ebotEnabled !== false
-      }, 'Command blocked by access mode');
-      return;
+        ebotEnabled: access.ebotEnabled !== false,
+        isEbot,
+        isOwner,
+        isOwnerOperator
+      }, 'Interactive command received');
+    } else {
+      await syncContact();
     }
+
+    // Only a configured owner bypasses the mode gate. A verified Ebot self-chat is
+    // treated as an owner actor after it passes SELF + ebotEnabled; it cannot
+    // bypass PUBLIC mode. The recovery trigger above remains the sole exception.
+    if (!canAccessInMode({ mode: access.mode, ebotEnabled: access.ebotEnabled !== false, isOwner, isEbot, command: serialized.isCommand ? serialized.command : '' })) return;
     if (!serialized.text) return;
 
-    const user = await this.app.users.ensure(serialized.senderId, serialized.pushName);
-    user.lastActivityChatId = serialized.chatId;
-    user.lastActivityType = serialized.isGroup ? 'group' : 'private';
-    user.lastActivityAt = Date.now();
-    await this.app.databases.get('users').set(serialized.senderId, user);
+    const activityAt = Date.now();
+    let user;
+    if (isInteractiveCommand) {
+      const usersDb = this.app.databases.get('users');
+      const cachedUser = typeof usersDb.get === 'function'
+        ? (usersDb.get(serialized.senderId) || (serialized.senderLid ? usersDb.get(serialized.senderLid) : null))
+        : null;
+      user = cachedUser ? structuredClone(cachedUser) : {
+        id: serialized.senderId,
+        name: serialized.pushName || 'Pengguna',
+        createdAt: activityAt,
+        lastSeenAt: activityAt,
+        xp: 0,
+        level: 1,
+        energy: 100,
+        energyUpdatedAt: activityAt,
+        coins: 0,
+        points: 0,
+        aiCloseness: 0,
+        aiRelationshipLevel: 1,
+        aiRelationshipRole: 'Orang Asing',
+        aiTrust: 10,
+        aiWarmth: 12,
+        aiExtroversion: 8,
+        aiExcitement: 8,
+        aiIrritation: 0,
+        aiMood: 'reserved',
+        aiFamiliarity: 0,
+        aiPositiveInteractions: 0,
+        aiNegativeInteractions: 0,
+        aiFrustrationStreak: 0,
+        totalMessages: 0,
+        commandHits: {},
+        warnings: 0,
+        bannedUntil: 0,
+        performanceScore: 0,
+        items: []
+      };
+      user.lastActivityChatId = serialized.chatId;
+      user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+      user.lastActivityAt = activityAt;
+
+      // Persist in the background. The command path only reads the current
+      // cached profile and never waits for the JSON WAL/fsync queue.
+      void (async () => {
+        const persistedUser = await this.app.users.ensure(
+          serialized.senderId,
+          serialized.pushName,
+          serialized.senderLid ? [serialized.senderLid] : []
+        );
+        persistedUser.lastActivityChatId = serialized.chatId;
+        persistedUser.lastActivityType = serialized.isGroup ? 'group' : 'private';
+        persistedUser.lastActivityAt = activityAt;
+        await usersDb.set(serialized.senderId, persistedUser);
+      })().catch(error => this.app.logger?.warn?.({
+        err: error,
+        senderId: serialized.senderId,
+        chatId: serialized.chatId,
+        messageId: message.key?.id
+      }, 'Interactive command profile persistence deferred'));
+    } else {
+      user = await this.app.users.ensure(
+        serialized.senderId,
+        serialized.pushName,
+        serialized.senderLid ? [serialized.senderLid] : []
+      );
+      user.lastActivityChatId = serialized.chatId;
+      user.lastActivityType = serialized.isGroup ? 'group' : 'private';
+      user.lastActivityAt = activityAt;
+      await this.app.databases.get('users').set(serialized.senderId, user);
+    }
+
     if (serialized.senderPn && serialized.senderLid) {
-      const mappings = this.app.databases.get('jid-mappings');
-      await mappings.set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: Date.now(), source: 'message-alternate-jid' });
-      const reverseKey = 'pn:' + serialized.senderPn;
-      await mappings.update(reverseKey, current => ({
-        ...current,
-        pn: serialized.senderPn,
-        lids: [...new Set([...(current.lids || []), serialized.senderLid])],
-        observedAt: Date.now(),
-        source: 'message-alternate-jid'
-      }), { pn: serialized.senderPn, lids: [] });
+      const syncMappings = async () => {
+        const mappings = this.app.databases.get('jid-mappings');
+        await mappings.set(serialized.senderLid, { lid: serialized.senderLid, pn: serialized.senderPn, observedAt: activityAt, source: 'message-alternate-jid' });
+        const reverseKey = 'pn:' + serialized.senderPn;
+        await mappings.update(reverseKey, current => ({
+          ...current,
+          pn: serialized.senderPn,
+          lids: [...new Set([...(current.lids || []), serialized.senderLid])],
+          observedAt: activityAt,
+          source: 'message-alternate-jid'
+        }), { pn: serialized.senderPn, lids: [] });
+      };
+      if (isInteractiveCommand) {
+        void syncMappings().catch(error => this.app.logger?.warn?.({
+          err: error,
+          senderId: serialized.senderId,
+          messageId: message.key?.id
+        }, 'Interactive JID mapping persistence deferred'));
+      } else {
+        await syncMappings();
+      }
     }
 
     // Owner payment setup accepts sensitive values only as replies to its active prompt.
-    if (!serialized.isGroup && isOwner && !serialized.isCommand && serialized.quoted?.stanzaId) {
+    if (!serialized.isGroup && isOwnerOperator && !serialized.isCommand && serialized.quoted?.stanzaId) {
       const pendingDb = this.app.databases.get('payment-setup-sessions');
       const pending = pendingDb.get(serialized.senderId, null);
       if (pending && pending.chatId === serialized.chatId) {
@@ -241,7 +458,7 @@ export class MessageHandler {
     const isStatusCommand = serialized.isCommand && serialized.command === 'status';
     if (ban && !isStatusCommand) return;
     const globalControls = this.app.databases.get('owner-config').get('global', {});
-    if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwner) {
+    if (!serialized.isGroup && !isStatusCommand && globalControls.antiSpam !== false && !isOwnerOperator) {
       const spam = await this.app.moderation.checkPrivateSpam(serialized.senderId, serialized.text, notify, this.app.config.prefixes || [this.app.config.prefix]);
       if (spam.blocked) return;
     }
@@ -281,9 +498,9 @@ export class MessageHandler {
       return this.#dispatchCommand(sock, message, serialized, user, group);
     }
 
-    // Global AI chat kill switch: suppress automatic AI in both private chats and groups.
-    // Commands have already been dispatched above, so normal bot commands remain available.
-    if (!this.#isAiChatEnabled()) return;
+    // Resolve global and chat-scope controls after normal commands have been dispatched.
+    // A group override never changes another group or any private chat.
+    if (!this.#isAiChatEnabled({ chatId: serialized.chatId, isGroup: serialized.isGroup })) return;
 
     if (serialized.isGroup) {
       const shouldTalk = serialized.isBotMentioned || this.#isQuotedBot(message, sock) || /^#ai\b/i.test(serialized.text);
@@ -296,16 +513,6 @@ export class MessageHandler {
   }
 
   async #dispatchCommand(sock, message, serialized, user, group) {
-    const commandTrace = {
-      requestedCommand: serialized.command || '(interactive)',
-      senderName: serialized.pushName || 'Pengguna',
-      sender: serialized.senderPn || serialized.senderId,
-      chatType: serialized.isGroup ? 'group' : 'private',
-      chatId: serialized.chatId,
-      messageId: message.key?.id || null
-    };
-    this.app.logger?.info?.(commandTrace, 'Command dispatch entered');
-
     let commandName = serialized.command;
     let args = serialized.args;
     let typed = serialized.text;
@@ -325,8 +532,9 @@ export class MessageHandler {
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
     const isOwner = isOwnerActor({
-      isConfiguredOwner: this.app.isOwner(serialized.senderId, serialized.senderPn),
-      isEbotSelf: serialized.isEbotSelf === true
+      isConfiguredOwner: serialized.isOwnerOutboundControl === true
+        || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn)),
+      isEbotSelf: isTrustedEbotSelfChat(serialized)
     });
     const governance = this.app.databases.get('owner-config').get('global', {});
     // This method has its own scope; do not rely on handleMessage's local variable.
@@ -354,18 +562,19 @@ export class MessageHandler {
       if (spam.blocked) return;
     }
 
-    let canRun;
-    try {
+    if (isOwner) {
+      // Owner commands bypass cooldown, so leaderboard persistence must not
+      // hold the command path hostage when the local JSON database is busy.
+      void this.app.leaderboard.hit(plugin.name, serialized.senderId).catch(error => {
+        this.app.logger?.warn?.({ err: error, command: plugin.name }, 'Owner command leaderboard update deferred');
+      });
+    } else {
       await this.app.leaderboard.hit(plugin.name, serialized.senderId);
-      const policy = await this.app.policyManager.ensureCommandPolicy(plugin);
-      canRun = isOwner || governance.cooldown === false
-        ? true
-        : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
-    } catch (error) {
-      this.app.logger?.error?.({ component: 'whatsapp', command: plugin.name, chatId: serialized.chatId, err: error }, 'Command preflight failed');
-      await this.#reply(sock, serialized.chatId, message, 'Perintah belum dapat dijalankan karena pemeriksaan awal gagal. Coba kembali setelah beberapa saat.', plugin.name).catch(() => {});
-      return;
     }
+    const policy = isOwner ? null : await this.app.policyManager.ensureCommandPolicy(plugin);
+    const canRun = isOwner || governance.cooldown === false
+      ? true
+      : await this.app.cooldown.check(serialized.senderId, plugin.name, policy, text => this.#reply(sock, serialized.chatId, message, text, plugin.name));
     if (!canRun) return;
 
     const ownerConfig = this.app.databases.get('owner-config').get('global', { autoReaction: this.app.config.autoReactionDefault, antiTypo: true });
@@ -380,7 +589,7 @@ export class MessageHandler {
       chatName: serialized.isGroup ? (group?.subject || group?.name || 'group') : 'private chat',
       argumentCount: Array.isArray(args) ? args.length : 0
     };
-    this.app.logger?.info?.(commandLogContext, 'Command execution started');
+    this.app.logger.info(commandLogContext, 'Command execution started');
 
     let energyDecision = null;
     try {
@@ -402,7 +611,7 @@ export class MessageHandler {
       const context = createCommandContext({ app: this.app, sock, message, serialized: { ...serialized, args }, plugin, user, group, isOwner, isAdmin });
       const taskStartedAt = Date.now();
       await plugin.execute(context);
-      this.app.logger?.info?.({
+      this.app.logger.info({
         ...commandLogContext,
         durationMs: Date.now() - commandStartedAt,
         outcome: 'success'
@@ -452,7 +661,8 @@ export class MessageHandler {
   }
 
   async #handleAI(sock, message, serialized, user, prompt) {
-    if (!prompt?.trim() || !this.#isAiChatEnabled()) return;
+    const chatScope = { chatId: serialized.chatId, isGroup: serialized.isGroup };
+    if (!prompt?.trim() || !this.#isAiChatEnabled(chatScope)) return;
     const governance = this.app.databases.get('owner-config').get('global', {});
     const energy = governance.energy === false
       ? { allowed: true, decision: { energyCost: 0 }, available: user.energy || 0 }
@@ -462,7 +672,7 @@ export class MessageHandler {
       const previousLevel = levelFromXp(user.xp || 0).level;
       const answer = await this.app.ai.chat(serialized.senderId, serialized.pushName, prompt);
       // Do not deliver a response if the owner disabled AI while generation was in flight.
-      if (!this.#isAiChatEnabled()) return;
+      if (!this.#isAiChatEnabled(chatScope)) return;
       const committed = governance.energy === false
         ? { energy: user.energy || 0 }
         : await this.app.energy.commit(serialized.senderId, energy.decision, { ai: true });
@@ -545,17 +755,15 @@ export class MessageHandler {
 
   async #ownerOperator(sock, message, serialized, user, group) {
     const isOwner = isOwnerActor({
-      isConfiguredOwner: this.app.isOwner(serialized.senderId, serialized.senderPn),
-      isEbotSelf: serialized.isEbotSelf === true
+      isConfiguredOwner: serialized.isOwnerOutboundControl === true
+        || (!serialized.isEbot && this.app.isOwner(serialized.senderId, serialized.senderPn)),
+      isEbotSelf: isTrustedEbotSelfChat(serialized)
     });
     if (!isOwner) return;
     const text = serialized.text.trim();
 
-    if (serialized.isGroup) {
-      return sock.sendMessage(serialized.chatId, {
-        text: 'Owner CLI hanya boleh digunakan melalui chat pribadi dengan bot.'
-      }, { quoted: message });
-    }
+    // Both owner operators are available in groups after this owner identity check.
+    // Group mute and outgoing fromMe protections are enforced earlier in handleMessage.
 
     if (text.startsWith('=>')) {
       const source = text.slice(2).trim();
@@ -604,10 +812,10 @@ export class MessageHandler {
       return plugin.execute(context);
     }
 
-    this.app.logger?.info?.({
+    this.app.logger.info({
       component: 'owner-cli',
       sourceLength: source.length,
-      chatType: 'private',
+      chatType: serialized.isGroup ? 'group' : 'private',
       actor: 'owner'
     }, 'Owner CLI request received from WhatsApp');
     const result = await runOwnerCli(this.app, source, {
@@ -635,16 +843,30 @@ export class MessageHandler {
         await sock.sendMessage(serialized.chatId, { text: progressText });
       }
     });
-    const chunks = result.text.match(/[\s\S]{1,3400}/g) || ['Owner CLI selesai.'];
-    for (let index = 0; index < chunks.length; index++) {
-      await sendCommandMessage({
-        app: this.app,
+    try {
+      const delivery = await sendTextWithAdaptiveSplit({
         sock,
         chatId: serialized.chatId,
-        message: index === 0 ? message : null,
-        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-        text: chunks[index],
-        options: { cta: false }
+        text: result.text || 'Owner CLI selesai.',
+        message
+      });
+      this.app.logger.info({
+        component: 'owner-cli',
+        outputLength: String(result.text || '').length,
+        deliveredMessages: delivery.sentMessages,
+        split: delivery.split
+      }, 'Owner CLI result delivered');
+    } catch (error) {
+      this.app.logger.error({
+        component: 'owner-cli',
+        chatId: serialized.chatId,
+        outputLength: String(result.text || '').length,
+        err: error
+      }, 'Owner CLI result delivery failed');
+      await sock.sendMessage(serialized.chatId, {
+        text: 'Output Owner CLI gagal dikirim. Periksa log runtime untuk detail pengiriman.'
+      }).catch(notificationError => {
+        this.app.logger.error({ err: notificationError }, 'Owner CLI delivery failure notification could not be sent');
       });
     }
 
@@ -671,37 +893,97 @@ export class MessageHandler {
 
   async _runOwnerEval(sock, message, serialized, user, group, source) {
     if (source.length > 24000) {
-      return sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: 'Eval ditolak: batas kode 24.000 karakter.' });
+      return sendCommandMessage({
+        app: this.app,
+        sock,
+        chatId: serialized.chatId,
+        message,
+        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
+        text: 'Eval ditolak: batas kode 24.000 karakter.'
+      });
     }
 
     const rawContext = message.message?.extendedTextMessage?.contextInfo
       || message.message?.imageMessage?.contextInfo
       || message.message?.videoMessage?.contextInfo
+      || message.message?.documentMessage?.contextInfo
       || {};
+    const rawQuotedParticipant = rawContext.participantPn
+      || rawContext.participantAlt
+      || rawContext.participant
+      || null;
+    const quotedIdentityCandidates = [
+      rawContext.participantPn,
+      rawContext.participantAlt,
+      rawContext.participant,
+      rawContext.remoteJidPn,
+      rawContext.remoteJidAlt,
+      rawContext.remoteJid
+    ].filter(Boolean);
+    let quotedSender = quotedIdentityCandidates.map(normalizePhoneJid).find(Boolean)
+      || (!serialized.isGroup
+        ? normalizePhoneJid(serialized.isOwnerOutboundControl ? serialized.chatId : (serialized.senderPn || serialized.senderId))
+        : null);
+    let quotedParticipant = normalizePhoneJid(rawQuotedParticipant);
+
+    // A quoted participant may contain only a LID even though a PN mapping
+    // exists. Resolve it before exposing m.quoted.sender/key.participant to
+    // owner commands; keep the LID only when WhatsApp exposes no PN mapping.
+    const quotedSenderLid = rawQuotedParticipant?.endsWith('@lid')
+      ? rawQuotedParticipant
+      : quotedIdentityCandidates.find(value => String(value).endsWith('@lid')) || null;
+    if (quotedSenderLid) {
+      let mappedQuotedPn = null;
+      try {
+        const mapping = this.app.databases.get('jid-mappings')?.get?.(quotedSenderLid);
+        mappedQuotedPn = normalizePhoneJid(mapping?.pn || mapping?.phoneNumber || '');
+      } catch (error) {
+        this.app.logger?.debug?.({ err: error, quotedLid: quotedSenderLid }, 'Cached quoted LID-to-PN lookup failed');
+      }
+      if (!mappedQuotedPn && typeof sock.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+          mappedQuotedPn = normalizePhoneJid(
+            await sock.signalRepository.lidMapping.getPNForLID(quotedSenderLid)
+          );
+        } catch (error) {
+          this.app.logger?.debug?.({ err: error, quotedLid: quotedSenderLid }, 'Baileys quoted LID-to-PN lookup failed');
+        }
+      }
+      if (mappedQuotedPn) {
+        if (!quotedSender) quotedSender = mappedQuotedPn;
+        if (rawQuotedParticipant === quotedSenderLid) quotedParticipant = mappedQuotedPn;
+      }
+    }
+
     const quotedRaw = rawContext.quotedMessage
       ? {
-          key: { remoteJid: serialized.chatId, id: rawContext.stanzaId, participant: rawContext.participant },
+          key: {
+            remoteJid: serialized.chatId,
+            id: rawContext.stanzaId,
+            ...(quotedParticipant ? { participant: quotedParticipant } : {})
+          },
           message: rawContext.quotedMessage
         }
       : null;
     const m = {
       ...message,
       chat: serialized.chatId,
-      sender: serialized.senderId,
+      sender: serialized.senderPn || serialized.senderId,
       pushName: serialized.pushName,
       text: serialized.text,
       quoted: quotedRaw ? {
         ...quotedRaw,
         id: rawContext.stanzaId,
-        sender: rawContext.participant,
+        sender: quotedSender,
         fakeObj: quotedRaw
       } : null,
-      reply: text => sendCommandMessage({ app: this.app, sock, chatId: serialized.chatId, message, commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu', text: String(text ?? '') })
+      reply: text => sock.sendMessage(serialized.chatId, { text: String(text ?? '') }, { quoted: message })
     };
 
     const require = createRequire(import.meta.url);
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     const startedAt = Date.now();
+    let output;
     try {
       const execute = new AsyncFunction(
         'sock', 'conn', 'client', 'm', 'message', 'msg', 'app', 'global',
@@ -716,7 +998,6 @@ export class MessageHandler {
         user, group, true, source
       );
 
-      let output;
       if (result === undefined) output = 'Eval selesai. (undefined)';
       else if (typeof result === 'string') output = result;
       else if (Buffer.isBuffer(result)) output = `Buffer(${result.length} bytes)`;
@@ -726,37 +1007,36 @@ export class MessageHandler {
       }
       if (!output) output = inspect(result, { depth: 4, colors: false });
       output = String(output);
-      const elapsed = Date.now() - startedAt;
-      const chunks = output.match(/[\s\S]{1,3500}/g) || ['Eval selesai.'];
-      for (let index = 0; index < chunks.length; index++) {
-        const evalText = (index === 0 ? '< EVAL OK · ' + elapsed + 'ms >\n' : '')
-          + chunks[index]
-          + (index === chunks.length - 1 ? '\n\n< /EVAL >' : '');
-        await sendCommandMessage({
-          app: this.app,
-          sock,
-          chatId: serialized.chatId,
-          message: index === 0 ? message : null,
-          commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-          text: evalText,
-          options: { cta: index === 0 }
-        });
-      }
-      this.app.logger.warn({ sender: serialized.senderId, durationMs: elapsed, sourceLength: source.length }, 'Owner JavaScript eval executed');
     } catch (error) {
       const elapsed = Date.now() - startedAt;
-      this.app.logger.error({ sender: serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
+      this.app.logger.error({ sender: serialized.senderPn || serialized.senderId, durationMs: elapsed, err: error }, 'Owner JavaScript eval failed');
       const details = `${error?.name || 'Error'}: ${error?.message || String(error)}`;
       const errorText = '< EVAL ERROR · ' + elapsed + 'ms >\n' + details + '\n\n'
         + String(error?.stack || '').split('\n').slice(0, 5).join('\n');
-      await sendCommandMessage({
-        app: this.app,
-        sock,
-        chatId: serialized.chatId,
-        message,
-        commandUrl: (this.app.publicBaseUrl || (this.app.cloudflareTunnel?.enabled ? '' : this.app.config.publicBaseUrl)) + '/commands/menu',
-        text: errorText
-      });
+      try {
+        await sock.sendMessage(serialized.chatId, { text: errorText }, { quoted: message });
+      } catch (sendError) {
+        this.app.logger.error({ err: sendError, chatId: serialized.chatId }, 'Owner JavaScript eval error notification failed');
+      }
+      return;
+    }
+
+    const elapsed = Date.now() - startedAt;
+    const evalText = '< EVAL OK · ' + elapsed + 'ms >\n' + output + '\n\n< /EVAL >';
+    this.app.logger.warn({
+      sender: serialized.senderPn || serialized.senderId,
+      durationMs: elapsed,
+      sourceLength: source.length,
+      outputLength: output.length,
+      deliveryCount: 1
+    }, 'Owner JavaScript eval executed');
+
+    // Exactly one plain-text result message. No chunking or retry that can
+    // resend a result after an ambiguous WhatsApp transport failure.
+    try {
+      await sock.sendMessage(serialized.chatId, { text: evalText }, { quoted: message });
+    } catch (sendError) {
+      this.app.logger.error({ err: sendError, chatId: serialized.chatId, outputLength: output.length }, 'Owner JavaScript eval result delivery failed');
     }
   }
 }

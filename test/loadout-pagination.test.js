@@ -12,7 +12,7 @@ function createContext(args = []) {
     tier: 'STARTER',
     animated: false
   }));
-  const active = items[0];
+  let active = items[0];
   const payloads = [];
   const replies = [];
   const ctx = {
@@ -37,6 +37,10 @@ function createContext(args = []) {
             items,
             active
           };
+        },
+        async equip(userId, sku) {
+          active = items.find(item => item.sku === sku);
+          return { item: active };
         }
       },
       premium: { getStatus: () => ({ active: false }) },
@@ -57,8 +61,17 @@ function createContext(args = []) {
 }
 
 function rowsFrom(reply) {
+  assert.ok(Array.isArray(reply.options.nativeButtons), 'Loadout response: ' + reply.text);
   const button = reply.options.nativeButtons.find(item => item.name === 'single_select');
-  return JSON.parse(button.buttonParamsJson).sections.flatMap(section => section.rows);
+  const params = JSON.parse(button.buttonParamsJson);
+  assert.equal(params.sections.length, 2);
+  assert.deepEqual(params.sections.map(section => section.highlight_label), [
+    'CURRENTLY EQUIPPED · ACTIVE',
+    'OWNED SKINS · SELECT TO EQUIP'
+  ]);
+  assert.ok(params.sections.every(section => section.highlight_label.trim()));
+  return params.sections;
+
 }
 
 test('.loadout starts on the first page without showing a previous arrow', async () => {
@@ -67,8 +80,10 @@ test('.loadout starts on the first page without showing a previous arrow', async
 
   assert.equal(payloads[0].page, 0);
   assert.equal(payloads[0].items.length, 12);
-  assert.deepEqual(rowsFrom(replies[0]).map(item => item.id), [
-    '.loadout equip T1-01',
+  const sections = rowsFrom(replies[0]);
+  assert.equal(sections[0].rows[0].id, '.profile');
+  assert.match(sections[0].rows[0].title, /T1-01/);
+  assert.deepEqual(sections[1].rows.map(item => item.id), [
     '.loadout equip T1-02',
     '.loadout equip T1-03',
     '.loadout equip T1-04',
@@ -84,7 +99,10 @@ test('.loadout page 1 shows previous and next navigation for the middle page', a
   await loadoutPlugin.execute(ctx);
 
   assert.equal(payloads[0].page, 1);
-  assert.deepEqual(rowsFrom(replies[0]).map(item => item.id), [
+  const sections = rowsFrom(replies[0]);
+  assert.equal(sections[0].rows[0].id, '.profile');
+  assert.match(sections[0].rows[0].title, /T1-01/);
+  assert.deepEqual(sections[1].rows.map(item => item.id), [
     '.loadout equip T1-06',
     '.loadout equip T1-07',
     '.loadout equip T1-08',
@@ -103,4 +121,31 @@ test('.loadout rejects pages outside the owned skin collection', async () => {
 
   assert.match(replies[0].text, /Halaman tidak tersedia/);
   assert.equal(payloads.length, 0);
+});
+
+
+
+test('.loadout equip returns one image-bearing message with equipped highlight and owned skin list', async () => {
+  const { ctx, replies, payloads } = createContext(['equip', 'T1-03']);
+  await loadoutPlugin.execute(ctx);
+
+  assert.equal(replies.length, 1, 'one ctx.reply call creates one response message');
+  assert.equal(payloads.length, 1);
+  assert.ok(Buffer.isBuffer(replies[0].options.image), replies[0].text);
+  assert.equal(replies[0].options.hdImage, undefined, 'Loadout must not trigger the separate HD copy path');
+  assert.match(replies[0].text, /LOADOUT UPDATED/);
+  const sections = rowsFrom(replies[0]);
+  assert.match(sections[0].rows[0].title, /T1-03 · Skin 3/);
+  assert.equal(sections[0].rows[0].id, '.profile');
+  assert.ok(sections[1].rows.some(item => item.id === '.loadout equip T1-01'));
+  assert.ok(replies[0].options.quickReplies.some(item => item.id === '.loadout page 1'));
+});
+
+test('.loadout reset also keeps the updated skin list in the same image message', async () => {
+  const { ctx, replies } = createContext(['reset']);
+  await loadoutPlugin.execute(ctx);
+  assert.equal(replies.length, 1);
+  assert.ok(Buffer.isBuffer(replies[0].options.image));
+  assert.ok(replies[0].options.nativeButtons.some(item => item.name === 'single_select'));
+  assert.equal(replies[0].options.hdImage, undefined);
 });

@@ -1,3 +1,5 @@
+import { getAiChatPolicy } from '../../services/ai-chat-control.js';
+
 export default {
   name: 'premiumai',
   aliases: ['pai', 'ai-pro', 'reasoning'],
@@ -7,9 +9,18 @@ export default {
   capabilities: ['network', 'database-heavy'],
   complexity: 5,
   async execute(ctx) {
-    const globalControls = ctx.app.databases.get('owner-config').get('global', {});
-    if (globalControls.aiChatEnabled === false) {
-      return ctx.reply('OCARLIZ AI sedang dinonaktifkan secara global oleh owner. Permintaan ini tidak akan dikirim ke provider AI.');
+    const ownerConfig = ctx.app.databases.get('owner-config');
+    const globalControls = ownerConfig.get('global', {});
+    const chatScope = {
+      chatId: ctx.chatId || ctx.serialized?.chatId || '',
+      isGroup: ctx.serialized?.isGroup === true
+    };
+    if (!getAiChatPolicy(globalControls, chatScope).enabled) {
+      if (globalControls.aiChatEnabled === false) {
+        return ctx.reply('OCARLIZ AI sedang dinonaktifkan secara global oleh owner. Permintaan ini tidak akan dikirim ke provider AI.');
+      }
+      const scopeName = chatScope.isGroup ? 'grup ini' : 'pesan pribadi';
+      return ctx.reply('OCARLIZ AI sedang dinonaktifkan untuk ' + scopeName + '. Permintaan ini tidak akan dikirim ke provider AI.');
     }
 
     const entitlement = ctx.app.premium.getStatus(ctx.senderId);
@@ -50,6 +61,9 @@ export default {
     await ctx.reply('OCARLIZ PREMIUM AI sedang menjalankan analisis bertahap. Proses ini menggunakan beberapa panggilan model dan dapat memerlukan waktu lebih lama.');
     try {
       const answer = await ctx.app.ai.chatPremium(ctx.senderId, ctx.senderName, prompt);
+      // A scope can be disabled while a Premium AI generation is running.
+      const latestControls = ownerConfig.get('global', {});
+      if (!getAiChatPolicy(latestControls, chatScope).enabled) return;
       const taskId = String(ctx.message?.key?.id || Date.now());
       try {
         await ctx.app.progressionRewards?.award({

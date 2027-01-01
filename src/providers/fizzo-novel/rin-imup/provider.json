@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "fizzo-novel-rin-imup",
+  "feature": "fizzo.novel.catalog",
+  "name": "Fizzo Novel",
+  "team": "Rin imup",
+  "version": "1.0.0",
+  "versionTag": "v1",
+  "priority": 100,
+  "state": "approved",
+  "enabled": true,
+  "entry": "index.js",
+  "integrity": "sha256:59043775906529ab5a31c7b5d680de22ebbc03295ab0468f7c29986e8ae1436c",
+  "timeoutMs": 120000,
+  "baseUrl": "https://www.fizzo.org",
+  "sourceUrl": "https://whatsapp.com/channel/0029Vb8SClgHQbRwhvyMDo0m",
+  "watermarkPolicy": "preserve",
+  "readmeRequired": true
+}

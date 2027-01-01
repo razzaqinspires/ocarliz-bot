@@ -259,6 +259,81 @@ async function drawType1Or3(ctx, p, coords, avatarImage, rankImage) {
 
 
 
+export function formatType2IdentityText(profile = {}) {
+  const name = String(profile.name || 'Unknown').trim();
+  const status = String(profile.premiumStatus || 'FREE').trim().toUpperCase();
+  const contact = String(profile.jid || '').trim().replace(/@s\.whatsapp\.net$/i, '');
+  return [name, status, contact].filter(Boolean).join('  |  ');
+}
+
+export function getType2IdentityBarLayout(slot) {
+  const x = Number(slot?.x) || 0;
+  const y = Number(slot?.y) || 0;
+  const width = Number(slot?.width || slot?.w) || 0;
+  const height = Number(slot?.height || slot?.h) || 0;
+  return {
+    x: x + width / 2,
+    y: y + height / 2,
+    maxWidth: Math.max(0, width - 72),
+    align: 'center'
+  };
+}
+
+export function getType2MetricTextLayout(slot) {
+  const x = Number(slot?.x) || 0;
+  const y = Number(slot?.y) || 0;
+  const width = Number(slot?.width || slot?.w) || 0;
+  const height = Number(slot?.height || slot?.h) || 0;
+  return {
+    x: x + 132,
+    labelY: y + height * 0.28,
+    valueY: y + height * 0.67,
+    maxWidth: Math.max(0, width - 142)
+  };
+}
+
+export function getType2SummaryTextLayout(slot) {
+  const x = Number(slot?.x) || 0;
+  const y = Number(slot?.y) || 0;
+  const width = Number(slot?.width || slot?.w) || 0;
+  const height = Number(slot?.height || slot?.h) || 0;
+  return {
+    centerX: x + width / 2,
+    titleY: y + height * 0.32,
+    valueY: y + height * 0.70,
+    maxWidth: Math.max(0, width - 54)
+  };
+}
+
+export function getPlayerIdentityTextLayout(slot) {
+  const x = Number(slot?.x) || 0;
+  const y = Number(slot?.y) || 0;
+  const width = Number(slot?.width || slot?.w) || 0;
+  const height = Number(slot?.height || slot?.h) || 0;
+  const inset = Math.min(28, width * 0.035);
+  const usableX = x + inset;
+  const usableWidth = Math.max(0, width - inset * 2);
+  const weights = [0.40, 0.30, 0.30];
+  let cursor = usableX;
+  const lanes = weights.map((weight, index) => {
+    const laneWidth = index === weights.length - 1
+      ? usableX + usableWidth - cursor
+      : usableWidth * weight;
+    const lane = {
+      x: cursor,
+      width: laneWidth,
+      labelY: y + height * 0.57,
+      valueY: y + height * 0.78
+    };
+    cursor += laneWidth;
+    return lane;
+  });
+  return {
+    title: { x: x + width / 2, y: y + height * 0.19, width: usableWidth },
+    lanes
+  };
+}
+
 function drawType2(ctx, p, coords, avatarImage) {
   const r = coords.regions || {};
   const safe = coords.text_safe_areas || {};
@@ -299,26 +374,36 @@ function drawType2(ctx, p, coords, avatarImage) {
 
   const identity = safe.identity_bar || r.identity_bar;
   if (identity) {
-    const width = identity.width || identity.w;
-    const height = identity.height || identity.h;
-    text(ctx, p.name, identity.x + 10, identity.y + height * .34, {
-      size: 46, maxWidth: width - 24, weight: '700'
-    });
-    text(ctx, p.jid, identity.x + 12, identity.y + height * .76, {
-      size: 22, maxWidth: width - 30, color: '#C0D0E8', weight: '400'
+    const layout = getType2IdentityBarLayout(identity);
+    text(ctx, formatType2IdentityText(p), layout.x, layout.y, {
+      size: 44, align: layout.align, maxWidth: layout.maxWidth, weight: '700'
     });
   }
 
   const emblem = r.rank_emblem_slot;
   const rankTextX = emblem ? emblem.x + emblem.width + 104 : 1008;
-  text(ctx, p.rank, rankTextX, 544, { size: 31, color: '#FFD58B', maxWidth: 330, weight: '700' });
+  const rankSummary = r.rank_summary;
+  const rankTextY = rankSummary
+    ? rankSummary.y + rankSummary.height * 0.52
+    : 544;
+  text(ctx, p.rank, rankTextX, rankTextY, {
+    size: 31, color: '#FFD58B', maxWidth: 330, weight: '700'
+  });
   const levelSlot = r.rank_metric_slot || { x: 1360, y: 488, width: 368, height: 112 };
   const xpSlot = r.rank_tier_slot || { x: 1840, y: 488, width: 416, height: 112 };
-  text(ctx, String(p.level), levelSlot.x + 132, levelSlot.y + levelSlot.height / 2, {
-    size: 30, align: 'left', maxWidth: levelSlot.width - 142, weight: '700'
+  const levelLayout = getType2MetricTextLayout(levelSlot);
+  const xpLayout = getType2MetricTextLayout(xpSlot);
+  text(ctx, 'LEVEL', levelLayout.x, levelLayout.labelY, {
+    size: 18, color: '#9BC9DC', maxWidth: levelLayout.maxWidth, weight: '600'
   });
-  text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP', xpSlot.x + 132, xpSlot.y + xpSlot.height / 2, {
-    size: 28, align: 'left', maxWidth: xpSlot.width - 142, weight: '600'
+  text(ctx, String(p.level), levelLayout.x, levelLayout.valueY, {
+    size: 30, align: 'left', maxWidth: levelLayout.maxWidth, weight: '700'
+  });
+  text(ctx, 'XP', xpLayout.x, xpLayout.labelY, {
+    size: 18, color: '#9BC9DC', maxWidth: xpLayout.maxWidth, weight: '600'
+  });
+  text(ctx, Number(p.totalXp).toLocaleString('id-ID') + ' XP', xpLayout.x, xpLayout.valueY, {
+    size: 28, align: 'left', maxWidth: xpLayout.maxWidth, weight: '600'
   });
 
   const xpTrack = r.xp_progress_bar;
@@ -341,15 +426,50 @@ function drawType2(ctx, p, coords, avatarImage) {
 
   const secondary = safe.secondary_cards || [];
   const details = [
-    ['AI RELATIONSHIP', [String(p.closeness), 'Level ' + p.relationship, p.mood]],
-    ['PREMIUM', [p.premiumStatus, p.premiumRemaining, p.premiumExpiry]],
-    ['ACCOUNT SAFETY', [p.warnings + ' / ' + p.warningLimit]],
+    ['AI RELATIONSHIP', ['Lv. ' + p.relationship + '  |  ♥ ' + p.closeness]],
+    ['PREMIUM', [String(p.premiumStatus || 'FREE')]],
+    ['ACCOUNT SAFETY', [String(p.warnings || 0) + ' / ' + String(p.warningLimit || 5)]],
     ['PLAYER IDENTITY', [p.skinTier || 'STARTER', p.premiumRemaining || '—', p.premiumExpiry || '—']]
   ];
   details.forEach((entry, index) => {
     const slot = secondary[index] || r.secondary_cards?.[index];
-    if (slot) card(ctx, slot, entry[0], entry[1], '#79DDF2', {
-      safe: true, titleSize: 19, lineSize: 17, lineGap: 24
+    if (!slot) return;
+    if (entry[0] !== 'PLAYER IDENTITY') {
+      const layout = getType2SummaryTextLayout(slot);
+      text(ctx, entry[0], layout.centerX, layout.titleY, {
+        size: 19, color: '#79DDF2', maxWidth: layout.maxWidth,
+        align: 'center', weight: '700'
+      });
+      text(ctx, entry[1][0], layout.centerX, layout.valueY, {
+        size: 22, color: '#F3F7FF', maxWidth: layout.maxWidth,
+        align: 'center', weight: '700'
+      });
+      return;
+    }
+
+    // The wide Player Identity plate has three visual lanes separated by
+    // decorative dividers. Keep each value in its own lane instead of
+    // stacking all three strings beneath the title.
+    const layout = getPlayerIdentityTextLayout(slot);
+    text(ctx, 'PLAYER IDENTITY / SKIN', layout.title.x, layout.title.y, {
+      size: 19, color: '#79DDF2', maxWidth: layout.title.width,
+      align: 'center', weight: '700'
+    });
+    const identityValues = [
+      { label: 'SKIN TIER', value: p.skinTier || 'STARTER' },
+      { label: 'PREMIUM TIME', value: p.premiumRemaining || '—' },
+      { label: 'PREMIUM UNTIL', value: p.premiumExpiry || '—' }
+    ];
+    identityValues.forEach((item, lane) => {
+      const area = layout.lanes[lane];
+      text(ctx, item.label, area.x + area.width / 2, area.labelY, {
+        size: 16, color: '#9BC9DC', maxWidth: area.width - 18,
+        align: 'center', weight: '600'
+      });
+      text(ctx, item.value, area.x + area.width / 2, area.valueY, {
+        size: 19, color: '#F3F7FF', maxWidth: area.width - 18,
+        align: 'center', weight: '700'
+      });
     });
   });
 

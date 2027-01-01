@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071526"><meta name="description" content="OCARLIZ BOT Group Operations guide.">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" type="image/svg+xml" href="/assets/ocarliz-logo.svg"><link rel="stylesheet" href="/group-tools.css"><script defer src="/group-tools.js"></script>
+<title>Group Operations · OCARLIZ BOT</title>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><img src="/assets/ocarliz-logo.svg" alt="OCARLIZ"><span>OCARLIZ <b>BOT</b></span></a>
+  <nav><a href="/">Control Center</a><a href="/fizzo">Fizzo Studio</a></nav>
+  <span class="state">GROUP OPERATIONS</span>
+</header>
+<main>
+<section class="hero">
+  <div class="eyebrow">OCARLIZ BOT / ADMIN TOOLKIT</div>
+  <h1>Group operations.<br><span>Clear permissions.</span></h1>
+  <p>Kelola keanggotaan, role admin, tautan undangan, dan mention grup. Semua operasi perubahan anggota memerlukan pengirim admin serta OCARLIZ BOT sebagai admin grup.</p>
+  <div class="facts"><span>OWNER / GROUP ADMIN</span><span>PN · LID SAFE ROUTING</span><span>CANVAS COMMAND CARDS</span></div>
+</section>
+<section class="section">
+  <div class="heading"><div><div class="eyebrow">MEMBERSHIP & ROLE</div><h2>Member controls</h2></div><p>Gunakan mention WhatsApp atau reply pesan anggota sebagai target.</p></div>
+  <div class="cards">
+    <article><div class="number">01</div><h3>Add member</h3><code>.add @tag</code><p>Atau reply pesan anggota lalu gunakan <code>.add</code>.</p><button data-copy=".add @tag">Copy command</button></article>
+    <article><div class="number">02</div><h3>Remove member</h3><code>.kick @tag</code><p>Bot harus memiliki hak admin dan target harus menjadi anggota grup.</p><button data-copy=".kick @tag">Copy command</button></article>
+    <article><div class="number">03</div><h3>Promote / Demote</h3><code>.promote @tag</code><code>.demote @tag</code><p>Ubah role admin berdasarkan status yang dikonfirmasi WhatsApp.</p><button data-copy=".promote @tag">Copy promote</button><button data-copy=".demote @tag">Copy demote</button></article>
+    <article><div class="number">04</div><h3>Revoke invite</h3><code>.revoke</code><p>Cabut tautan lama. CTA Copy muncul jika WhatsApp mengembalikan tautan baru.</p><button data-copy=".revoke">Copy command</button></article>
+  </div>
+</section>
+<section class="section mention">
+  <div class="heading"><div><div class="eyebrow">MENTION SYSTEM</div><h2>Group announcements</h2></div><p>Gunakan mention secara bertanggung jawab. Batas batch mencegah payload terlalu besar.</p></div>
+  <div class="cards">
+    <article><div class="number">05</div><h3>Standard tag all</h3><code>.tagall [pesan]</code><p>Menampilkan mention peserta secara individual.</p><button data-copy=".tagall">Copy command</button></article>
+    <article><div class="number">06</div><h3>Compact @semua</h3><code>.tagallv2</code><p>Label yang terlihat adalah <b>@semua</b>. Notifikasi menggunakan metadata mention anggota, bukan tag khusus tingkat platform.</p><button data-copy=".tagallv2">Copy command</button></article>
+    <article class="wide"><div class="number">07</div><h3>Private delivery session</h3><code>.tagallv3 @tag1 @tag2</code><p>Pilih penerima saja di grup. Setelah session ID dibuat, buka DM bot dan kirim tiap pesan secara terpisah: <code>.tagallv3 &lt;session_id&gt; &lt;slot&gt;|&lt;pesan&gt;</code>. Maksimal 10 target, masa sesi 10 menit, dan setiap slot hanya dapat dikirim sekali.</p><button data-copy=".tagallv3 @tag1 @tag2">Copy group stage</button></article>
+  </div>
+</section>
+<section class="notice">
+  <div class="eyebrow">PRIVACY BOUNDARY</div>
+  <h2>Private means private DM.</h2>
+  <p>WhatsApp tidak menyediakan cara agar satu pesan di grup hanya terlihat oleh satu anggota sambil menyembunyikannya dari anggota lain. Pilih penerima tanpa isi pesan di grup, lalu kirim setiap isi pesan hanya melalui DM bot. Bot memvalidasi ulang pemilik sesi, status admin, dan keanggotaan target. Konfirmasi pengiriman hanya dikirim ke DM admin pemilik sesi; isi pesan dan identitas penerima tidak ditampilkan di grup.</p>
+</section>
+</main>
+<footer><span>© <span id="year"></span> OCARLIZ BOT</span><span>GROUP OPERATIONS · PERMISSION-GATED</span><a href="/">Back to Control Center ↑</a></footer>
+<div id="copy-state" role="status" aria-live="polite"></div>
+</body></html>

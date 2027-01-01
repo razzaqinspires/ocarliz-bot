@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#160e2a">
+<meta name="description" content="OCARLIZ BOT Menfess and Confess private messaging service."><meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/menfess.css"><script defer src="/menfess.js"></script><title>Menfess · OCARLIZ BOT</title>
+</head>
+<body>
+<header><a class="brand" href="/">OCARLIZ <b>BOT</b></a><nav><a href="/">Command Center</a><a href="/rpg">RPG World</a><a href="/group-tools">Group Tools</a></nav><span class="tag">PRIVATE MESSAGING</span></header>
+<main>
+<section class="hero"><div class="eyebrow">OCARLIZ BOT / SOCIAL ENGINE</div><h1>Say it<br><span>anonymously.</span></h1><p>Menfess/Confess mengirim pesan melalui sesi DM terpisah. Nomor pengirim tidak dicantumkan di badan pesan yang diterima, dan balasan dirutekan melalui Session ID.</p><button data-copy=".menfess">Copy .menfess</button><div class="pills"><span>PRIVATE DM</span><span>SESSION ID</span><span>7-DAY EXPIRY</span></div></section>
+<section class="section"><div class="eyebrow">HOW TO USE</div><h2>One command · multiple actions</h2><div class="grid">
+<article><small>01 / SEND</small><h3>Send a confession</h3><code>.menfess send &lt;nomor&gt; &lt;pesan&gt;</code><p>Kirim melalui chat pribadi bot. Pesan diteruskan kepada nomor tujuan.</p><button data-copy=".menfess send 628xxxxxxxxxx Pesan Anda">Copy format</button></article>
+<article><small>02 / REPLY</small><h3>Continue a session</h3><code>.menfess reply &lt;ID&gt; &lt;pesan&gt;</code><p>Hanya pengirim atau penerima dari sesi aktif yang dapat membalas.</p><button data-copy=".menfess reply MF-XXXXXXXX Pesan balasan">Copy format</button></article>
+<article><small>03 / INBOX</small><h3>Review your sessions</h3><code>.menfess inbox</code><p>Lihat Session ID, status, peran, dan hitungan pesan tanpa menampilkan identitas peserta lain.</p><button data-copy=".menfess inbox">Copy command</button></article>
+<article><small>04 / CLOSE</small><h3>Close a conversation</h3><code>.menfess close &lt;ID&gt;</code><p>Peserta sesi dapat menutup percakapan. Sesi tertutup tidak menerima balasan baru.</p><button data-copy=".menfess close MF-XXXXXXXX">Copy format</button></article>
+<article><small>05 / OPT OUT</small><h3>Stop new confessions</h3><code>.menfess optout</code><p>Nonaktifkan penerimaan sesi Menfess baru. Aktifkan lagi dengan optin.</p><button data-copy=".menfess optout">Copy command</button><button data-copy=".menfess optin">Copy optin</button></article>
+<article><small>06 / HELP</small><h3>Command guide</h3><code>.menfess help</code><p>Buka panduan langsung dari WhatsApp.</p><button data-copy=".menfess help">Copy command</button></article>
+</div></section>
+<section class="privacy"><div class="eyebrow">PRIVACY & ABUSE CONTROLS</div><h2>Privacy has clear boundaries.</h2><p>Isi pesan tidak disimpan dalam database sesi dan tidak dicatat ke log aplikasi. Database hanya menyimpan ID sesi, PN pengirim/penerima, status, jumlah pesan, dan waktu. OCARLIZ BOT tetap memproses nomor tujuan untuk mengirim dan merutekan balasan; layanan ini bukan enkripsi end-to-end tambahan dan tidak dapat menjamin bahwa penerima tidak mengenali gaya atau konteks pengirim.</p><div class="limits"><span>5 sesi baru / pengirim / 24 jam</span><span>10 sesi masuk / penerima / 24 jam</span><span>30 pesan / sesi</span><span>1.500 karakter / pesan</span><span>7 hari masa sesi</span></div><p>Penerima dapat menonaktifkan Menfess dengan <code>.menfess optout</code>. Gunakan fitur ini secara bertanggung jawab; jangan mengirim ancaman, pelecehan, atau spam.</p></section>
+</main><footer><span>OCARLIZ BOT · MENFESS / CONFESS</span><span>PRIVATE SESSION DELIVERY · METADATA ONLY</span></footer><div id="toast" role="status" aria-live="polite"></div>
+</body></html>

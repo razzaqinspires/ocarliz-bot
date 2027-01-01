@@ -55,7 +55,7 @@ async function showHome(ctx, notice = '') {
       name: 'single_select',
       buttonParamsJson: JSON.stringify({
         title: 'Payment Control',
-        sections: [{ title: 'Pengaturan pembayaran', rows: mainRows(ctx) }]
+        sections: [{ title: 'Pengaturan pembayaran', highlight_label: 'OWNER PAYMENT CONTROL', rows: mainRows(ctx) }]
       })
     }],
     footer: 'OCARLIZ BOT  •  OWNER PAYMENT SETTINGS'
@@ -171,7 +171,7 @@ export default {
             name: 'single_select',
             buttonParamsJson: JSON.stringify({
               title: 'Pilih metode',
-              sections: [{ title: 'Metode tersedia', rows: paymentMethodRows(ctx) }]
+              sections: [{ title: 'Metode tersedia', highlight_label: 'ADD PAYMENT METHOD', rows: paymentMethodRows(ctx) }]
             })
           }],
           quickReplies: [{ text: 'Kembali', id: prefix + 'setpayment' }],
@@ -197,7 +197,7 @@ export default {
             name: 'single_select',
             buttonParamsJson: JSON.stringify({
               title: 'Pilih rekening',
-              sections: [{ title: 'Rekening tersimpan', rows }]
+              sections: [{ title: 'Rekening tersimpan', highlight_label: 'SAVED ACCOUNTS · REMOVE', rows }]
             })
           }],
           quickReplies: [{ text: 'Kembali', id: prefix + 'setpayment' }],
@@ -268,7 +268,7 @@ export default {
             name: 'single_select',
             buttonParamsJson: JSON.stringify({
               title: 'Kelola pembayaran',
-              sections: [{ title: 'Tindakan', rows: mainRows(ctx) }]
+              sections: [{ title: 'Tindakan', highlight_label: 'PAYMENT SETTINGS · ACTIONS', rows: mainRows(ctx) }]
             })
           }],
           footer: 'OCARLIZ BOT  •  OWNER PAYMENT CONFIGURATION'

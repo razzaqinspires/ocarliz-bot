@@ -23,7 +23,7 @@ export default {
         : state.ebotEnabled === false ? 'NONAKTIF (onboarding publik tetap tersedia)' : 'AKTIF';
       const access = state.mode === 'public'
         ? 'Owner dan semua pengguna; ebot diblokir.'
-        : state.ebotEnabled === false ? 'Owner dan command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate).' : 'Owner, ebot, dan command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate).';
+        : state.ebotEnabled === false ? 'Owner dan command onboarding publik.' : 'Owner, ebot, dan command onboarding publik.';
       return [
         '*OCARLIZ ACCESS MODE*',
         'Mode: *' + mode + '*',
@@ -45,7 +45,7 @@ export default {
       const next = { ...current, mode: 'self', updatedAt: Date.now() };
       await db.set('access-mode', next);
       return ctx.reply('Mode SELF diaktifkan. ' + (next.ebotEnabled === false
-        ? 'Akses umum tetap dibatasi; command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate) tetap tersedia. Aktifkan ebot dengan ' + prefix + 'mode ebot on.'
+        ? 'Akses umum tetap dibatasi; command onboarding publik (.menu, .help, .muridbot, .daftarmuridbot, .affiliate, .referral) tetap tersedia. Aktifkan ebot dengan ' + prefix + 'mode ebot on.'
         : 'Owner, ebot, dan command onboarding publik dapat mengakses bot.'), {
         quickReplies: next.ebotEnabled === false
           ? [{ text: 'Aktifkan ebot', id: prefix + 'mode ebot on' }, { text: 'Status mode', id: prefix + 'mode status' }]

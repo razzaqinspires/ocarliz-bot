@@ -1,6 +1,7 @@
 import { prepareWAMessageMedia, proto } from '@whiskeysockets/baileys';
 import { createCanvas } from '@napi-rs/canvas';
 import { safeText } from '../utils/text.js';
+import { createFreplyQuote, normalizeReplyMode, FREPLY_TEMPLATES, buildQuotedContextInfo } from '../utils/reply-style.js';
 
 const FLOW_NODE = [{
   tag: 'biz',
@@ -12,19 +13,86 @@ const FLOW_NODE = [{
   }]
 }];
 
+function ensureSingleSelectHighlight(button) {
+  if (button?.name !== 'single_select' || typeof button.buttonParamsJson !== 'string') return button;
+  try {
+    const params = JSON.parse(button.buttonParamsJson);
+    if (!Array.isArray(params.sections)) return button;
+    params.sections = params.sections.map(section => {
+      const title = String(section?.title || 'AVAILABLE OPTIONS')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const supplied = String(section?.highlight_label || '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const fallback = ('SELECT · ' + title).slice(0, 48);
+      return {
+        ...section,
+        highlight_label: (supplied || fallback || 'AVAILABLE OPTIONS').slice(0, 48)
+      };
+    });
+    return { ...button, buttonParamsJson: JSON.stringify(params) };
+  } catch {
+    return button;
+  }
+}
+
 function validHttpUrl(value) {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); }
   catch { return false; }
 }
 
+async function withTimeout(task, timeoutMs, label) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(task),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label + ' timed out after ' + timeoutMs + 'ms')), timeoutMs);
+        timer.unref?.();
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function sendCommandMessage({ app, sock, chatId, message, commandUrl, text, options = {} }) {
   const caption = safeText(typeof text === 'string' ? text : text?.text || '', 3800);
+  let ownerSettings = {};
+  try { ownerSettings = app?.databases?.get?.('owner-config')?.get?.('global', {}) || {}; } catch { /* use safe default reply mode */ }
+  const replyMode = normalizeReplyMode(options.replyMode || ownerSettings.replyMode || 'quoted');
+  const botJid = sock.authState?.creds?.me?.id || sock.user?.id || '';
+  const quoteReference = replyMode === 'quoted'
+    ? message
+    : replyMode === 'freply'
+      ? createFreplyQuote({
+          chatId,
+          botJid,
+          template: options.freplyTemplate || ownerSettings.freplyTemplate || FREPLY_TEMPLATES.text,
+          botName: app.config.botName || 'OCARLIZ BOT',
+          ownerName: app.config.ownerName || 'Arifi Razzaq',
+          command: options.command || ''
+        })
+      : null;
+  const quoteOptions = quoteReference ? { quoted: quoteReference } : {};
+  const messageOptions = { ...(options.messageOptions || {}) };
+  delete messageOptions.quoted;
+  const quoteContext = buildQuotedContextInfo(quoteReference, {
+    chatId,
+    isGroup: String(chatId || '').endsWith('@g.us'),
+    botJid
+  });
   const customUrls = options.urlButtons || (options.urlButton ? [options.urlButton] : []);
   const urlButtons = (customUrls.length ? customUrls : options.cta === false ? [] : [{
     text: 'Buka perintah', url: commandUrl
   }]).filter(button => button?.url && validHttpUrl(button.url)).slice(0, 1);
   const quickReplies = (options.quickReplies || []).filter(button => button?.id && button?.text);
-  const nativeButtons = (options.nativeButtons || []).filter(button => button?.name && button?.buttonParamsJson);
+  const nativeButtons = (options.nativeButtons || [])
+    .filter(button => button?.name && button?.buttonParamsJson)
+    .map(ensureSingleSelectHighlight);
   const buttons = [
     ...nativeButtons,
     ...urlButtons.map(button => ({
@@ -54,33 +122,39 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
         image: imageBuffer,
         caption,
         ...(options.mentions?.length ? { mentions: options.mentions } : {})
-      }, { quoted: message, ...(options.messageOptions || {}) });
+      }, { ...messageOptions, ...quoteOptions });
       highQualityImageSent = Boolean(standardMessage);
       if (standardMessage) {
         try {
           await sock.sendMessage(chatId, {
             image: imageBuffer,
             association: { type: 'HD', parent: standardMessage }
-          }, options.messageOptions || {});
+          }, messageOptions);
         } catch (error) {
-          app.logger?.warn?.({ err: error }, 'HD image copy failed; keeping standard loadout image');
+          app.logger.warn({ err: error }, 'HD image copy failed; keeping standard loadout image');
         }
       }
     } catch (error) {
-      app.logger?.warn?.({ err: error }, 'High-quality loadout image upload failed; using regular image delivery');
+      app.logger.warn({ err: error }, 'High-quality loadout image upload failed; using regular image delivery');
     }
   }
 
+  let textOnlyFallback = false;
   if (buttons.length) {
     let media = null;
     if (options.image && !highQualityImageSent) {
       try {
-        media = await prepareWAMessageMedia(
-          { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
-          { upload: sock.waUploadToServer }
+        media = await withTimeout(
+          () => prepareWAMessageMedia(
+            { image: Buffer.isBuffer(options.image) ? options.image : Buffer.from(options.image) },
+            { upload: sock.waUploadToServer }
+          ),
+          7000,
+          'Interactive image upload'
         );
       } catch (error) {
-        app.logger?.warn?.({ err: error }, 'Interactive image upload failed; retrying without image');
+        textOnlyFallback = true;
+        app.logger.warn({ err: error }, 'Interactive image upload failed or timed out; retrying without image');
       }
     }
     try {
@@ -97,23 +171,32 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
             : caption
         }),
         footer: proto.Message.InteractiveMessage.Footer.create({ text: options.footer || app.config.botName || 'OCARLIZ BOT' }),
-        ...(options.mentions?.length ? { contextInfo: { mentionedJid: options.mentions } } : {}),
+        ...((quoteContext || options.mentions?.length) ? { contextInfo: { ...(quoteContext || {}), ...(options.mentions?.length ? { mentionedJid: options.mentions } : {}) } } : {}),
         nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
           buttons,
           messageParamsJson: '{}',
           messageVersion: 1
         })
       });
-      return await sock.relayMessage(
-        chatId,
-        {
-          messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-          interactiveMessage
-        },
-        { additionalNodes: FLOW_NODE, ...(options.messageOptions || {}) }
+      return await withTimeout(
+        () => sock.relayMessage(
+          chatId,
+          {
+            messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+            interactiveMessage
+          },
+          { additionalNodes: FLOW_NODE, ...messageOptions }
+        ),
+        9000,
+        'Native-flow relay'
       );
     } catch (error) {
-      app.logger?.warn?.({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed; using readable fallback');
+      textOnlyFallback = true;
+      app.logger.warn({ err: error, commandUrl, buttonNames: buttons.map(button => button.name) }, 'Native-flow delivery failed or timed out; using readable text fallback');
+    }
+
+    if (textOnlyFallback) {
+      // Continue below with plain text; do not repeat a potentially stalled media upload.
     }
   }
 
@@ -124,19 +207,35 @@ export async function sendCommandMessage({ app, sock, chatId, message, commandUr
     if (button.name === 'single_select') {
       try {
         const params = JSON.parse(button.buttonParamsJson);
+        if (params.title) fallbackLines.push(params.title);
         for (const section of params.sections || []) {
-          for (const item of section.rows || []) fallbackLines.push('› ' + item.title + (item.description ? ' — ' + item.description : ''));
+          if (section.title) fallbackLines.push('▸ ' + section.title + (section.highlight_label ? ' · ' + section.highlight_label : ''));
+          for (const item of section.rows || []) {
+            fallbackLines.push('› ' + item.title
+              + (item.description ? '\n  ' + item.description : '')
+              + (item.id ? '\n  ID: ' + item.id : ''));
+          }
         }
-      } catch {}
+      } catch (error) {
+        app.logger.warn({ err: error }, 'Native-flow list could not be formatted for text fallback');
+      }
+    } else if (button.name === 'cta_copy') {
+      try {
+        const params = JSON.parse(button.buttonParamsJson);
+        if (params.copy_code) fallbackLines.push((params.display_text || 'Copy') + ': ' + String(params.copy_code));
+      } catch (error) {
+        app.logger.warn({ err: error }, 'CTA copy could not be formatted for text fallback');
+      }
     }
   }
   for (const button of urlButtons) fallbackLines.push('🌐 ' + button.text + ': ' + button.url);
   for (const button of quickReplies) fallbackLines.push('› ' + button.text + ': ' + button.id);
+  if (options.footer) fallbackLines.push(String(options.footer));
   const fallbackText = fallbackLines.join('\n\n');
-  const content = options.image && !highQualityImageSent
+  const content = options.image && !highQualityImageSent && !textOnlyFallback
     ? { image: options.image, caption: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) }
     : { text: fallbackText, ...(options.mentions?.length ? { mentions: options.mentions } : {}) };
-  return sock.sendMessage(chatId, content, { quoted: message, ...(options.messageOptions || {}) });
+  return sock.sendMessage(chatId, content, { ...messageOptions, ...quoteOptions });
 }
 
 
@@ -220,12 +319,6 @@ function allowedThumbnailUrl(value) {
   }
 }
 
-function withTimeout(promise, timeoutMs, label) {
-  let timer;
-  return Promise.race([Promise.resolve(promise), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label)), timeoutMs); })])
-    .finally(() => clearTimeout(timer));
-}
-
 async function carouselImageBuffer(card) {
   if (Buffer.isBuffer(card.image)) return card.image;
   const url = allowedThumbnailUrl(card.imageUrl);
@@ -258,11 +351,10 @@ export function buildCarouselButton(button) {
     const url = safeCarouselUrl(button.url);
     if (!url) return null;
     return {
-      name: 'cta_url',
+      name: 'open_webview',
       buttonParamsJson: JSON.stringify({
-        display_text: text || 'Buka tautan',
-        url,
-        merchant_url: url
+        title: text || 'Buka tautan',
+        link: { in_app_webview: true, url }
       })
     };
   }
@@ -289,12 +381,12 @@ export function normalizeCarouselCard(card = {}) {
   return { ...card, title, subtitle, body, url, imageUrl: allowedThumbnailUrl(card.imageUrl), buttons };
 }
 
-export async function sendCarouselMessage({ app, sock, chatId, message, command = 'search', title, body, footer, cards = [] }) {
+export async function sendCarouselMessage({ app, sock, chatId, message, title, body, footer, cards = [] }) {
   const normalizedCards = cards.map(normalizeCarouselCard);
   const selected = normalizedCards.filter(card => card && card.title
     && (safeCarouselUrl(card.url) || card.buttons.some(button => buildCarouselButton(button)))).slice(0, 10);
   const nl = String.fromCharCode(10);
-  const textFallback = async () => {
+  const textFallback = () => {
     const lines = [body || title || 'Hasil pencarian'];
     selected.forEach((card, index) => {
       lines.push(nl + (index + 1) + '. *' + String(card.title) + '*');
@@ -306,9 +398,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
       if (actionLabels.length) lines.push('Aksi: ' + actionLabels.join(' · '));
     });
     lines.push(nl + 'Preview carousel tidak tersedia pada sesi ini. Lakukan pencarian melalui Search Studio Ocarliz.');
-    const response = await sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
-    app.logger?.info?.({ command, chatId, transport: 'text-fallback', cards: selected.length, messageId: response?.key?.id || response?.id || null }, 'Search response sent');
-    return response;
+    return sock.sendMessage(chatId, { text: lines.join(nl) }, { quoted: message });
   };
 
   if (selected.length < 2) return textFallback();
@@ -316,7 +406,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
   try {
     const prepared = await Promise.all(selected.map(async card => {
       const imageBuffer = await carouselImageBuffer(card);
-      const media = await withTimeout(prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer }), 12000, 'Carousel media upload timed out');
+      const media = await prepareWAMessageMedia({ image: imageBuffer }, { upload: sock.waUploadToServer });
       const buttons = (card.buttons || (card.url ? [{ type: 'webview', text: card.buttonText || 'Buka hasil', url: card.url }] : []))
         .map(buildCarouselButton).filter(Boolean).slice(0, 3);
       return {
@@ -332,7 +422,7 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
       };
     }));
 
-    const response = await sock.relayMessage(
+    return await sock.relayMessage(
       chatId,
       {
         messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
@@ -345,10 +435,8 @@ export async function sendCarouselMessage({ app, sock, chatId, message, command 
       },
       { additionalNodes: FLOW_NODE }
     );
-    app.logger?.info?.({ command, chatId, transport: 'carousel', cards: prepared.length, messageId: response?.key?.id || response?.id || null }, 'Search carousel response sent');
-    return response;
   } catch (error) {
-    app.logger?.warn?.({ err: error, cards: selected.length }, 'Carousel preparation/delivery failed; using text fallback');
+    app.logger.warn({ err: error, cards: selected.length }, 'Carousel preparation/delivery failed; using text fallback');
     return textFallback();
   }
 }
@@ -358,20 +446,15 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
   const baseUrl = app.publicBaseUrl || (app.cloudflareTunnel?.enabled ? '' : app.config.publicBaseUrl);
   const pageName = plugin.hidden || plugin.ownerOnly ? 'menu' : plugin.name;
   const commandUrl = baseUrl ? baseUrl + '/commands/' + encodeURIComponent(pageName) : undefined;
-  const send = async (content, options = {}) => {
-    const response = await sendCommandMessage({
-      app, sock, chatId: serialized.chatId, message, commandUrl, text: content, options
-    });
-    app.logger?.info?.({
-      command: plugin.name,
-      senderName: serialized.pushName,
-      chatType: serialized.isGroup ? 'group' : 'private',
-      chatId: serialized.chatId,
-      transport: options.nativeButtons?.length || options.quickReplies?.length || options.urlButton || options.urlButtons?.length ? 'native-flow' : 'message',
-      messageId: response?.key?.id || response?.id || (typeof response === 'string' ? response : null)
-    }, 'Command response sent');
-    return response;
-  };
+  const send = (content, options = {}) => sendCommandMessage({
+    app,
+    sock,
+    chatId: serialized.chatId,
+    message,
+    commandUrl,
+    text: content,
+    options: { ...options, command: options.command || plugin.name }
+  });
   const quotedRaw = serialized.quoted?.raw || serialized.quoted?.message || null;
   const quotedMessage = quotedRaw ? {
     key: serialized.quoted.key || { remoteJid: serialized.chatId, id: serialized.quoted.stanzaId },
@@ -388,6 +471,12 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     msg: serialized.quoted.msg || null,
     fakeObj: quotedMessage
   } : null;
+  const createCustomReply = (text, templateOrOptions = {}, options = {}) => {
+    const settings = typeof templateOrOptions === 'string'
+      ? { ...options, freplyTemplate: templateOrOptions }
+      : { ...(templateOrOptions || {}) };
+    return send(String(text ?? ''), { ...settings, replyMode: 'freply' });
+  };
   const m = {
     ...message,
     chat: serialized.chatId,
@@ -395,7 +484,17 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     pushName: serialized.pushName,
     text: serialized.text,
     quoted,
-    reply: (text, options) => send(String(text ?? ''), options)
+    reply: (text, options) => send(String(text ?? ''), options),
+    freply: createCustomReply,
+    replyFake: createCustomReply,
+    getFake: (template, options = {}) => createFreplyQuote({
+      chatId: serialized.chatId,
+      botJid: sock.authState?.creds?.me?.id || sock.user?.id || '',
+      template: template || app.databases.get('owner-config').get('global', {}).freplyTemplate || FREPLY_TEMPLATES.text,
+      botName: app.config.botName || 'OCARLIZ BOT',
+      ownerName: app.config.ownerName || 'Arifi Razzaq',
+      ...options
+    })
   };
 
   return {
@@ -403,12 +502,14 @@ export function createCommandContext({ app, sock, message, serialized, plugin, u
     chatId: serialized.chatId, senderId: serialized.senderId, senderName: serialized.pushName,
     args: serialized.args, query: serialized.query, prefix: serialized.prefixUsed || app.config.prefix, prefixes: app.config.prefixes,
     reply: (text, options) => send(text, options),
+    freply: createCustomReply,
+    replyFake: createCustomReply,
+    getFake: m.getFake,
     carousel: payload => sendCarouselMessage({
       app,
       sock,
       chatId: serialized.chatId,
       message,
-      command: plugin.name,
       pushName: serialized.pushName,
       ...payload
     }),

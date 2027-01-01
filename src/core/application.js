@@ -11,9 +11,13 @@ import { UserService } from '../services/user-service.js';
 import { ProgressionRewardService } from '../services/progression-reward-service.js';
 import { QuestEngine } from '../services/quest-engine.js';
 import { AIService } from '../services/ai-service.js';
+import { OwnerFlowEngine } from '../services/owner-flow-engine.js';
+import { OllamaRuntimeManager } from '../services/ollama-runtime-manager.js';
 import { WeatherService } from '../services/weather-service.js';
 import { SystemDiagnostics } from '../services/system-diagnostics.js';
 import { CanvasService } from '../services/canvas-service.js';
+import { PlayerFeatureCanvas } from '../services/player-feature-canvas.js';
+import { MenfessService } from '../services/menfess-service.js';
 import { GameService } from '../services/game-service.js';
 import { PremiumService } from '../services/premium-service.js';
 import { MuridBotReferralService } from '../services/muridbot-service.js';
@@ -30,6 +34,7 @@ import { CloudflareTunnelService } from '../services/cloudflare-tunnel.js';
 import { WebServer } from '../web/web-server.js';
 import { SocketManager } from '../socket/socket-manager.js';
 import { NexoraInstagramService } from '../services/nexora-instagram-service.js';
+import { FeatureProviderEngine } from '../services/feature-provider-engine.js';
 import { rankForLevel as resolveRankForLevel } from '../systems/progression/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,6 +55,7 @@ export class OcarlizApplication {
     this.workerPool = new WorkerPool({ size: config.workerCount, logger: loggerFor(logger, 'workers') });
     this.policyManager = null;
     this.registry = null;
+    this.featureProviders = null;
     this.hotReloader = null;
     this.web = null;
     this.socketManager = null;
@@ -77,11 +83,16 @@ export class OcarlizApplication {
     this.contacts = new ContactService({ databases: this.databases, logger: this.logger });
     await this.contacts.rebuildIndex();
     this.users = new UserService(this.databases, this.policyManager, this.logger);
-    this.ai = new AIService(this.config, this.databases, loggerFor(this.logger, 'ai'));
+    this.ownerFlow = new OwnerFlowEngine({ databases: this.databases, logger: loggerFor(this.logger, 'owner-flow') });
+    this.ollamaRuntime = new OllamaRuntimeManager({ config: this.config, databases: this.databases, logger: loggerFor(this.logger, 'ollama-runtime') });
+    this.ai = new AIService(this.config, this.databases, loggerFor(this.logger, 'ai'), { ollamaRuntime: this.ollamaRuntime });
     this.weather = new WeatherService(this.config, this.logger);
     this.groups = new GroupService({ databases: this.databases, logger: this.logger, config: this.config, contacts: this.contacts });
     this.diagnostics = new SystemDiagnostics(this.config, this.databases, this.workerPool, this.logger);
     this.canvas = new CanvasService();
+    this.featureCanvas = new PlayerFeatureCanvas();
+    this.menfess = new MenfessService(this.databases, loggerFor(this.logger, 'menfess'));
+    await this.menfess.pruneExpired();
     this.games = new GameService(this.databases, this.logger, this.progressionRewards, this.questEngine);
     this.premium = new PremiumService(this.databases, this.logger);
     this.muridbotReferral = new MuridBotReferralService(this.databases, loggerFor(this.logger, 'muridbot-referral'));
@@ -94,6 +105,9 @@ export class OcarlizApplication {
     this.moderation = new ModerationService({ databases: this.databases, users: this.users, logger: this.logger });
     this.leaderboard = new LeaderboardService(this.databases);
     this.nexoraInstagram = new NexoraInstagramService({ config: this.config, logger: loggerFor(this.logger, 'nexora') });
+    this.featureProviders = new FeatureProviderEngine({ directory: path.join(ROOT, 'providers'), databases: this.databases, logger: loggerFor(this.logger, 'feature-providers') });
+    await this.featureProviders.loadAll();
+    this.featureProviders.startWatcher();
     this.cooldown = new CooldownMiddleware({ databases: this.databases, logger: this.logger });
     this.energy = new EnergyMiddleware({ policyManager: this.policyManager, users: this.users, diagnostics: this.diagnostics, logger: this.logger });
     this.registry = new CommandRegistry({ directory: path.join(ROOT, 'plugins'), policyManager: this.policyManager, logger: loggerFor(this.logger, 'plugins') });
@@ -115,14 +129,34 @@ export class OcarlizApplication {
 
   async close() {
     this.logger.info('Ocarliz BOT shutting down…');
-    this.itemDrops?.close();
-    this.nexoraInstagram?.close();
-    await this.cloudflareTunnel?.close();
-    await this.socketManager?.close();
-    await this.hotReloader?.close();
-    await this.web?.close();
-    this.diagnostics?.close();
-    await this.workerPool.close();
-    await this.databases.closeAll();
+    const steps = [
+      ['item-drop scheduler', () => this.itemDrops?.close()],
+      ['NEXORA Instagram service', () => this.nexoraInstagram?.close()],
+      ['Cloudflare tunnel', () => this.cloudflareTunnel?.close()],
+      ['WhatsApp socket manager', () => this.socketManager?.close()],
+      ['feature provider watcher', () => this.featureProviders?.close()],
+      ['plugin hot reloader', () => this.hotReloader?.close()],
+      ['web server', () => this.web?.close()],
+      ['system diagnostics', () => this.diagnostics?.close()],
+      ['worker pool', () => this.workerPool?.close()],
+      ['databases', () => this.databases?.closeAll()]
+    ];
+    const failures = [];
+
+    // A failed close operation must not prevent the remaining resources from
+    // being shut down. The process-level watchdog is the final safety net for
+    // operations that never settle.
+    for (const [service, close] of steps) {
+      try {
+        await close();
+      } catch (error) {
+        failures.push(error);
+        this.logger.error({ component: 'application-shutdown', service, err: error }, 'Shutdown step failed; continuing cleanup');
+      }
+    }
+
+    if (failures.length) {
+      throw new AggregateError(failures, 'One or more OCARLIZ services failed to close cleanly.');
+    }
   }
 }

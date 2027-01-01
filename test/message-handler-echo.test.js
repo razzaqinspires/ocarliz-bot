@@ -129,60 +129,345 @@ test('group command anti-spam reads global controls in the command handler scope
   assert.equal(antiSpamChecked, true);
 });
 
-test('owner JavaScript eval is blocked in group chats before source execution', async () => {
-  const ownerConfig = {
-    get(key, fallback) {
-      if (key === 'access-mode') return { mode: 'self', ebotEnabled: true };
-      if (key === 'global') return { antiSpam: false };
-      return fallback;
+test('verified owner can execute JavaScript eval in a group and receives the result in that group', async () => {
+  const fixture = ownerCliGroupFixture({
+    text: '=> JSON.stringify({ chat: m.chat, sender: m.sender, groupId: group.id })'
+  });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 1);
+  assert.equal(fixture.sent[0].chatId, fixture.groupId);
+  assert.match(fixture.sent[0].content.text, /< EVAL OK/);
+  assert.ok(fixture.sent[0].content.text.includes(fixture.groupId));
+  assert.ok(fixture.sent[0].content.text.includes('6281234567890@s.whatsapp.net'));
+  assert.equal(fixture.sent[0].options.quoted, fixture.message);
+});
+
+test('outgoing self-chat echo is suppressed when WhatsApp changes the PN/LID chat alias', () => {
+  const handler = new MessageHandler({});
+  const sentChatId = '123456789012345@lid';
+  const responseText = 'OCARLIZ BOT response';
+  const echoKey = handler.rememberBotOutput(sentChatId, { text: responseText });
+  handler.rememberBotMessageId(sentChatId, 'BAE5-ALIAS-ID', echoKey);
+
+  const echo = {
+    key: {
+      remoteJid: '6281234567890@s.whatsapp.net',
+      remoteJidAlt: '123456789012345@lid',
+      id: 'BAE5-ALIAS-ID',
+      fromMe: true
+    },
+    message: { conversation: responseText }
+  };
+
+  assert.equal(handler.consumeBotOutputEcho(echo), true);
+  assert.equal(handler.outboundEchoes.size, 0);
+  assert.equal(handler.consumeBotOutputEcho(echo), false);
+});
+
+test('owner eval delivers a long result in exactly one complete plain-text message', async () => {
+  const handler = new MessageHandler({
+    logger: { warn() {}, error() {} }
+  });
+  const sent = [];
+  const sock = {
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'eval-result-id' } };
     }
   };
-  const usersDb = { async set() {} };
-  const app = {
-    config: { prefix: '.', prefixes: ['.'] },
-    logger: { error() {}, warn() {} },
-    isOwner: () => true,
+  const message = {
+    key: { remoteJid: '6281234567890@s.whatsapp.net', id: 'eval-input-id' },
+    message: {
+      extendedTextMessage: {
+        text: '=> "FULL-OUTPUT-" + "x".repeat(9000)',
+        contextInfo: {
+          stanzaId: 'quoted-id',
+          quotedMessage: { interactiveMessage: { body: { text: 'Owner diagnostics' } } }
+        }
+      }
+    }
+  };
+  const serialized = {
+    chatId: '6281234567890@s.whatsapp.net',
+    senderId: '6281234567890@s.whatsapp.net',
+    senderPn: '6281234567890@s.whatsapp.net',
+    pushName: 'Owner',
+    text: '=> "FULL-OUTPUT-" + "x".repeat(9000)'
+  };
+
+  await handler._runOwnerEval(sock, message, serialized, {}, null, '"FULL-OUTPUT-" + "x".repeat(9000)');
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chatId, serialized.chatId);
+  assert.equal(typeof sent[0].content.text, 'string');
+  assert.ok(sent[0].content.text.startsWith('< EVAL OK'));
+  assert.ok(sent[0].content.text.includes('FULL-OUTPUT-' + 'x'.repeat(9000)));
+  assert.ok(sent[0].content.text.endsWith('< /EVAL >'));
+  assert.equal(sent[0].options.quoted, message);
+});
+
+
+test('outgoing self-chat echo is suppressed when WhatsApp changes the PN/LID chat alias', () => {
+  const handler = new MessageHandler({});
+  const sentChatId = '123456789012345@lid';
+  const responseText = 'OCARLIZ BOT response';
+  const echoKey = handler.rememberBotOutput(sentChatId, { text: responseText });
+  handler.rememberBotMessageId(sentChatId, 'BAE5-ALIAS-ID', echoKey);
+
+  const echo = {
+    key: {
+      remoteJid: '6281234567890@s.whatsapp.net',
+      remoteJidAlt: '123456789012345@lid',
+      id: 'BAE5-ALIAS-ID',
+      fromMe: true
+    },
+    message: { conversation: responseText }
+  };
+
+  assert.equal(handler.consumeBotOutputEcho(echo), true);
+  assert.equal(handler.outboundEchoes.size, 0);
+  assert.equal(handler.consumeBotOutputEcho(echo), false);
+});
+
+test('owner eval delivers a long result in exactly one complete plain-text message', async () => {
+  const handler = new MessageHandler({
+    logger: { warn() {}, error() {} }
+  });
+  const sent = [];
+  const sock = {
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'eval-result-id' } };
+    }
+  };
+  const message = {
+    key: { remoteJid: '6281234567890@s.whatsapp.net', id: 'eval-input-id' },
+    message: {
+      extendedTextMessage: {
+        text: '=> "FULL-OUTPUT-" + "x".repeat(9000)',
+        contextInfo: {
+          stanzaId: 'quoted-id',
+          quotedMessage: { interactiveMessage: { body: { text: 'Owner diagnostics' } } }
+        }
+      }
+    }
+  };
+  const serialized = {
+    chatId: '6281234567890@s.whatsapp.net',
+    senderId: '6281234567890@s.whatsapp.net',
+    senderPn: '6281234567890@s.whatsapp.net',
+    pushName: 'Owner',
+    text: '=> "FULL-OUTPUT-" + "x".repeat(9000)'
+  };
+
+  await handler._runOwnerEval(sock, message, serialized, {}, null, '"FULL-OUTPUT-" + "x".repeat(9000)');
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].chatId, serialized.chatId);
+  assert.equal(typeof sent[0].content.text, 'string');
+  assert.ok(sent[0].content.text.startsWith('< EVAL OK'));
+  assert.ok(sent[0].content.text.includes('FULL-OUTPUT-' + 'x'.repeat(9000)));
+  assert.ok(sent[0].content.text.endsWith('< /EVAL >'));
+  assert.equal(sent[0].options.quoted, message);
+});
+
+
+test('owner eval resolves quoted LID participant to mapped PN for m.quoted', async () => {
+  const quotedLid = '123456789012345@lid';
+  const quotedPn = '6281234567890@s.whatsapp.net';
+  const handler = new MessageHandler({
+    logger: { warn() {}, error() {}, debug() {} },
     databases: {
       get(name) {
-        if (name === 'owner-config') return ownerConfig;
-        if (name === 'users') return usersDb;
-        if (name === 'jid-mappings') return { async set() {} };
-        throw new Error('Unexpected database: ' + name);
+        assert.equal(name, 'jid-mappings');
+        return {
+          get(key) {
+            assert.equal(key, quotedLid);
+            return { lid: quotedLid, pn: quotedPn };
+          }
+        };
       }
-    },
-    users: { async ensure() { return { xp: 0, energy: 100 }; } },
-    groups: {
-      async ensure() { return { antiSpam: false, botMuted: false }; }
-    },
-    moderation: {
-      getPrivateBan: () => null,
-      async moderateGroupMessage() { return false; }
     }
-  };
-  const handler = new MessageHandler(app);
-  let reply = null;
+  });
+  const sent = [];
   const sock = {
-    async sendMessage(chatId, content) {
-      reply = { chatId, content };
+    async sendMessage(chatId, message) {
+      sent.push({ chatId, message });
       return {};
     }
   };
-  const proofKey = '__ocarlizOwnerEvalGroupProof';
-  delete globalThis[proofKey];
   const message = {
-    key: {
-      remoteJid: '120363012345678901@g.us',
-      participant: '6281234567890@s.whatsapp.net',
-      id: 'owner-eval-group-test',
-      fromMe: false
-    },
+    key: { remoteJid: '6281111111111@s.whatsapp.net', id: 'eval-quoted-input' },
+    message: {
+      extendedTextMessage: {
+        text: '=> m.quoted.sender',
+        contextInfo: {
+          stanzaId: 'quoted-message-id',
+          participant: quotedLid,
+          quotedMessage: { conversation: 'quoted text' }
+        }
+      }
+    }
+  };
+  const serialized = {
+    chatId: '6281111111111@s.whatsapp.net',
+    senderId: '6281111111111@s.whatsapp.net',
+    senderPn: '6281111111111@s.whatsapp.net',
     pushName: 'Owner',
-    message: { conversation: '=> globalThis.' + proofKey + ' = true' }
+    text: '=> m.quoted.sender'
   };
 
-  await handler.handleMessage(sock, message);
+  await handler._runOwnerEval(sock, message, serialized, {}, null, 'JSON.stringify({ sender: m.quoted.sender, participant: m.quoted.fakeObj.key.participant })');
 
-  assert.equal(globalThis[proofKey], undefined);
-  assert.equal(reply?.chatId, '120363012345678901@g.us');
-  assert.match(reply?.content?.text || '', /chat pribadi dengan bot/);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].message.text.includes(quotedPn));
+  assert.ok(!sent[0].message.text.includes(quotedLid));
+});
+
+
+
+function ownerCliGroupFixture({ owner = true, botMuted = false, fromMe = false, text = '$ echo GROUP-CLI-OK' } = {}) {
+  const groupId = '120363012345678901@g.us';
+  const ownerPn = '6281234567890@s.whatsapp.net';
+  const sent = [];
+  const logs = [];
+  const users = {
+    get() { return null; },
+    async set() {}
+  };
+  const ownerConfig = {
+    get(key, fallback) {
+      if (key === 'access-mode') return { mode: 'self', ebotEnabled: true };
+      if (key === 'global') return { antiSpam: false, autoReaction: false };
+      return fallback;
+    }
+  };
+  const app = {
+    config: { prefix: '.', prefixes: ['.'], publicBaseUrl: 'https://ocarliz.invalid' },
+    logger: {
+      info(fields, message) { logs.push({ fields, message }); },
+      warn() {},
+      error() {},
+      debug() {}
+    },
+    isOwner() { return owner; },
+    databases: {
+      get(name) {
+        if (name === 'owner-config') return ownerConfig;
+        if (name === 'users') return users;
+        if (name === 'jid-mappings') return {
+          get() { return null; },
+          async set() {},
+          async update() {}
+        };
+        throw new Error('Unexpected database: ' + name);
+      }
+    },
+    users: {
+      async ensure(id, name) {
+        return { id, name, xp: 0, level: 1, energy: 100, coins: 0, points: 0 };
+      }
+    },
+    groups: {
+      async ensure() { return { id: groupId, botMuted, antiSpam: false }; },
+      isAdmin() { return false; }
+    },
+    moderation: {
+      getPrivateBan() { return null; },
+      async moderateGroupMessage() { return false; },
+      async checkGroupCommandSpam() { return { blocked: false }; }
+    },
+    games: { get() { return null; } }
+  };
+  const sock = {
+    user: { id: '6289998887777@s.whatsapp.net' },
+    async sendMessage(chatId, content, options) {
+      sent.push({ chatId, content, options });
+      return { key: { id: 'owner-cli-group-out-' + sent.length } };
+    }
+  };
+  const message = {
+    key: {
+      remoteJid: groupId,
+      participant: ownerPn,
+      id: 'owner-cli-group-in-' + (fromMe ? 'from-me' : 'inbound') + '-' + text.length,
+      fromMe
+    },
+    pushName: 'Owner',
+    message: { conversation: text }
+  };
+  return { app, sock, message, sent, logs, groupId };
+}
+
+test('verified owner can run sandboxed dollar-prefixed Owner CLI in a group', async () => {
+  const fixture = ownerCliGroupFixture();
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.ok(fixture.sent.some(item => item.chatId === fixture.groupId
+    && item.content.text?.includes('OCARLIZ OWNER PROJECT CLI')));
+  assert.ok(fixture.sent.some(item => item.chatId === fixture.groupId
+    && item.content.text?.includes('GROUP-CLI-OK')));
+  assert.ok(fixture.logs.some(item =>
+    item.message === 'Owner CLI request received from WhatsApp'
+      && item.fields.chatType === 'group'
+  ));
+});
+
+test('non-owner cannot run Owner CLI from a group', async () => {
+  const fixture = ownerCliGroupFixture({ owner: false });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('group mute remains a hard gate for Owner CLI execution', async () => {
+  const fixture = ownerCliGroupFixture({ botMuted: true });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('outgoing fromMe group messages remain ignored and cannot invoke Owner CLI', async () => {
+  const fixture = ownerCliGroupFixture({ fromMe: true });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('non-owner cannot execute JavaScript eval in a group', async () => {
+  const fixture = ownerCliGroupFixture({ owner: false, text: '=> 1 + 1' });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('group mute remains a hard gate for JavaScript eval execution', async () => {
+  const fixture = ownerCliGroupFixture({ botMuted: true, text: '=> 1 + 1' });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
+});
+
+test('outgoing fromMe group messages cannot invoke JavaScript eval', async () => {
+  const fixture = ownerCliGroupFixture({ fromMe: true, text: '=> 1 + 1' });
+  const handler = new MessageHandler(fixture.app);
+
+  await handler.handleMessage(fixture.sock, fixture.message);
+
+  assert.equal(fixture.sent.length, 0);
 });

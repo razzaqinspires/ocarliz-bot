@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { ProtectedEventBus } from '../core/event-bus.js';
 import { MessageHandler } from '../events/message-handler.js';
 import { GroupEventHandler } from '../events/group-handler.js';
-import { isEbotSelfMessage } from '../services/access-mode.js';
+import { isEbotSelfMessage, resolveBotIdentity } from '../services/access-mode.js';
 
 export class SocketManager {
   constructor(app) {
@@ -43,6 +43,48 @@ export class SocketManager {
     } finally {
       rl.close();
     }
+  }
+
+  async #waitForPairingTransport(sock, sessionId, timeoutMs = 20_000) {
+    if (sock.ws?.isOpen) return;
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sock.ev.off('connection.update', onUpdate);
+        error ? reject(error) : resolve();
+      };
+      const onUpdate = ({ connection }) => {
+        if (connection === 'close') {
+          finish(new Error('WhatsApp transport closed before pairing could start'));
+        } else if (connection === 'open' || sock.ws?.isOpen) {
+          finish();
+        }
+      };
+      const timer = setTimeout(() => finish(new Error('Timed out waiting for WhatsApp transport before pairing')), timeoutMs);
+      sock.ev.on('connection.update', onUpdate);
+      if (sock.ws?.isOpen) finish();
+    });
+    if (!sock.ws?.isOpen) throw new Error('WhatsApp transport is not open');
+  }
+
+  async #requestPairingCode(sock, sessionId, number) {
+    if (this.pairPrompts.has(sessionId)) return this.pairPrompts.get(sessionId);
+    const pending = (async () => {
+      await this.#waitForPairingTransport(sock, sessionId);
+      if (this.stopping || this.sockets.get(sessionId) !== sock) {
+        throw new Error('Pairing cancelled because the WhatsApp socket is no longer active');
+      }
+      const code = await sock.requestPairingCode(number);
+      if (typeof code !== 'string' || !code.trim()) {
+        throw new Error('Baileys returned an empty pairing code');
+      }
+      return code;
+    })().finally(() => this.pairPrompts.delete(sessionId));
+    this.pairPrompts.set(sessionId, pending);
+    return pending;
   }
 
   async startAll() {
@@ -107,15 +149,16 @@ export class SocketManager {
     });
     sock.__ocarlizSessionId = sessionId;
 
-    // Register outbound text before delivery so SELF-chat echoes cannot be
-    // mistaken for fresh owner prompts or commands.
+    // Track every message sent by this socket, not only self-chat messages.
+    // Baileys may emit the outbound message again with fromMe=true; its message
+    // ID must be consumed before the owner-command path sees that echo.
     const rawSendMessage = sock.sendMessage.bind(sock);
     sock.sendMessage = async (jid, content, options) => {
       const isSelfChat = isEbotSelfMessage({ key: { fromMe: true, remoteJid: jid } }, sock);
       const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try {
         const sent = await rawSendMessage(jid, content, options);
-        if (isSelfChat) this.messageHandler.rememberBotMessageId(jid, sent?.key?.id);
+        this.messageHandler.rememberBotMessageId(jid, sent?.key?.id, echoKey);
         return sent;
       } catch (error) {
         this.messageHandler.forgetBotOutput(echoKey);
@@ -128,10 +171,8 @@ export class SocketManager {
       const echoKey = isSelfChat ? this.messageHandler.rememberBotOutput(jid, content) : null;
       try {
         const sent = await rawRelayMessage(jid, content, options);
-        if (isSelfChat) {
-          const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
-          this.messageHandler.rememberBotMessageId(jid, messageId);
-        }
+        const messageId = typeof sent === 'string' ? sent : sent?.key?.id || sent?.messageId;
+        this.messageHandler.rememberBotMessageId(jid, messageId, echoKey);
         return sent;
       } catch (error) {
         this.messageHandler.forgetBotOutput(echoKey);
@@ -156,8 +197,8 @@ export class SocketManager {
       const number = await this.#askPairingNumber(sessionId).catch(error => { this.app.logger.error({ sessionId, err: error }, 'Pairing number input invalid'); return ''; });
       if (number) {
         try {
-          // Use private config.local.js or the number entered in the local terminal.
-          const code = await sock.requestPairingCode(number);
+          // Pair only after the underlying WebSocket transport is ready.
+          const code = await this.#requestPairingCode(sock, sessionId, number);
           const formatted = code.match(/.{1,4}/g)?.join('-') || code;
           this.app.logger.info({ sessionId }, 'Pairing code generated; enter it in WhatsApp Linked Devices');
           if (this.app.config.deployment?.isVercel) this.app.logger.info({ sessionId, pairingCode: formatted }, 'OCARLIZ PAIRING CODE — open WhatsApp Linked Devices and choose Link with phone number');
@@ -217,7 +258,7 @@ export class SocketManager {
     const { connection, lastDisconnect } = update;
     if (connection === 'open') {
       this.reconnectAttempts.delete(sessionId);
-      this.app.logger.info({ sessionId, user: sock.user?.id, name: sock.user?.name }, 'WhatsApp connected');
+      this.app.logger.info({ sessionId, user: resolveBotIdentity(sock).senderId || null, name: sock.user?.name }, 'WhatsApp connected');
       this.app.sockets = [...this.sockets.values()];
       return;
     }
@@ -225,6 +266,7 @@ export class SocketManager {
     const statusCode = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.statusCode;
     this.app.logger.warn({ sessionId, statusCode, err: lastDisconnect?.error?.message }, 'WhatsApp socket closed');
     this.sockets.delete(sessionId);
+    this.pairPrompts.delete(sessionId);
     this.app.sockets = [...this.sockets.values()];
     if (this.stopping) return;
     if (statusCode === DisconnectReason.loggedOut) {
