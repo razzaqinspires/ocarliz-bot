@@ -530,6 +530,7 @@ export class MessageHandler {
     const helpMatch = helpBody.match(/^([a-z0-9_-]+)\s+--\s+help$/i);
     if (helpMatch) { plugin = this.app.registry.get('help'); args = [helpMatch[1]]; commandName = 'help'; }
     else plugin = this.app.registry.get(commandName);
+    // Blood adapters share the canonical JS lookup and continue through the same middleware.
     if (!plugin) return this.#suggestCommand(sock, message, serialized, commandName);
 
     const isOwner = isOwnerActor({
