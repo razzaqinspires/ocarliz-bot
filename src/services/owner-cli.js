@@ -235,6 +235,14 @@ function tokenizeOwnerShellLine(line, { home, cwd, depth = 0 } = {}) {
   return { tokens, substitutions };
 }
 
+function isAllowedGitStatusArgs(args) {
+  return args[0] === 'status' && (
+    args.length === 1
+    || (args.length === 2 && ['--short', '-sb'].includes(args[1]))
+    || (args.length === 3 && args[1] === '--short' && args[2] === '--branch')
+  );
+}
+
 function validateSafeCommand(command, args, { root, hasInput = false } = {}) {
   if (!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(command)) return { error: 'Nama executable tidak valid atau tidak diizinkan.' };
   if (args.some(arg => typeof arg !== 'string' || arg.includes('\u0000') || arg.length > 1200)) return { error: 'Argumen CLI tidak valid atau terlalu panjang.' };
@@ -298,7 +306,7 @@ function validateSafeCommand(command, args, { root, hasInput = false } = {}) {
     return run(30000);
   }
   if (command === 'git' && args.length === 3 && args[0] === 'log' && args[1] === '-1' && args[2] === '--oneline') return run(30000);
-  if (command === 'git' && args.length === 2 && args[0] === 'status' && ['--short', '-sb'].includes(args[1])) return run(30000);
+  if (command === 'git' && isAllowedGitStatusArgs(args)) return run(30000);
   if (command === 'git' && args.length === 2 && args[0] === 'branch' && args[1] === '--show-current') return run(15000);
   if (command === 'git' && args.length === 2 && args[0] === 'rev-parse' && args[1] === 'HEAD') return run(15000);
   if (command === 'git' && args[0] === 'pull' && args[1] === '--ff-only' && args[2] === 'origin') {
@@ -322,7 +330,7 @@ function isReadOnlyCommandSpec(spec) {
   if (command === 'npm' && args.length === 1 && args[0] === '--version') return true;
   if (command !== 'git') return false;
   return (
-    (args.length === 2 && args[0] === 'status' && ['--short', '-sb'].includes(args[1]))
+    isAllowedGitStatusArgs(args)
     || (args.length === 2 && args[0] === 'branch' && args[1] === '--show-current')
     || (args.length === 2 && args[0] === 'rev-parse' && args[1] === 'HEAD')
     || (args.length === 3 && args[0] === 'log' && args[1] === '-1' && args[2] === '--oneline')
