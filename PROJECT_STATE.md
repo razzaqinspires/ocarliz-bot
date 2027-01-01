@@ -1356,3 +1356,15 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - GitHub Actions run #1386 passed `npm ci`, `npm run check`, pinned NEXORA setup, and shell validation, then found one failure among 484 tests.
 - The registered Referral status view exposed the commission-per-registration and earned/pending values but omitted the already tracked `summary.paid` amount. The regression test correctly required this value to be displayed.
 - Added `Telah dibayarkan` using `summary.paid`; no assertion was weakened. Full CI is rerun for the corrective commit.
+
+
+### Final CI verification — 1 January 2027
+- GitHub Actions run #1387 for corrective commit `5ca2a56626942d62e072f5bfbfe3e6eff77be729` completed SUCCESS: [run #1387](https://github.com/razzaqinspires/ocarliz-bot/actions/runs/53106227914).
+- `npm ci`: passed.
+- `npm run check`: 156/156 JavaScript files passed.
+- Pinned NEXORA Instagram engine setup and shell syntax validation: passed.
+- `npm test`: 484 passed, 0 failed.
+- Isolated NEXORA suite: 155 passed, 0 failed.
+- OCARLIZ Engine Python source compilation: passed. Python foundation tests: 9 run, 8 passed, 1 optional PyTorch smoke test skipped because the PyTorch training extra is not installed.
+- This is GitHub Actions evidence only. Termux `npm run check`, `npm test`, actual bot startup, WhatsApp rendering, and the device-local branch switch remain pending user-side verification.
+- The old branch `fix/nexora-local-engine-bootstrap` remains at `43b5c5647501177d5a56b6e4066d136ca19f2f9f`; it was not deleted or rewritten.
