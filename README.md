@@ -281,7 +281,7 @@ Owner-only hidden controls:
 .autoreaction on|off
 .antistypo on|off
 .groupfeatures
- opens the restricted project CLI for the configured owner in a private chat. It accepts only the documented allowlist: `cd ~/ocarliz-bot`, `git pull --ff-only origin main`, `git status --short`, `git log -1 --oneline`, `npm run check`, `npm test`, `npm start`, `node --version`, and `npm --version`. Commands may be submitted as separate lines or joined with `&&`; a sequence stops at the first failed step, and `npm start` must be the final step because it requests a coordinated restart. It is not a general shell: arbitrary commands, pipes, redirects, chaining operators, and paths outside the project are rejected.
+ opens the restricted project CLI for the configured owner in a private chat. It accepts only the documented allowlist: `cd ~/ocarliz-bot`, `git pull --ff-only origin main`, read-only `git status`, `git status --short`, `git status -sb`, and `git status --short --branch`, `git log -1 --oneline`, `npm run check`, `npm test`, `npm start`, `node --version`, and `npm --version`. Commands may be submitted as separate lines or joined with `&&`; a sequence stops at the first failed step, and `npm start` must be the final step because it requests a coordinated restart. It is not a general shell: arbitrary commands, pipes, redirects, chaining operators, and paths outside the project are rejected.
 
 `=>` is the owner JavaScript evaluation interface. It has access to the running Node.js process and application context; it is not an isolated JavaScript sandbox. It is accepted only from the configured owner in a private chat. Treat it as unrestricted process-level access, keep the owner number protected, and never expose it in groups or public mode.
 
