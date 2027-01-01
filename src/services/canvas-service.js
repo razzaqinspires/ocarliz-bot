@@ -1319,9 +1319,22 @@ export class CanvasService {
     const fit=(value,x,y,font,fill,maxWidth,align='left')=>{let text=String(value??'—');ctx.save();ctx.font=font;while(text.length>4&&ctx.measureText(text).width>maxWidth)text=text.slice(0,-2)+'…';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=fill;ctx.shadowColor='rgba(4,7,20,.85)';ctx.shadowBlur=8;ctx.fillText(text,x,y);ctx.restore();};
     const iconId=record.itemId||record.id;
     const safeId=/^[a-z0-9_-]{1,48}$/i.test(String(iconId||''))?String(iconId):'';
-    const iconPath=safeId?path.join(ROOT,'item-drop','icons',safeId+'.png'):'';
-    if(iconPath&&existsSync(iconPath)){try{const icon=await loadImage(iconPath);ctx.drawImage(icon,790,248,340,340);}catch{drawItemDropIcon(ctx,record,790,248,340);}}
-    else drawItemDropIcon(ctx,record,790,248,340);
+    const spritePath=path.join(ROOT,'item-drop','item-icons.svg');
+    let iconDrawn=false;
+    if(safeId&&existsSync(spritePath)){
+      try{
+        const sprite=readFileSync(spritePath,'utf8');
+        const match=sprite.match(new RegExp('<symbol id="'+safeId+'"[\\\\s\\\\S]*?<\\\\/symbol>'));
+        if(match){
+          const inner=match[0].slice(match[0].indexOf('>')+1,match[0].lastIndexOf('</symbol>'));
+          const icon=await loadImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'+inner+'</svg>'));
+          ctx.drawImage(icon,790,248,340,340);iconDrawn=true;
+        }
+      }catch(error){this.logger?.warn?.({err:error,itemId:safeId},'Item Drop SVG symbol could not be rendered');}
+    }
+    const pngPath=safeId?path.join(ROOT,'item-drop','icons',safeId+'.png'):'';
+    if(!iconDrawn&&pngPath&&existsSync(pngPath)){try{const icon=await loadImage(pngPath);ctx.drawImage(icon,790,248,340,340);iconDrawn=true;}catch{}}
+    if(!iconDrawn)drawItemDropIcon(ctx,record,790,248,340);
     fit('OCARLIZ BOT  ·  ITEM DROP',960,92,'bold 42px OcarlizSans, sans-serif','#fff0c4',1180,'center');
     fit(String(group||'Group Drop').toUpperCase(),960,153,'bold 16px OcarlizSans, sans-serif','#a9c9ec',1100,'center');
     const buff=record.buff&&typeof record.buff==='object'?record.buff:{};
