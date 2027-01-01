@@ -1231,3 +1231,28 @@ Base commit: 1bb5480c773c95cad0db18ee2b22565be0c8f3e9
 - CI #1384 passed `npm run check` but failed one legacy Affiliate assertion because the established `PROMOTION CATALOG` heading had been renamed. The compatible heading was restored with the new directory subtitle in commit `a0e6901e3a2167968d2847604ca0c6003eff6b6a`.
 - GitHub Actions run #1385 for implementation commit `a0e6901e3a2167968d2847604ca0c6003eff6b6a` completed SUCCESS. `npm ci`, `npm run check`, NEXORA isolated setup, `npm test`, Python source validation, and OCARLIZ Engine foundation tests all passed.
 - Implementation remains on `fix/nexora-local-engine-bootstrap`; `main` was not changed. Termux and live WhatsApp display verification remain pending.
+
+## Owner CLI Git status allowlist correction — 1 January 2027
+
+### Root cause
+- The restricted Owner CLI accepted only `git status --short` and `git status -sb`.
+- The owner's diagnostic command `git status --short --branch` and plain `git status` were read-only Git operations but were rejected because those exact argument forms were missing from the allowlist.
+
+### Implemented on `fix/nexora-local-engine-bootstrap`
+- Added the exact read-only forms `git status`, `git status --short`, `git status -sb`, and `git status --short --branch`.
+- The status argument validator is shared by command validation and the read-only classifier, so status can also be used in supported bounded read-only command substitutions.
+- Kept status paths and extra flags blocked, including `git status .`, `--ignored`, and `--porcelain=v1`. No general Git command access was added.
+- Updated OWNER CLI help and README allowlist documentation.
+
+### Changed files
+- `src/services/owner-cli.js`
+- `src/plugins/owner/safeconsole.js`
+- `test/owner-cli.test.js`
+- `README.md`
+- `PROJECT_STATE.md`
+
+### Verification
+- Added regression tests for all four accepted status forms, unsupported status arguments, and read-only command substitution.
+- GitHub Actions for the resulting implementation commit must be checked before this correction is considered CI-verified.
+- Termux/WhatsApp OWNER CLI verification remains pending; the bot needs to pull this branch and restart/reload the updated code before the command becomes available in its live process.
+- `main`, NEXORA authentication/session state, user databases, backups, local configuration, and secrets were not modified.
