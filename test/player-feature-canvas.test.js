@@ -15,3 +15,21 @@ test('RPG and Menfess render landscape PNG cards', async () => {
     assert.equal(image.readUInt32BE(20), 900);
   }
 });
+
+
+test('inventory and character cards render Full-HD landscape PNGs with placeholder data', async () => {
+  const canvas = new PlayerFeatureCanvas();
+  const inventory = await canvas.inventoryCard({
+    playerName: 'Tester', totalItems: 2, equippedCount: 1,
+    equipped: { weapon: { name: 'Test Blade' }, armor: null, accessory: null, core: null, relic: null },
+    items: [], modifiers: { xpPct: 12, coinsPct: -8, pointsPct: 2 }, activeEffects: []
+  });
+  const character = await canvas.characterCard({
+    playerName: 'Tester', level: 4, rank: 'BRONZE', xp: 123,
+    stats: { power: 14, defense: 12, vitality: 108, luck: 7 },
+    equipped: { weapon: { name: 'Test Blade' }, armor: null, accessory: null, core: null, relic: null },
+    modifiers: { xpPct: 12, coinsPct: -8, pointsPct: 2 }
+  });
+  assert.deepEqual(readPngSize(inventory), { width: 1600, height: 900 });
+  assert.deepEqual(readPngSize(character), { width: 1600, height: 900 });
+});

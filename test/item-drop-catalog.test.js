@@ -9,3 +9,12 @@ test('catalog has 200 unique items across six rarity tiers',()=>{
 test('Aurora Crystal retains the original sample rarity and base points',()=>{const i=getItemDropById('itm_001');assert.equal(i.name,'Aurora Crystal');assert.equal(i.rarity,'uncommon');assert.equal(i.points,3);assert.equal(i.iconIndex,0);});
 test('weighted selector deterministically selects common and mythic pools',()=>{const a=[0,0];assert.equal(pickRandomItem(()=>a.shift()).rarity,'common');const b=[.999,0];assert.equal(pickRandomItem(()=>b.shift()).rarity,'mythic');});
 test('lookup returns a copy and returns null for unknown IDs',()=>{const i=getItemDropById('itm_001');i.name='Changed';assert.equal(getItemDropById('itm_001').name,'Aurora Crystal');assert.equal(getItemDropById('unknown'),null);});
+
+
+test('200 catalog items include distinct SVG symbol references and usable equipment trade-offs', () => {
+  assert.equal(new Set(ITEM_DROP_ITEMS.map(item => item.vectorIcon)).size, 200);
+  assert.ok(ITEM_DROP_ITEMS.every(item => item.iconSpriteId === item.id));
+  assert.ok(ITEM_DROP_ITEMS.every(item => item.equipment && item.equipment.ability));
+  assert.ok(ITEM_DROP_ITEMS.every(item => typeof item.equipment.ability.cooldownSeconds === 'number' && item.equipment.ability.cooldownSeconds > 0));
+  assert.ok(ITEM_DROP_ITEMS.some(item => item.rarity === 'mythic' && item.equipment.ability.sideEffects.coinsPct < 0));
+});
