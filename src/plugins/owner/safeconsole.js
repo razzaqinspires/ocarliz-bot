@@ -43,7 +43,7 @@ export default {
         'Diagnostik: git branch --show-current | git rev-parse HEAD | git status -sb.',
         'Pencarian source: grep -nE \'pola1|pola2\' src/services/file.js.',
         '',
-        'Perintah tambahan: $ pwd | $ ls | $ git status --short | $ git log -1 --oneline',
+        'Perintah tambahan: $ pwd | $ ls | $ git status | $ git status --short | $ git status --short --branch | $ git status -sb | $ git log -1 --oneline',
         '$ npm start hanya sebagai langkah terakhir untuk restart terkoordinasi.'
       ].join('\n'),
       health: 'health: ok | node ' + process.version + ' | cpu ' + snapshot.cpu.usagePercent + '%',
