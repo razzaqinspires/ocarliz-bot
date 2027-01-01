@@ -24,6 +24,8 @@ jobs:
         run: npm run nexora:setup
       - name: Validate NEXORA setup shell script
         run: bash -n scripts/setup-nexora-engine.sh
+      - name: Generate 200 Item Drop PNG assets
+        run: npm run assets:item-drop:generate
       - run: npm test
       - name: Validate OCARLIZ Engine Python source
         run: python -m compileall -q ocarliz-engine/src ocarliz-engine/tests
@@ -31,3 +33,11 @@ jobs:
         env:
           PYTHONPATH: ocarliz-engine/src
         run: python -m unittest discover -s ocarliz-engine/tests -v
+      - name: Upload generated Item Drop asset pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocarliz-item-drop-assets-200
+          path: assets/item-drop/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
